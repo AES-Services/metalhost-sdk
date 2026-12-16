@@ -24,7 +24,7 @@ const (
 
 // BillingMode picks how a VM is charged: per-hour (post-paid usage events) or upfront monthly
 // commitment at a discounted rate. Server treats UNSPECIFIED as HOURLY so missing the field
-// on Create gets the default behavior.
+// on Create gets the default behavior. COMMITTED is never accepted in a request.
 type BillingMode int32
 
 const (
@@ -39,6 +39,9 @@ const (
 	BillingMode_BILLING_MODE_MONTHLY_6 BillingMode = 4
 	// 12-month prepaid term, ~35% discount.
 	BillingMode_BILLING_MODE_MONTHLY_12 BillingMode = 5
+	// A bare-metal server on a contract from an order, billed by its payment schedule. Set by
+	// Metalhost and returned only: a request that takes a billing mode refuses it.
+	BillingMode_BILLING_MODE_COMMITTED BillingMode = 6
 )
 
 // Enum value maps for BillingMode.
@@ -50,6 +53,7 @@ var (
 		3: "BILLING_MODE_MONTHLY_3",
 		4: "BILLING_MODE_MONTHLY_6",
 		5: "BILLING_MODE_MONTHLY_12",
+		6: "BILLING_MODE_COMMITTED",
 	}
 	BillingMode_value = map[string]int32{
 		"BILLING_MODE_UNSPECIFIED": 0,
@@ -58,6 +62,7 @@ var (
 		"BILLING_MODE_MONTHLY_3":   3,
 		"BILLING_MODE_MONTHLY_6":   4,
 		"BILLING_MODE_MONTHLY_12":  5,
+		"BILLING_MODE_COMMITTED":   6,
 	}
 )
 
@@ -180,9 +185,11 @@ type VirtualMachine struct {
 	// matches reality (private IP, host node, disk size, boot image, detailed status). Empty when
 	// the VM has been deleted or is unreachable — `state` then reads `DELETED`/`UNKNOWN`.
 	//
-	// Tenant-private IPv4 from the project's network. Pinned across stop/start. Routable only
-	// inside the tenant network (cross-network requires explicit peering); for outbound internet
-	// egress the VM uses its public NIC when one is allocated.
+	// Tenant-private IPv4 from the project's network. Pinned across stop/start. Routable
+	// only inside the tenant network (cross-network requires explicit peering). On a
+	// PRIVATE_NAT VM (see network_model) this is the VM's one network interface: outbound
+	// IPv4 internet access is translated by the datacenter, and a public IPv4, when the VM
+	// has one, is bound to this address.
 	PrivateIpv4 string `protobuf:"bytes,14,opt,name=private_ipv4,json=privateIpv4,proto3" json:"private_ipv4,omitempty"`
 	// Host the VM runs on (e.g. "worker-01"). Useful for capacity reports and migration
 	// affinity hints.
@@ -198,19 +205,23 @@ type VirtualMachine struct {
 	// one network, which provides the VM's single NIC and IPv6 address. VMs in the same network
 	// can talk freely; cross-network requires explicit peering.
 	NetworkName string `protobuf:"bytes,21,opt,name=network_name,json=networkName,proto3" json:"network_name,omitempty"`
-	// Public IPv4 address allocated to this VM for the public NIC workflow. Empty when the VM
-	// was created without `assign_public_ipv4=true`. When set, this is the same value as the
-	// PublicIp resource's ip_address.
+	// The VM's public IPv4 address. Empty when the VM has none. When set, this is the same
+	// value as the PublicIp resource's ip_address. On a PRIVATE_NAT VM (see network_model;
+	// every VM created today) the VM has no separate public interface: the address is bound
+	// to private_ipv4 and the datacenter translates between the two. A LEGACY_DIRECT record
+	// carried the address directly on a second, public interface; such VMs can no longer be
+	// created.
 	PublicIpv4 string `protobuf:"bytes,22,opt,name=public_ipv4,json=publicIpv4,proto3" json:"public_ipv4,omitempty"`
-	// Public IPv6 address on the same public NIC as public_ipv4. Included automatically with
-	// the public IP in IPv6-enabled datacenters — no extra request flag and no extra charge.
-	// Statically configured and pinned for the VM's lifetime. Empty when the VM has no public
-	// IP or the datacenter doesn't offer IPv6 yet.
+	// The VM's IPv6 address, statically configured and pinned for the VM's lifetime. On a
+	// PRIVATE_NAT VM it is on the same interface as private_ipv4; every such VM has one, at
+	// no extra charge and with no request flag, and whether it can reach or be reached from
+	// the internet is the VM's internet policy (see VMNetworkSpec.private_only) and its
+	// firewall rules. On a LEGACY_DIRECT record it was on the separate public interface.
 	PublicIpv6 string `protobuf:"bytes,23,opt,name=public_ipv6,json=publicIpv6,proto3" json:"public_ipv6,omitempty"`
-	// Routed IPv6 /64 (CIDR form) dedicated to this VM, included free with the public NIC in
-	// supported datacenters. The whole prefix routes to the VM: the first address
-	// (<prefix>::1) is preconfigured in the guest; bind any others directly. Pinned for the
-	// VM's lifetime. Empty when the datacenter doesn't offer routed prefixes yet.
+	// Routed IPv6 /64 (CIDR form) dedicated to this VM at no extra charge. The whole prefix
+	// routes to the VM: the first address (<prefix>::1) is preconfigured in the guest; bind
+	// any others directly. Pinned for the VM's lifetime. Empty when the datacenter doesn't
+	// offer routed prefixes.
 	PublicIpv6Prefix string `protobuf:"bytes,37,opt,name=public_ipv6_prefix,json=publicIpv6Prefix,proto3" json:"public_ipv6_prefix,omitempty"`
 	// The Disk resource bound as the VM's boot device (`projects/{p}/disks/{id}`). Set on every
 	// persistent VM (ephemeral lab VMs leave it empty). The disk has its own
@@ -550,7 +561,7 @@ func (x *VirtualMachine) GetNetworkModel() string {
 }
 
 // ───────────────────────────── Declarative VM manifest ─────────────────────────────
-// The customer-facing, CLI-and-web-shared create document (docs/specs/VM_DECLARATIVE_MANIFEST_AND_USERS.md).
+// The customer-facing, CLI-and-web-shared create document.
 // CreateVirtualMachine takes this directly; the web configures it and sends it, and (planned)
 // `metalhost vm apply -f vm.yaml` deserializes YAML into the same message — one schema, the YAML
 // is just its serialization. api_version/kind round-trip the YAML form; the server validates them
@@ -1008,16 +1019,17 @@ type VMNetworkSpec struct {
 	// Tenant network `projects/{p}/networks/{id}`. Empty → the project's default network
 	// (auto-created lazily on first VM in the project + DC).
 	Network string `protobuf:"bytes,1,opt,name=network,proto3" json:"network,omitempty"`
-	// Allocate a public IPv4 for the VM's public NIC (the scarce, billed extra). IPv6 comes
-	// free on the public NIC regardless (see VirtualMachine.public_ipv6) unless private_only.
+	// Allocate a public IPv4 and bind it to the VM's private address (the scarce, billed
+	// extra). The VM has an IPv6 address regardless (see VirtualMachine.public_ipv6).
 	// Default false.
 	PublicIpv4 bool `protobuf:"varint,2,opt,name=public_ipv4,json=publicIpv4,proto3" json:"public_ipv4,omitempty"`
 	// Internal security groups to attach to the VM's private NIC at create
 	// (`organizations/{org}/projects/{p}/securityGroups/{id}`). Empty = open within the VPC.
 	SecurityGroups []string `protobuf:"bytes,3,rep,name=security_groups,json=securityGroups,proto3" json:"security_groups,omitempty"`
-	// private_only attaches NO public NIC at all — no public IPv4, no public IPv6, no inbound
-	// internet surface. The VM still has outbound internet via the private NIC's NAT. Default
-	// false: every VM gets a public NIC with a free IPv6 GUA. Use for air-gapped-ish workloads.
+	// private_only gives the VM no inbound internet surface: no public IPv4, no default SSH
+	// rule, and IPv6 internet access switched off. The VM keeps its IPv6 address and its
+	// outbound IPv4 internet access; IPv6 internet access can be switched on later with
+	// UpdateVmInternetPolicy. Default false. A VM has one network interface either way.
 	PrivateOnly bool `protobuf:"varint,4,opt,name=private_only,json=privateOnly,proto3" json:"private_only,omitempty"`
 	// Existing detached public IPv4 reservation in this project and region.
 	// Mutually exclusive with public_ipv4 and private_only. The VM provisioning
@@ -1868,10 +1880,19 @@ func (x *StartVirtualMachineResponse) GetOperation() *v1.Operation {
 }
 
 type StopVirtualMachineRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Opt in to releasing all attached public IPv4s after the VM is observed stopped,
+	// including reserved addresses. The addresses may be lost permanently. The next
+	// start allocates replacements in the same datacenter, subject to quota/capacity.
+	// False preserves the existing addresses and their billing.
+	// Requires an Idempotency-Key header; reuse the same header and input on retry.
+	ReleasePublicIpv4 bool `protobuf:"varint,2,opt,name=release_public_ipv4,json=releasePublicIpv4,proto3" json:"release_public_ipv4,omitempty"`
+	// Required with release_public_ipv4: ipv4_etag from GetVmPublicAccess, binding
+	// confirmation to the exact address configuration shown to the customer.
+	ExpectedPublicIpv4Etag string `protobuf:"bytes,3,opt,name=expected_public_ipv4_etag,json=expectedPublicIpv4Etag,proto3" json:"expected_public_ipv4_etag,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *StopVirtualMachineRequest) Reset() {
@@ -1907,6 +1928,20 @@ func (*StopVirtualMachineRequest) Descriptor() ([]byte, []int) {
 func (x *StopVirtualMachineRequest) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *StopVirtualMachineRequest) GetReleasePublicIpv4() bool {
+	if x != nil {
+		return x.ReleasePublicIpv4
+	}
+	return false
+}
+
+func (x *StopVirtualMachineRequest) GetExpectedPublicIpv4Etag() string {
+	if x != nil {
+		return x.ExpectedPublicIpv4Etag
 	}
 	return ""
 }
@@ -4369,9 +4404,11 @@ const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x9b\x01\n" +
 	"\x1bStartVirtualMachineResponse\x12G\n" +
 	"\x0fvirtual_machine\x18\x01 \x01(\v2\x1e.aes.compute.v1.VirtualMachineR\x0evirtualMachine\x123\n" +
-	"\toperation\x18\x02 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"/\n" +
+	"\toperation\x18\x02 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"\x9a\x01\n" +
 	"\x19StopVirtualMachineRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x9a\x01\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12.\n" +
+	"\x13release_public_ipv4\x18\x02 \x01(\bR\x11releasePublicIpv4\x129\n" +
+	"\x19expected_public_ipv4_etag\x18\x03 \x01(\tR\x16expectedPublicIpv4Etag\"\x9a\x01\n" +
 	"\x1aStopVirtualMachineResponse\x12G\n" +
 	"\x0fvirtual_machine\x18\x01 \x01(\v2\x1e.aes.compute.v1.VirtualMachineR\x0evirtualMachine\x123\n" +
 	"\toperation\x18\x02 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"2\n" +
@@ -4552,14 +4589,15 @@ const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"&CreateVirtualMachineFromBackupResponse\x12G\n" +
 	"\x0fvirtual_machine\x18\x01 \x01(\v2\x1e.aes.compute.v1.VirtualMachineR\x0evirtualMachine\x12,\n" +
 	"\x12disk_snapshot_name\x18\x02 \x01(\tR\x10diskSnapshotName\x123\n" +
-	"\toperation\x18\x03 \x01(\v2\x15.aes.ops.v1.OperationR\toperation*\xb5\x01\n" +
+	"\toperation\x18\x03 \x01(\v2\x15.aes.ops.v1.OperationR\toperation*\xd1\x01\n" +
 	"\vBillingMode\x12\x1c\n" +
 	"\x18BILLING_MODE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13BILLING_MODE_HOURLY\x10\x01\x12\x1a\n" +
 	"\x16BILLING_MODE_MONTHLY_1\x10\x02\x12\x1a\n" +
 	"\x16BILLING_MODE_MONTHLY_3\x10\x03\x12\x1a\n" +
 	"\x16BILLING_MODE_MONTHLY_6\x10\x04\x12\x1b\n" +
-	"\x17BILLING_MODE_MONTHLY_12\x10\x05*Z\n" +
+	"\x17BILLING_MODE_MONTHLY_12\x10\x05\x12\x1a\n" +
+	"\x16BILLING_MODE_COMMITTED\x10\x06*Z\n" +
 	"\vConsoleType\x12\x1c\n" +
 	"\x18CONSOLE_TYPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13CONSOLE_TYPE_SERIAL\x10\x01\x12\x14\n" +

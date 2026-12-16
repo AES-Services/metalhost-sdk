@@ -41,6 +41,14 @@ message QuotaRequest {
   string linked_ticket = 12;
   // Reviewer principal. Omitted on customer reads.
   string decided_by = 13;
+  // Limit granted by the approval; may differ from to_value. Zero unless approved.
+  int64 approved_limit = 14;
+  // Configured organization limit immediately after the decision. Unset when not recorded.
+  // Omitted on customer reads.
+  optional int64 configured_limit_at_decision = 15;
+  // Limit enforced immediately after the decision, once any account-tier ceiling applied.
+  // Unset when not recorded. Omitted on customer reads.
+  optional int64 effective_limit_at_decision = 16;
 }
 
 message RequestQuotaIncreaseRequest {

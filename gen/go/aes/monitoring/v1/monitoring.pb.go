@@ -9,6 +9,7 @@ package monitoringv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -1666,11 +1667,191 @@ func (x *SetEnhancedMonitoringPausedResponse) GetMonitoring() *EnhancedMonitorin
 	return nil
 }
 
+type GetProjectTrafficAnalyticsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectName   string                 `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	StartTime     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProjectTrafficAnalyticsRequest) Reset() {
+	*x = GetProjectTrafficAnalyticsRequest{}
+	mi := &file_aes_monitoring_v1_monitoring_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProjectTrafficAnalyticsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProjectTrafficAnalyticsRequest) ProtoMessage() {}
+
+func (x *GetProjectTrafficAnalyticsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_monitoring_v1_monitoring_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProjectTrafficAnalyticsRequest.ProtoReflect.Descriptor instead.
+func (*GetProjectTrafficAnalyticsRequest) Descriptor() ([]byte, []int) {
+	return file_aes_monitoring_v1_monitoring_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *GetProjectTrafficAnalyticsRequest) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
+}
+
+func (x *GetProjectTrafficAnalyticsRequest) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *GetProjectTrafficAnalyticsRequest) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
+type GetProjectTrafficAnalyticsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Days          []*ProjectTrafficDay   `protobuf:"bytes,1,rep,name=days,proto3" json:"days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProjectTrafficAnalyticsResponse) Reset() {
+	*x = GetProjectTrafficAnalyticsResponse{}
+	mi := &file_aes_monitoring_v1_monitoring_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProjectTrafficAnalyticsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProjectTrafficAnalyticsResponse) ProtoMessage() {}
+
+func (x *GetProjectTrafficAnalyticsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_monitoring_v1_monitoring_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProjectTrafficAnalyticsResponse.ProtoReflect.Descriptor instead.
+func (*GetProjectTrafficAnalyticsResponse) Descriptor() ([]byte, []int) {
+	return file_aes_monitoring_v1_monitoring_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetProjectTrafficAnalyticsResponse) GetDays() []*ProjectTrafficDay {
+	if x != nil {
+		return x.Days
+	}
+	return nil
+}
+
+type ProjectTrafficDay struct {
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	Day                       *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=day,proto3" json:"day,omitempty"`
+	IngressBytes              uint64                 `protobuf:"varint,2,opt,name=ingress_bytes,json=ingressBytes,proto3" json:"ingress_bytes,omitempty"`
+	EgressBytes               uint64                 `protobuf:"varint,3,opt,name=egress_bytes,json=egressBytes,proto3" json:"egress_bytes,omitempty"`
+	PeakIngressBytesPerSecond uint64                 `protobuf:"varint,4,opt,name=peak_ingress_bytes_per_second,json=peakIngressBytesPerSecond,proto3" json:"peak_ingress_bytes_per_second,omitempty"`
+	PeakEgressBytesPerSecond  uint64                 `protobuf:"varint,5,opt,name=peak_egress_bytes_per_second,json=peakEgressBytesPerSecond,proto3" json:"peak_egress_bytes_per_second,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *ProjectTrafficDay) Reset() {
+	*x = ProjectTrafficDay{}
+	mi := &file_aes_monitoring_v1_monitoring_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectTrafficDay) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectTrafficDay) ProtoMessage() {}
+
+func (x *ProjectTrafficDay) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_monitoring_v1_monitoring_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectTrafficDay.ProtoReflect.Descriptor instead.
+func (*ProjectTrafficDay) Descriptor() ([]byte, []int) {
+	return file_aes_monitoring_v1_monitoring_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ProjectTrafficDay) GetDay() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Day
+	}
+	return nil
+}
+
+func (x *ProjectTrafficDay) GetIngressBytes() uint64 {
+	if x != nil {
+		return x.IngressBytes
+	}
+	return 0
+}
+
+func (x *ProjectTrafficDay) GetEgressBytes() uint64 {
+	if x != nil {
+		return x.EgressBytes
+	}
+	return 0
+}
+
+func (x *ProjectTrafficDay) GetPeakIngressBytesPerSecond() uint64 {
+	if x != nil {
+		return x.PeakIngressBytesPerSecond
+	}
+	return 0
+}
+
+func (x *ProjectTrafficDay) GetPeakEgressBytesPerSecond() uint64 {
+	if x != nil {
+		return x.PeakEgressBytesPerSecond
+	}
+	return 0
+}
+
 var File_aes_monitoring_v1_monitoring_proto protoreflect.FileDescriptor
 
 const file_aes_monitoring_v1_monitoring_proto_rawDesc = "" +
 	"\n" +
-	"\"aes/monitoring/v1/monitoring.proto\x12\x11aes.monitoring.v1\"\x93\x01\n" +
+	"\"aes/monitoring/v1/monitoring.proto\x12\x11aes.monitoring.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x93\x01\n" +
 	"\x10MetricDescriptor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x12\n" +
@@ -1814,8 +1995,22 @@ const file_aes_monitoring_v1_monitoring_proto_rawDesc = "" +
 	"#SetEnhancedMonitoringPausedResponse\x12E\n" +
 	"\n" +
 	"monitoring\x18\x01 \x01(\v2%.aes.monitoring.v1.EnhancedMonitoringR\n" +
-	"monitoring2\xff\a\n" +
-	"\x11MonitoringService\x12z\n" +
+	"monitoring\"\xb8\x01\n" +
+	"!GetProjectTrafficAnalyticsRequest\x12!\n" +
+	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x129\n" +
+	"\n" +
+	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"^\n" +
+	"\"GetProjectTrafficAnalyticsResponse\x128\n" +
+	"\x04days\x18\x01 \x03(\v2$.aes.monitoring.v1.ProjectTrafficDayR\x04days\"\x8b\x02\n" +
+	"\x11ProjectTrafficDay\x12,\n" +
+	"\x03day\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x03day\x12#\n" +
+	"\ringress_bytes\x18\x02 \x01(\x04R\fingressBytes\x12!\n" +
+	"\fegress_bytes\x18\x03 \x01(\x04R\vegressBytes\x12@\n" +
+	"\x1dpeak_ingress_bytes_per_second\x18\x04 \x01(\x04R\x19peakIngressBytesPerSecond\x12>\n" +
+	"\x1cpeak_egress_bytes_per_second\x18\x05 \x01(\x04R\x18peakEgressBytesPerSecond2\x8b\t\n" +
+	"\x11MonitoringService\x12\x89\x01\n" +
+	"\x1aGetProjectTrafficAnalytics\x124.aes.monitoring.v1.GetProjectTrafficAnalyticsRequest\x1a5.aes.monitoring.v1.GetProjectTrafficAnalyticsResponse\x12z\n" +
 	"\x15InstallGuestCollector\x12/.aes.monitoring.v1.InstallGuestCollectorRequest\x1a0.aes.monitoring.v1.InstallGuestCollectorResponse\x12z\n" +
 	"\x15ListMetricDescriptors\x12/.aes.monitoring.v1.ListMetricDescriptorsRequest\x1a0.aes.monitoring.v1.ListMetricDescriptorsResponse\x12k\n" +
 	"\x10ListVMMonitoring\x12*.aes.monitoring.v1.ListVMMonitoringRequest\x1a+.aes.monitoring.v1.ListVMMonitoringResponse\x12n\n" +
@@ -1838,7 +2033,7 @@ func file_aes_monitoring_v1_monitoring_proto_rawDescGZIP() []byte {
 	return file_aes_monitoring_v1_monitoring_proto_rawDescData
 }
 
-var file_aes_monitoring_v1_monitoring_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_aes_monitoring_v1_monitoring_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_aes_monitoring_v1_monitoring_proto_goTypes = []any{
 	(*MetricDescriptor)(nil),                    // 0: aes.monitoring.v1.MetricDescriptor
 	(*ListMetricDescriptorsRequest)(nil),        // 1: aes.monitoring.v1.ListMetricDescriptorsRequest
@@ -1864,14 +2059,18 @@ var file_aes_monitoring_v1_monitoring_proto_goTypes = []any{
 	(*RevokeEnhancedMonitoringResponse)(nil),    // 21: aes.monitoring.v1.RevokeEnhancedMonitoringResponse
 	(*SetEnhancedMonitoringPausedRequest)(nil),  // 22: aes.monitoring.v1.SetEnhancedMonitoringPausedRequest
 	(*SetEnhancedMonitoringPausedResponse)(nil), // 23: aes.monitoring.v1.SetEnhancedMonitoringPausedResponse
-	nil, // 24: aes.monitoring.v1.Series.DimensionsEntry
+	(*GetProjectTrafficAnalyticsRequest)(nil),   // 24: aes.monitoring.v1.GetProjectTrafficAnalyticsRequest
+	(*GetProjectTrafficAnalyticsResponse)(nil),  // 25: aes.monitoring.v1.GetProjectTrafficAnalyticsResponse
+	(*ProjectTrafficDay)(nil),                   // 26: aes.monitoring.v1.ProjectTrafficDay
+	nil,                                         // 27: aes.monitoring.v1.Series.DimensionsEntry
+	(*timestamppb.Timestamp)(nil),               // 28: google.protobuf.Timestamp
 }
 var file_aes_monitoring_v1_monitoring_proto_depIdxs = []int32{
 	0,  // 0: aes.monitoring.v1.ListMetricDescriptorsResponse.metrics:type_name -> aes.monitoring.v1.MetricDescriptor
 	4,  // 1: aes.monitoring.v1.ListVMMonitoringResponse.vms:type_name -> aes.monitoring.v1.MonitoredVM
 	7,  // 2: aes.monitoring.v1.ListVMMonitoringResponse.overview:type_name -> aes.monitoring.v1.MonitoringOverview
 	6,  // 3: aes.monitoring.v1.MonitoringOverview.datacenters:type_name -> aes.monitoring.v1.MonitoringDatacenterSummary
-	24, // 4: aes.monitoring.v1.Series.dimensions:type_name -> aes.monitoring.v1.Series.DimensionsEntry
+	27, // 4: aes.monitoring.v1.Series.dimensions:type_name -> aes.monitoring.v1.Series.DimensionsEntry
 	9,  // 5: aes.monitoring.v1.Series.samples:type_name -> aes.monitoring.v1.Sample
 	10, // 6: aes.monitoring.v1.QueryVMMonitoringResponse.series:type_name -> aes.monitoring.v1.Series
 	11, // 7: aes.monitoring.v1.QueryVMMonitoringResponse.quality:type_name -> aes.monitoring.v1.MetricQuality
@@ -1879,27 +2078,33 @@ var file_aes_monitoring_v1_monitoring_proto_depIdxs = []int32{
 	13, // 9: aes.monitoring.v1.GetEnhancedMonitoringResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
 	13, // 10: aes.monitoring.v1.EnableEnhancedMonitoringResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
 	13, // 11: aes.monitoring.v1.SetEnhancedMonitoringPausedResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
-	14, // 12: aes.monitoring.v1.MonitoringService.InstallGuestCollector:input_type -> aes.monitoring.v1.InstallGuestCollectorRequest
-	1,  // 13: aes.monitoring.v1.MonitoringService.ListMetricDescriptors:input_type -> aes.monitoring.v1.ListMetricDescriptorsRequest
-	3,  // 14: aes.monitoring.v1.MonitoringService.ListVMMonitoring:input_type -> aes.monitoring.v1.ListVMMonitoringRequest
-	8,  // 15: aes.monitoring.v1.MonitoringService.QueryVMMonitoring:input_type -> aes.monitoring.v1.QueryVMMonitoringRequest
-	16, // 16: aes.monitoring.v1.MonitoringService.GetEnhancedMonitoring:input_type -> aes.monitoring.v1.GetEnhancedMonitoringRequest
-	18, // 17: aes.monitoring.v1.MonitoringService.EnableEnhancedMonitoring:input_type -> aes.monitoring.v1.EnableEnhancedMonitoringRequest
-	20, // 18: aes.monitoring.v1.MonitoringService.RevokeEnhancedMonitoring:input_type -> aes.monitoring.v1.RevokeEnhancedMonitoringRequest
-	22, // 19: aes.monitoring.v1.MonitoringService.SetEnhancedMonitoringPaused:input_type -> aes.monitoring.v1.SetEnhancedMonitoringPausedRequest
-	15, // 20: aes.monitoring.v1.MonitoringService.InstallGuestCollector:output_type -> aes.monitoring.v1.InstallGuestCollectorResponse
-	2,  // 21: aes.monitoring.v1.MonitoringService.ListMetricDescriptors:output_type -> aes.monitoring.v1.ListMetricDescriptorsResponse
-	5,  // 22: aes.monitoring.v1.MonitoringService.ListVMMonitoring:output_type -> aes.monitoring.v1.ListVMMonitoringResponse
-	12, // 23: aes.monitoring.v1.MonitoringService.QueryVMMonitoring:output_type -> aes.monitoring.v1.QueryVMMonitoringResponse
-	17, // 24: aes.monitoring.v1.MonitoringService.GetEnhancedMonitoring:output_type -> aes.monitoring.v1.GetEnhancedMonitoringResponse
-	19, // 25: aes.monitoring.v1.MonitoringService.EnableEnhancedMonitoring:output_type -> aes.monitoring.v1.EnableEnhancedMonitoringResponse
-	21, // 26: aes.monitoring.v1.MonitoringService.RevokeEnhancedMonitoring:output_type -> aes.monitoring.v1.RevokeEnhancedMonitoringResponse
-	23, // 27: aes.monitoring.v1.MonitoringService.SetEnhancedMonitoringPaused:output_type -> aes.monitoring.v1.SetEnhancedMonitoringPausedResponse
-	20, // [20:28] is the sub-list for method output_type
-	12, // [12:20] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	28, // 12: aes.monitoring.v1.GetProjectTrafficAnalyticsRequest.start_time:type_name -> google.protobuf.Timestamp
+	28, // 13: aes.monitoring.v1.GetProjectTrafficAnalyticsRequest.end_time:type_name -> google.protobuf.Timestamp
+	26, // 14: aes.monitoring.v1.GetProjectTrafficAnalyticsResponse.days:type_name -> aes.monitoring.v1.ProjectTrafficDay
+	28, // 15: aes.monitoring.v1.ProjectTrafficDay.day:type_name -> google.protobuf.Timestamp
+	24, // 16: aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics:input_type -> aes.monitoring.v1.GetProjectTrafficAnalyticsRequest
+	14, // 17: aes.monitoring.v1.MonitoringService.InstallGuestCollector:input_type -> aes.monitoring.v1.InstallGuestCollectorRequest
+	1,  // 18: aes.monitoring.v1.MonitoringService.ListMetricDescriptors:input_type -> aes.monitoring.v1.ListMetricDescriptorsRequest
+	3,  // 19: aes.monitoring.v1.MonitoringService.ListVMMonitoring:input_type -> aes.monitoring.v1.ListVMMonitoringRequest
+	8,  // 20: aes.monitoring.v1.MonitoringService.QueryVMMonitoring:input_type -> aes.monitoring.v1.QueryVMMonitoringRequest
+	16, // 21: aes.monitoring.v1.MonitoringService.GetEnhancedMonitoring:input_type -> aes.monitoring.v1.GetEnhancedMonitoringRequest
+	18, // 22: aes.monitoring.v1.MonitoringService.EnableEnhancedMonitoring:input_type -> aes.monitoring.v1.EnableEnhancedMonitoringRequest
+	20, // 23: aes.monitoring.v1.MonitoringService.RevokeEnhancedMonitoring:input_type -> aes.monitoring.v1.RevokeEnhancedMonitoringRequest
+	22, // 24: aes.monitoring.v1.MonitoringService.SetEnhancedMonitoringPaused:input_type -> aes.monitoring.v1.SetEnhancedMonitoringPausedRequest
+	25, // 25: aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics:output_type -> aes.monitoring.v1.GetProjectTrafficAnalyticsResponse
+	15, // 26: aes.monitoring.v1.MonitoringService.InstallGuestCollector:output_type -> aes.monitoring.v1.InstallGuestCollectorResponse
+	2,  // 27: aes.monitoring.v1.MonitoringService.ListMetricDescriptors:output_type -> aes.monitoring.v1.ListMetricDescriptorsResponse
+	5,  // 28: aes.monitoring.v1.MonitoringService.ListVMMonitoring:output_type -> aes.monitoring.v1.ListVMMonitoringResponse
+	12, // 29: aes.monitoring.v1.MonitoringService.QueryVMMonitoring:output_type -> aes.monitoring.v1.QueryVMMonitoringResponse
+	17, // 30: aes.monitoring.v1.MonitoringService.GetEnhancedMonitoring:output_type -> aes.monitoring.v1.GetEnhancedMonitoringResponse
+	19, // 31: aes.monitoring.v1.MonitoringService.EnableEnhancedMonitoring:output_type -> aes.monitoring.v1.EnableEnhancedMonitoringResponse
+	21, // 32: aes.monitoring.v1.MonitoringService.RevokeEnhancedMonitoring:output_type -> aes.monitoring.v1.RevokeEnhancedMonitoringResponse
+	23, // 33: aes.monitoring.v1.MonitoringService.SetEnhancedMonitoringPaused:output_type -> aes.monitoring.v1.SetEnhancedMonitoringPausedResponse
+	25, // [25:34] is the sub-list for method output_type
+	16, // [16:25] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_aes_monitoring_v1_monitoring_proto_init() }
@@ -1914,7 +2119,7 @@ func file_aes_monitoring_v1_monitoring_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_monitoring_v1_monitoring_proto_rawDesc), len(file_aes_monitoring_v1_monitoring_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

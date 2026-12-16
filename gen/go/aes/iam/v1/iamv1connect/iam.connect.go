@@ -44,6 +44,24 @@ const (
 	IamServiceRevokeApiKeyProcedure = "/aes.iam.v1.IamService/RevokeApiKey"
 	// IamServiceSignUpProcedure is the fully-qualified name of the IamService's SignUp RPC.
 	IamServiceSignUpProcedure = "/aes.iam.v1.IamService/SignUp"
+	// IamServiceGetSignupStatusProcedure is the fully-qualified name of the IamService's
+	// GetSignupStatus RPC.
+	IamServiceGetSignupStatusProcedure = "/aes.iam.v1.IamService/GetSignupStatus"
+	// IamServiceGetPlatformTermsProcedure is the fully-qualified name of the IamService's
+	// GetPlatformTerms RPC.
+	IamServiceGetPlatformTermsProcedure = "/aes.iam.v1.IamService/GetPlatformTerms"
+	// IamServiceGetPlatformTermsStatusProcedure is the fully-qualified name of the IamService's
+	// GetPlatformTermsStatus RPC.
+	IamServiceGetPlatformTermsStatusProcedure = "/aes.iam.v1.IamService/GetPlatformTermsStatus"
+	// IamServiceAcceptPlatformTermsProcedure is the fully-qualified name of the IamService's
+	// AcceptPlatformTerms RPC.
+	IamServiceAcceptPlatformTermsProcedure = "/aes.iam.v1.IamService/AcceptPlatformTerms"
+	// IamServiceGetOrganizationPoliciesProcedure is the fully-qualified name of the IamService's
+	// GetOrganizationPolicies RPC.
+	IamServiceGetOrganizationPoliciesProcedure = "/aes.iam.v1.IamService/GetOrganizationPolicies"
+	// IamServiceAcceptOrganizationPolicyProcedure is the fully-qualified name of the IamService's
+	// AcceptOrganizationPolicy RPC.
+	IamServiceAcceptOrganizationPolicyProcedure = "/aes.iam.v1.IamService/AcceptOrganizationPolicy"
 	// IamServiceVerifyEmailProcedure is the fully-qualified name of the IamService's VerifyEmail RPC.
 	IamServiceVerifyEmailProcedure = "/aes.iam.v1.IamService/VerifyEmail"
 	// IamServiceLoginProcedure is the fully-qualified name of the IamService's Login RPC.
@@ -167,9 +185,19 @@ type IamServiceClient interface {
 	RevokeApiKey(context.Context, *connect.Request[v1.RevokeApiKeyRequest]) (*connect.Response[v1.RevokeApiKeyResponse], error)
 	// SignUp self-provisions a new tenant: creates an organization, a default project, an IAM
 	// binding marking the caller as admin of their org, and a fresh API key. Public (no auth) —
-	// see docs/SIGNUP_PRODUCTION_HARDENING.md for the invite-gate / email-verification / OIDC
-	// path that has to land before exposing this through a public gateway.
+	// an invite gate, email verification and an OIDC path have to land before exposing this
+	// through a public gateway.
 	SignUp(context.Context, *connect.Request[v1.SignUpRequest]) (*connect.Response[v1.SignUpResponse], error)
+	// Public availability of email/password self-registration on this deployment.
+	GetSignupStatus(context.Context, *connect.Request[v1.GetSignupStatusRequest]) (*connect.Response[v1.GetSignupStatusResponse], error)
+	// Public copy of the effective platform-wide Terms, empty until a version takes effect.
+	GetPlatformTerms(context.Context, *connect.Request[v1.GetPlatformTermsRequest]) (*connect.Response[v1.GetPlatformTermsResponse], error)
+	// Returns the version the authenticated user still needs to accept.
+	GetPlatformTermsStatus(context.Context, *connect.Request[v1.GetPlatformTermsStatusRequest]) (*connect.Response[v1.GetPlatformTermsStatusResponse], error)
+	AcceptPlatformTerms(context.Context, *connect.Request[v1.AcceptPlatformTermsRequest]) (*connect.Response[v1.AcceptPlatformTermsResponse], error)
+	// Organization agreements are accepted separately from personal platform Terms.
+	GetOrganizationPolicies(context.Context, *connect.Request[v1.GetOrganizationPoliciesRequest]) (*connect.Response[v1.GetOrganizationPoliciesResponse], error)
+	AcceptOrganizationPolicy(context.Context, *connect.Request[v1.AcceptOrganizationPolicyRequest]) (*connect.Response[v1.AcceptOrganizationPolicyResponse], error)
 	// VerifyEmail consumes the token sent in the verification email + creates the user, org,
 	// default project, and initial API key. Returns the API key the CLI / web stores for
 	// subsequent calls.
@@ -178,13 +206,13 @@ type IamServiceClient interface {
 	// (no password set), Login fails with FailedPrecondition; the caller should use the OIDC
 	// flow instead. When the user's org has require_mfa=TRUE AND the user has an ACTIVE TOTP
 	// device, the response contains only an mfa_challenge_token; the caller must finish via
-	// SubmitMFAChallenge (P0-4).
+	// SubmitMFAChallenge.
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// SubmitMFAChallenge completes a two-leg login by validating a TOTP code (or single-use
 	// recovery code) against the principal's enrolled MFA devices. Consumes the challenge token
 	// returned by Login or CompleteOidcLogin and mints the session API key. 5-minute TTL,
 	// single-use on success, max 5 wrong attempts before the challenge is invalidated and the
-	// caller must restart from Login (P0-4).
+	// caller must restart from Login.
 	SubmitMFAChallenge(context.Context, *connect.Request[v1.SubmitMFAChallengeRequest]) (*connect.Response[v1.SubmitMFAChallengeResponse], error)
 	// LinkOidcProvider attaches an OIDC identity (Google / GitHub / etc.) to the calling user.
 	// After a successful link, that identity's CompleteOidcLogin will resolve to the same user.
@@ -344,6 +372,42 @@ func NewIamServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			httpClient,
 			baseURL+IamServiceSignUpProcedure,
 			connect.WithSchema(iamServiceMethods.ByName("SignUp")),
+			connect.WithClientOptions(opts...),
+		),
+		getSignupStatus: connect.NewClient[v1.GetSignupStatusRequest, v1.GetSignupStatusResponse](
+			httpClient,
+			baseURL+IamServiceGetSignupStatusProcedure,
+			connect.WithSchema(iamServiceMethods.ByName("GetSignupStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		getPlatformTerms: connect.NewClient[v1.GetPlatformTermsRequest, v1.GetPlatformTermsResponse](
+			httpClient,
+			baseURL+IamServiceGetPlatformTermsProcedure,
+			connect.WithSchema(iamServiceMethods.ByName("GetPlatformTerms")),
+			connect.WithClientOptions(opts...),
+		),
+		getPlatformTermsStatus: connect.NewClient[v1.GetPlatformTermsStatusRequest, v1.GetPlatformTermsStatusResponse](
+			httpClient,
+			baseURL+IamServiceGetPlatformTermsStatusProcedure,
+			connect.WithSchema(iamServiceMethods.ByName("GetPlatformTermsStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		acceptPlatformTerms: connect.NewClient[v1.AcceptPlatformTermsRequest, v1.AcceptPlatformTermsResponse](
+			httpClient,
+			baseURL+IamServiceAcceptPlatformTermsProcedure,
+			connect.WithSchema(iamServiceMethods.ByName("AcceptPlatformTerms")),
+			connect.WithClientOptions(opts...),
+		),
+		getOrganizationPolicies: connect.NewClient[v1.GetOrganizationPoliciesRequest, v1.GetOrganizationPoliciesResponse](
+			httpClient,
+			baseURL+IamServiceGetOrganizationPoliciesProcedure,
+			connect.WithSchema(iamServiceMethods.ByName("GetOrganizationPolicies")),
+			connect.WithClientOptions(opts...),
+		),
+		acceptOrganizationPolicy: connect.NewClient[v1.AcceptOrganizationPolicyRequest, v1.AcceptOrganizationPolicyResponse](
+			httpClient,
+			baseURL+IamServiceAcceptOrganizationPolicyProcedure,
+			connect.WithSchema(iamServiceMethods.ByName("AcceptOrganizationPolicy")),
 			connect.WithClientOptions(opts...),
 		),
 		verifyEmail: connect.NewClient[v1.VerifyEmailRequest, v1.VerifyEmailResponse](
@@ -579,49 +643,55 @@ func NewIamServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 
 // iamServiceClient implements IamServiceClient.
 type iamServiceClient struct {
-	getCallerIdentity       *connect.Client[v1.GetCallerIdentityRequest, v1.GetCallerIdentityResponse]
-	createApiKey            *connect.Client[v1.CreateApiKeyRequest, v1.CreateApiKeyResponse]
-	listApiKeys             *connect.Client[v1.ListApiKeysRequest, v1.ListApiKeysResponse]
-	revokeApiKey            *connect.Client[v1.RevokeApiKeyRequest, v1.RevokeApiKeyResponse]
-	signUp                  *connect.Client[v1.SignUpRequest, v1.SignUpResponse]
-	verifyEmail             *connect.Client[v1.VerifyEmailRequest, v1.VerifyEmailResponse]
-	login                   *connect.Client[v1.LoginRequest, v1.LoginResponse]
-	submitMFAChallenge      *connect.Client[v1.SubmitMFAChallengeRequest, v1.SubmitMFAChallengeResponse]
-	linkOidcProvider        *connect.Client[v1.LinkOidcProviderRequest, v1.LinkOidcProviderResponse]
-	inviteOrgMember         *connect.Client[v1.InviteOrgMemberRequest, v1.InviteOrgMemberResponse]
-	acceptInvite            *connect.Client[v1.AcceptInviteRequest, v1.AcceptInviteResponse]
-	setInitialPassword      *connect.Client[v1.SetInitialPasswordRequest, v1.SetInitialPasswordResponse]
-	listOrgMembers          *connect.Client[v1.ListOrgMembersRequest, v1.ListOrgMembersResponse]
-	removeOrgMember         *connect.Client[v1.RemoveOrgMemberRequest, v1.RemoveOrgMemberResponse]
-	updateOrgMemberRole     *connect.Client[v1.UpdateOrgMemberRoleRequest, v1.UpdateOrgMemberRoleResponse]
-	listPendingInvites      *connect.Client[v1.ListPendingInvitesRequest, v1.ListPendingInvitesResponse]
-	revokeInvite            *connect.Client[v1.RevokeInviteRequest, v1.RevokeInviteResponse]
-	listMyOrganizations     *connect.Client[v1.ListMyOrganizationsRequest, v1.ListMyOrganizationsResponse]
-	listMyInvites           *connect.Client[v1.ListMyInvitesRequest, v1.ListMyInvitesResponse]
-	acceptMyInvite          *connect.Client[v1.AcceptMyInviteRequest, v1.AcceptMyInviteResponse]
-	declineMyInvite         *connect.Client[v1.DeclineMyInviteRequest, v1.DeclineMyInviteResponse]
-	rotateApiKey            *connect.Client[v1.RotateApiKeyRequest, v1.RotateApiKeyResponse]
-	startOidcLogin          *connect.Client[v1.StartOidcLoginRequest, v1.StartOidcLoginResponse]
-	completeOidcLogin       *connect.Client[v1.CompleteOidcLoginRequest, v1.CompleteOidcLoginResponse]
-	createWorkspace         *connect.Client[v1.CreateWorkspaceRequest, v1.CreateWorkspaceResponse]
-	enrollMFA               *connect.Client[v1.EnrollMFARequest, v1.EnrollMFAResponse]
-	verifyMFAEnrollment     *connect.Client[v1.VerifyMFAEnrollmentRequest, v1.VerifyMFAEnrollmentResponse]
-	listMFADevices          *connect.Client[v1.ListMFADevicesRequest, v1.ListMFADevicesResponse]
-	revokeMFADevice         *connect.Client[v1.RevokeMFADeviceRequest, v1.RevokeMFADeviceResponse]
-	regenerateRecoveryCodes *connect.Client[v1.RegenerateRecoveryCodesRequest, v1.RegenerateRecoveryCodesResponse]
-	listSessions            *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	revokeSession           *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
-	revokeAllOtherSessions  *connect.Client[v1.RevokeAllOtherSessionsRequest, v1.RevokeAllOtherSessionsResponse]
-	logout                  *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
-	requestPasswordReset    *connect.Client[v1.RequestPasswordResetRequest, v1.RequestPasswordResetResponse]
-	resetPassword           *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
-	getUser                 *connect.Client[v1.GetUserRequest, v1.GetUserResponse]
-	updateUser              *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
-	changePassword          *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
-	requestEmailChange      *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
-	importGitHubSshKeys     *connect.Client[v1.ImportGitHubSshKeysRequest, v1.ImportGitHubSshKeysResponse]
-	listNotifications       *connect.Client[v1.ListNotificationsRequest, v1.ListNotificationsResponse]
-	markNotificationsRead   *connect.Client[v1.MarkNotificationsReadRequest, v1.MarkNotificationsReadResponse]
+	getCallerIdentity        *connect.Client[v1.GetCallerIdentityRequest, v1.GetCallerIdentityResponse]
+	createApiKey             *connect.Client[v1.CreateApiKeyRequest, v1.CreateApiKeyResponse]
+	listApiKeys              *connect.Client[v1.ListApiKeysRequest, v1.ListApiKeysResponse]
+	revokeApiKey             *connect.Client[v1.RevokeApiKeyRequest, v1.RevokeApiKeyResponse]
+	signUp                   *connect.Client[v1.SignUpRequest, v1.SignUpResponse]
+	getSignupStatus          *connect.Client[v1.GetSignupStatusRequest, v1.GetSignupStatusResponse]
+	getPlatformTerms         *connect.Client[v1.GetPlatformTermsRequest, v1.GetPlatformTermsResponse]
+	getPlatformTermsStatus   *connect.Client[v1.GetPlatformTermsStatusRequest, v1.GetPlatformTermsStatusResponse]
+	acceptPlatformTerms      *connect.Client[v1.AcceptPlatformTermsRequest, v1.AcceptPlatformTermsResponse]
+	getOrganizationPolicies  *connect.Client[v1.GetOrganizationPoliciesRequest, v1.GetOrganizationPoliciesResponse]
+	acceptOrganizationPolicy *connect.Client[v1.AcceptOrganizationPolicyRequest, v1.AcceptOrganizationPolicyResponse]
+	verifyEmail              *connect.Client[v1.VerifyEmailRequest, v1.VerifyEmailResponse]
+	login                    *connect.Client[v1.LoginRequest, v1.LoginResponse]
+	submitMFAChallenge       *connect.Client[v1.SubmitMFAChallengeRequest, v1.SubmitMFAChallengeResponse]
+	linkOidcProvider         *connect.Client[v1.LinkOidcProviderRequest, v1.LinkOidcProviderResponse]
+	inviteOrgMember          *connect.Client[v1.InviteOrgMemberRequest, v1.InviteOrgMemberResponse]
+	acceptInvite             *connect.Client[v1.AcceptInviteRequest, v1.AcceptInviteResponse]
+	setInitialPassword       *connect.Client[v1.SetInitialPasswordRequest, v1.SetInitialPasswordResponse]
+	listOrgMembers           *connect.Client[v1.ListOrgMembersRequest, v1.ListOrgMembersResponse]
+	removeOrgMember          *connect.Client[v1.RemoveOrgMemberRequest, v1.RemoveOrgMemberResponse]
+	updateOrgMemberRole      *connect.Client[v1.UpdateOrgMemberRoleRequest, v1.UpdateOrgMemberRoleResponse]
+	listPendingInvites       *connect.Client[v1.ListPendingInvitesRequest, v1.ListPendingInvitesResponse]
+	revokeInvite             *connect.Client[v1.RevokeInviteRequest, v1.RevokeInviteResponse]
+	listMyOrganizations      *connect.Client[v1.ListMyOrganizationsRequest, v1.ListMyOrganizationsResponse]
+	listMyInvites            *connect.Client[v1.ListMyInvitesRequest, v1.ListMyInvitesResponse]
+	acceptMyInvite           *connect.Client[v1.AcceptMyInviteRequest, v1.AcceptMyInviteResponse]
+	declineMyInvite          *connect.Client[v1.DeclineMyInviteRequest, v1.DeclineMyInviteResponse]
+	rotateApiKey             *connect.Client[v1.RotateApiKeyRequest, v1.RotateApiKeyResponse]
+	startOidcLogin           *connect.Client[v1.StartOidcLoginRequest, v1.StartOidcLoginResponse]
+	completeOidcLogin        *connect.Client[v1.CompleteOidcLoginRequest, v1.CompleteOidcLoginResponse]
+	createWorkspace          *connect.Client[v1.CreateWorkspaceRequest, v1.CreateWorkspaceResponse]
+	enrollMFA                *connect.Client[v1.EnrollMFARequest, v1.EnrollMFAResponse]
+	verifyMFAEnrollment      *connect.Client[v1.VerifyMFAEnrollmentRequest, v1.VerifyMFAEnrollmentResponse]
+	listMFADevices           *connect.Client[v1.ListMFADevicesRequest, v1.ListMFADevicesResponse]
+	revokeMFADevice          *connect.Client[v1.RevokeMFADeviceRequest, v1.RevokeMFADeviceResponse]
+	regenerateRecoveryCodes  *connect.Client[v1.RegenerateRecoveryCodesRequest, v1.RegenerateRecoveryCodesResponse]
+	listSessions             *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	revokeSession            *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
+	revokeAllOtherSessions   *connect.Client[v1.RevokeAllOtherSessionsRequest, v1.RevokeAllOtherSessionsResponse]
+	logout                   *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
+	requestPasswordReset     *connect.Client[v1.RequestPasswordResetRequest, v1.RequestPasswordResetResponse]
+	resetPassword            *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
+	getUser                  *connect.Client[v1.GetUserRequest, v1.GetUserResponse]
+	updateUser               *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
+	changePassword           *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
+	requestEmailChange       *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
+	importGitHubSshKeys      *connect.Client[v1.ImportGitHubSshKeysRequest, v1.ImportGitHubSshKeysResponse]
+	listNotifications        *connect.Client[v1.ListNotificationsRequest, v1.ListNotificationsResponse]
+	markNotificationsRead    *connect.Client[v1.MarkNotificationsReadRequest, v1.MarkNotificationsReadResponse]
 }
 
 // GetCallerIdentity calls aes.iam.v1.IamService.GetCallerIdentity.
@@ -647,6 +717,36 @@ func (c *iamServiceClient) RevokeApiKey(ctx context.Context, req *connect.Reques
 // SignUp calls aes.iam.v1.IamService.SignUp.
 func (c *iamServiceClient) SignUp(ctx context.Context, req *connect.Request[v1.SignUpRequest]) (*connect.Response[v1.SignUpResponse], error) {
 	return c.signUp.CallUnary(ctx, req)
+}
+
+// GetSignupStatus calls aes.iam.v1.IamService.GetSignupStatus.
+func (c *iamServiceClient) GetSignupStatus(ctx context.Context, req *connect.Request[v1.GetSignupStatusRequest]) (*connect.Response[v1.GetSignupStatusResponse], error) {
+	return c.getSignupStatus.CallUnary(ctx, req)
+}
+
+// GetPlatformTerms calls aes.iam.v1.IamService.GetPlatformTerms.
+func (c *iamServiceClient) GetPlatformTerms(ctx context.Context, req *connect.Request[v1.GetPlatformTermsRequest]) (*connect.Response[v1.GetPlatformTermsResponse], error) {
+	return c.getPlatformTerms.CallUnary(ctx, req)
+}
+
+// GetPlatformTermsStatus calls aes.iam.v1.IamService.GetPlatformTermsStatus.
+func (c *iamServiceClient) GetPlatformTermsStatus(ctx context.Context, req *connect.Request[v1.GetPlatformTermsStatusRequest]) (*connect.Response[v1.GetPlatformTermsStatusResponse], error) {
+	return c.getPlatformTermsStatus.CallUnary(ctx, req)
+}
+
+// AcceptPlatformTerms calls aes.iam.v1.IamService.AcceptPlatformTerms.
+func (c *iamServiceClient) AcceptPlatformTerms(ctx context.Context, req *connect.Request[v1.AcceptPlatformTermsRequest]) (*connect.Response[v1.AcceptPlatformTermsResponse], error) {
+	return c.acceptPlatformTerms.CallUnary(ctx, req)
+}
+
+// GetOrganizationPolicies calls aes.iam.v1.IamService.GetOrganizationPolicies.
+func (c *iamServiceClient) GetOrganizationPolicies(ctx context.Context, req *connect.Request[v1.GetOrganizationPoliciesRequest]) (*connect.Response[v1.GetOrganizationPoliciesResponse], error) {
+	return c.getOrganizationPolicies.CallUnary(ctx, req)
+}
+
+// AcceptOrganizationPolicy calls aes.iam.v1.IamService.AcceptOrganizationPolicy.
+func (c *iamServiceClient) AcceptOrganizationPolicy(ctx context.Context, req *connect.Request[v1.AcceptOrganizationPolicyRequest]) (*connect.Response[v1.AcceptOrganizationPolicyResponse], error) {
+	return c.acceptOrganizationPolicy.CallUnary(ctx, req)
 }
 
 // VerifyEmail calls aes.iam.v1.IamService.VerifyEmail.
@@ -856,9 +956,19 @@ type IamServiceHandler interface {
 	RevokeApiKey(context.Context, *connect.Request[v1.RevokeApiKeyRequest]) (*connect.Response[v1.RevokeApiKeyResponse], error)
 	// SignUp self-provisions a new tenant: creates an organization, a default project, an IAM
 	// binding marking the caller as admin of their org, and a fresh API key. Public (no auth) —
-	// see docs/SIGNUP_PRODUCTION_HARDENING.md for the invite-gate / email-verification / OIDC
-	// path that has to land before exposing this through a public gateway.
+	// an invite gate, email verification and an OIDC path have to land before exposing this
+	// through a public gateway.
 	SignUp(context.Context, *connect.Request[v1.SignUpRequest]) (*connect.Response[v1.SignUpResponse], error)
+	// Public availability of email/password self-registration on this deployment.
+	GetSignupStatus(context.Context, *connect.Request[v1.GetSignupStatusRequest]) (*connect.Response[v1.GetSignupStatusResponse], error)
+	// Public copy of the effective platform-wide Terms, empty until a version takes effect.
+	GetPlatformTerms(context.Context, *connect.Request[v1.GetPlatformTermsRequest]) (*connect.Response[v1.GetPlatformTermsResponse], error)
+	// Returns the version the authenticated user still needs to accept.
+	GetPlatformTermsStatus(context.Context, *connect.Request[v1.GetPlatformTermsStatusRequest]) (*connect.Response[v1.GetPlatformTermsStatusResponse], error)
+	AcceptPlatformTerms(context.Context, *connect.Request[v1.AcceptPlatformTermsRequest]) (*connect.Response[v1.AcceptPlatformTermsResponse], error)
+	// Organization agreements are accepted separately from personal platform Terms.
+	GetOrganizationPolicies(context.Context, *connect.Request[v1.GetOrganizationPoliciesRequest]) (*connect.Response[v1.GetOrganizationPoliciesResponse], error)
+	AcceptOrganizationPolicy(context.Context, *connect.Request[v1.AcceptOrganizationPolicyRequest]) (*connect.Response[v1.AcceptOrganizationPolicyResponse], error)
 	// VerifyEmail consumes the token sent in the verification email + creates the user, org,
 	// default project, and initial API key. Returns the API key the CLI / web stores for
 	// subsequent calls.
@@ -867,13 +977,13 @@ type IamServiceHandler interface {
 	// (no password set), Login fails with FailedPrecondition; the caller should use the OIDC
 	// flow instead. When the user's org has require_mfa=TRUE AND the user has an ACTIVE TOTP
 	// device, the response contains only an mfa_challenge_token; the caller must finish via
-	// SubmitMFAChallenge (P0-4).
+	// SubmitMFAChallenge.
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// SubmitMFAChallenge completes a two-leg login by validating a TOTP code (or single-use
 	// recovery code) against the principal's enrolled MFA devices. Consumes the challenge token
 	// returned by Login or CompleteOidcLogin and mints the session API key. 5-minute TTL,
 	// single-use on success, max 5 wrong attempts before the challenge is invalidated and the
-	// caller must restart from Login (P0-4).
+	// caller must restart from Login.
 	SubmitMFAChallenge(context.Context, *connect.Request[v1.SubmitMFAChallengeRequest]) (*connect.Response[v1.SubmitMFAChallengeResponse], error)
 	// LinkOidcProvider attaches an OIDC identity (Google / GitHub / etc.) to the calling user.
 	// After a successful link, that identity's CompleteOidcLogin will resolve to the same user.
@@ -1029,6 +1139,42 @@ func NewIamServiceHandler(svc IamServiceHandler, opts ...connect.HandlerOption) 
 		IamServiceSignUpProcedure,
 		svc.SignUp,
 		connect.WithSchema(iamServiceMethods.ByName("SignUp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	iamServiceGetSignupStatusHandler := connect.NewUnaryHandler(
+		IamServiceGetSignupStatusProcedure,
+		svc.GetSignupStatus,
+		connect.WithSchema(iamServiceMethods.ByName("GetSignupStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	iamServiceGetPlatformTermsHandler := connect.NewUnaryHandler(
+		IamServiceGetPlatformTermsProcedure,
+		svc.GetPlatformTerms,
+		connect.WithSchema(iamServiceMethods.ByName("GetPlatformTerms")),
+		connect.WithHandlerOptions(opts...),
+	)
+	iamServiceGetPlatformTermsStatusHandler := connect.NewUnaryHandler(
+		IamServiceGetPlatformTermsStatusProcedure,
+		svc.GetPlatformTermsStatus,
+		connect.WithSchema(iamServiceMethods.ByName("GetPlatformTermsStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	iamServiceAcceptPlatformTermsHandler := connect.NewUnaryHandler(
+		IamServiceAcceptPlatformTermsProcedure,
+		svc.AcceptPlatformTerms,
+		connect.WithSchema(iamServiceMethods.ByName("AcceptPlatformTerms")),
+		connect.WithHandlerOptions(opts...),
+	)
+	iamServiceGetOrganizationPoliciesHandler := connect.NewUnaryHandler(
+		IamServiceGetOrganizationPoliciesProcedure,
+		svc.GetOrganizationPolicies,
+		connect.WithSchema(iamServiceMethods.ByName("GetOrganizationPolicies")),
+		connect.WithHandlerOptions(opts...),
+	)
+	iamServiceAcceptOrganizationPolicyHandler := connect.NewUnaryHandler(
+		IamServiceAcceptOrganizationPolicyProcedure,
+		svc.AcceptOrganizationPolicy,
+		connect.WithSchema(iamServiceMethods.ByName("AcceptOrganizationPolicy")),
 		connect.WithHandlerOptions(opts...),
 	)
 	iamServiceVerifyEmailHandler := connect.NewUnaryHandler(
@@ -1271,6 +1417,18 @@ func NewIamServiceHandler(svc IamServiceHandler, opts ...connect.HandlerOption) 
 			iamServiceRevokeApiKeyHandler.ServeHTTP(w, r)
 		case IamServiceSignUpProcedure:
 			iamServiceSignUpHandler.ServeHTTP(w, r)
+		case IamServiceGetSignupStatusProcedure:
+			iamServiceGetSignupStatusHandler.ServeHTTP(w, r)
+		case IamServiceGetPlatformTermsProcedure:
+			iamServiceGetPlatformTermsHandler.ServeHTTP(w, r)
+		case IamServiceGetPlatformTermsStatusProcedure:
+			iamServiceGetPlatformTermsStatusHandler.ServeHTTP(w, r)
+		case IamServiceAcceptPlatformTermsProcedure:
+			iamServiceAcceptPlatformTermsHandler.ServeHTTP(w, r)
+		case IamServiceGetOrganizationPoliciesProcedure:
+			iamServiceGetOrganizationPoliciesHandler.ServeHTTP(w, r)
+		case IamServiceAcceptOrganizationPolicyProcedure:
+			iamServiceAcceptOrganizationPolicyHandler.ServeHTTP(w, r)
 		case IamServiceVerifyEmailProcedure:
 			iamServiceVerifyEmailHandler.ServeHTTP(w, r)
 		case IamServiceLoginProcedure:
@@ -1374,6 +1532,30 @@ func (UnimplementedIamServiceHandler) RevokeApiKey(context.Context, *connect.Req
 
 func (UnimplementedIamServiceHandler) SignUp(context.Context, *connect.Request[v1.SignUpRequest]) (*connect.Response[v1.SignUpResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.SignUp is not implemented"))
+}
+
+func (UnimplementedIamServiceHandler) GetSignupStatus(context.Context, *connect.Request[v1.GetSignupStatusRequest]) (*connect.Response[v1.GetSignupStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.GetSignupStatus is not implemented"))
+}
+
+func (UnimplementedIamServiceHandler) GetPlatformTerms(context.Context, *connect.Request[v1.GetPlatformTermsRequest]) (*connect.Response[v1.GetPlatformTermsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.GetPlatformTerms is not implemented"))
+}
+
+func (UnimplementedIamServiceHandler) GetPlatformTermsStatus(context.Context, *connect.Request[v1.GetPlatformTermsStatusRequest]) (*connect.Response[v1.GetPlatformTermsStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.GetPlatformTermsStatus is not implemented"))
+}
+
+func (UnimplementedIamServiceHandler) AcceptPlatformTerms(context.Context, *connect.Request[v1.AcceptPlatformTermsRequest]) (*connect.Response[v1.AcceptPlatformTermsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.AcceptPlatformTerms is not implemented"))
+}
+
+func (UnimplementedIamServiceHandler) GetOrganizationPolicies(context.Context, *connect.Request[v1.GetOrganizationPoliciesRequest]) (*connect.Response[v1.GetOrganizationPoliciesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.GetOrganizationPolicies is not implemented"))
+}
+
+func (UnimplementedIamServiceHandler) AcceptOrganizationPolicy(context.Context, *connect.Request[v1.AcceptOrganizationPolicyRequest]) (*connect.Response[v1.AcceptOrganizationPolicyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.AcceptOrganizationPolicy is not implemented"))
 }
 
 func (UnimplementedIamServiceHandler) VerifyEmail(context.Context, *connect.Request[v1.VerifyEmailRequest]) (*connect.Response[v1.VerifyEmailResponse], error) {

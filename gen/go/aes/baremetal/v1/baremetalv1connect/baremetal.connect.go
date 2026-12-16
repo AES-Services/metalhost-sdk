@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// BareMetalServiceListSanitizationCertificatesProcedure is the fully-qualified name of the
+	// BareMetalService's ListSanitizationCertificates RPC.
+	BareMetalServiceListSanitizationCertificatesProcedure = "/aes.baremetal.v1.BareMetalService/ListSanitizationCertificates"
 	// BareMetalServiceListAvailableBareMetalProcedure is the fully-qualified name of the
 	// BareMetalService's ListAvailableBareMetal RPC.
 	BareMetalServiceListAvailableBareMetalProcedure = "/aes.baremetal.v1.BareMetalService/ListAvailableBareMetal"
@@ -100,17 +103,32 @@ const (
 
 // BareMetalServiceClient is a client for the aes.baremetal.v1.BareMetalService service.
 type BareMetalServiceClient interface {
+	// Verified returns for the requesting project. No raw logs or hardware identifiers.
+	ListSanitizationCertificates(context.Context, *connect.Request[v1.ListSanitizationCertificatesRequest]) (*connect.Response[v1.ListSanitizationCertificatesResponse], error)
 	// ListAvailableBareMetal returns published, unleased, priced hosts the caller can lease, with
 	// discovered specs + monthly price. No BMC/serial identifiers are exposed.
+	// Deprecated: replaced by BareMetalCatalogService.ListBareMetalSkus.
+	//
+	// Deprecated: do not use.
 	ListAvailableBareMetal(context.Context, *connect.Request[v1.ListAvailableBareMetalRequest]) (*connect.Response[v1.ListAvailableBareMetalResponse], error)
 	// ListBareMetalInventory returns EVERY published bare-metal host on the platform — available
 	// AND leased — each tagged with its availability, so a browser can show the full fleet (leased
 	// nodes greyed out). PUBLIC + unauthenticated (see publicMetalhostProcedures): exposes only
 	// model/specs/price/DC/status — never the lessee, BMC, or serials.
+	// Deprecated: replaced by BareMetalCatalogService.ListBareMetalSkus.
+	//
+	// Deprecated: do not use.
 	ListBareMetalInventory(context.Context, *connect.Request[v1.ListBareMetalInventoryRequest]) (*connect.Response[v1.ListBareMetalInventoryResponse], error)
 	// QuoteBareMetal previews the cost of leasing a host under a billing mode (hourly rate, and the
 	// prepay due now for a MONTHLY_* term at its discount). Mirrors ComputeService.QuoteVirtualMachine.
+	// Deprecated: replaced by BareMetalOrderService.PreviewBareMetalOrder.
+	//
+	// Deprecated: do not use.
 	QuoteBareMetal(context.Context, *connect.Request[v1.QuoteBareMetalRequest]) (*connect.Response[v1.QuoteBareMetalResponse], error)
+	// Deprecated: servers are ordered from the catalog with BareMetalOrderService. Refused while
+	// ordering from the catalog is turned on.
+	//
+	// Deprecated: do not use.
 	CreateBareMetalInstance(context.Context, *connect.Request[v1.CreateBareMetalInstanceRequest]) (*connect.Response[v1.CreateBareMetalInstanceResponse], error)
 	GetBareMetalInstance(context.Context, *connect.Request[v1.GetBareMetalInstanceRequest]) (*connect.Response[v1.GetBareMetalInstanceResponse], error)
 	ListBareMetalInstances(context.Context, *connect.Request[v1.ListBareMetalInstancesRequest]) (*connect.Response[v1.ListBareMetalInstancesResponse], error)
@@ -139,7 +157,7 @@ type BareMetalServiceClient interface {
 	// power-cycles back to the normal disk boot order.
 	EnterBareMetalRescueMode(context.Context, *connect.Request[v1.EnterBareMetalRescueModeRequest]) (*connect.Response[v1.EnterBareMetalRescueModeResponse], error)
 	ExitBareMetalRescueMode(context.Context, *connect.Request[v1.ExitBareMetalRescueModeRequest]) (*connect.Response[v1.ExitBareMetalRescueModeResponse], error)
-	// --- Bring-your-own-OS virtual media + ISO library (docs/specs/BARE_METAL_BYO_OS.md) ---
+	// --- Bring-your-own-OS virtual media + ISO library ---
 	// The ISO library is per-ORG (shared across the org's projects), quota-limited. Upload once,
 	// re-use across leases. CreateBareMetalISOUploadURL returns a short-lived presigned PUT URL the
 	// customer uploads their install ISO to, plus the object key.
@@ -177,6 +195,12 @@ func NewBareMetalServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	bareMetalServiceMethods := v1.File_aes_baremetal_v1_baremetal_proto.Services().ByName("BareMetalService").Methods()
 	return &bareMetalServiceClient{
+		listSanitizationCertificates: connect.NewClient[v1.ListSanitizationCertificatesRequest, v1.ListSanitizationCertificatesResponse](
+			httpClient,
+			baseURL+BareMetalServiceListSanitizationCertificatesProcedure,
+			connect.WithSchema(bareMetalServiceMethods.ByName("ListSanitizationCertificates")),
+			connect.WithClientOptions(opts...),
+		),
 		listAvailableBareMetal: connect.NewClient[v1.ListAvailableBareMetalRequest, v1.ListAvailableBareMetalResponse](
 			httpClient,
 			baseURL+BareMetalServiceListAvailableBareMetalProcedure,
@@ -308,45 +332,60 @@ func NewBareMetalServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // bareMetalServiceClient implements BareMetalServiceClient.
 type bareMetalServiceClient struct {
-	listAvailableBareMetal      *connect.Client[v1.ListAvailableBareMetalRequest, v1.ListAvailableBareMetalResponse]
-	listBareMetalInventory      *connect.Client[v1.ListBareMetalInventoryRequest, v1.ListBareMetalInventoryResponse]
-	quoteBareMetal              *connect.Client[v1.QuoteBareMetalRequest, v1.QuoteBareMetalResponse]
-	createBareMetalInstance     *connect.Client[v1.CreateBareMetalInstanceRequest, v1.CreateBareMetalInstanceResponse]
-	getBareMetalInstance        *connect.Client[v1.GetBareMetalInstanceRequest, v1.GetBareMetalInstanceResponse]
-	listBareMetalInstances      *connect.Client[v1.ListBareMetalInstancesRequest, v1.ListBareMetalInstancesResponse]
-	releaseBareMetalInstance    *connect.Client[v1.ReleaseBareMetalInstanceRequest, v1.ReleaseBareMetalInstanceResponse]
-	renewBareMetalNow           *connect.Client[v1.RenewBareMetalNowRequest, v1.RenewBareMetalNowResponse]
-	setBareMetalPower           *connect.Client[v1.SetBareMetalPowerRequest, v1.SetBareMetalPowerResponse]
-	reinstallBareMetal          *connect.Client[v1.ReinstallBareMetalRequest, v1.ReinstallBareMetalResponse]
-	getBareMetalConsoleURL      *connect.Client[v1.GetBareMetalConsoleURLRequest, v1.GetBareMetalConsoleURLResponse]
-	enterBareMetalRescueMode    *connect.Client[v1.EnterBareMetalRescueModeRequest, v1.EnterBareMetalRescueModeResponse]
-	exitBareMetalRescueMode     *connect.Client[v1.ExitBareMetalRescueModeRequest, v1.ExitBareMetalRescueModeResponse]
-	createBareMetalISOUploadURL *connect.Client[v1.CreateBareMetalISOUploadURLRequest, v1.CreateBareMetalISOUploadURLResponse]
-	listBareMetalISOs           *connect.Client[v1.ListBareMetalISOsRequest, v1.ListBareMetalISOsResponse]
-	createBareMetalISOFromURL   *connect.Client[v1.CreateBareMetalISOFromURLRequest, v1.CreateBareMetalISOFromURLResponse]
-	deleteBareMetalISO          *connect.Client[v1.DeleteBareMetalISORequest, v1.DeleteBareMetalISOResponse]
-	attachBareMetalISO          *connect.Client[v1.AttachBareMetalISORequest, v1.AttachBareMetalISOResponse]
-	getBareMetalVirtualMedia    *connect.Client[v1.GetBareMetalVirtualMediaRequest, v1.GetBareMetalVirtualMediaResponse]
-	detachBareMetalISO          *connect.Client[v1.DetachBareMetalISORequest, v1.DetachBareMetalISOResponse]
-	setBareMetalBootDevice      *connect.Client[v1.SetBareMetalBootDeviceRequest, v1.SetBareMetalBootDeviceResponse]
+	listSanitizationCertificates *connect.Client[v1.ListSanitizationCertificatesRequest, v1.ListSanitizationCertificatesResponse]
+	listAvailableBareMetal       *connect.Client[v1.ListAvailableBareMetalRequest, v1.ListAvailableBareMetalResponse]
+	listBareMetalInventory       *connect.Client[v1.ListBareMetalInventoryRequest, v1.ListBareMetalInventoryResponse]
+	quoteBareMetal               *connect.Client[v1.QuoteBareMetalRequest, v1.QuoteBareMetalResponse]
+	createBareMetalInstance      *connect.Client[v1.CreateBareMetalInstanceRequest, v1.CreateBareMetalInstanceResponse]
+	getBareMetalInstance         *connect.Client[v1.GetBareMetalInstanceRequest, v1.GetBareMetalInstanceResponse]
+	listBareMetalInstances       *connect.Client[v1.ListBareMetalInstancesRequest, v1.ListBareMetalInstancesResponse]
+	releaseBareMetalInstance     *connect.Client[v1.ReleaseBareMetalInstanceRequest, v1.ReleaseBareMetalInstanceResponse]
+	renewBareMetalNow            *connect.Client[v1.RenewBareMetalNowRequest, v1.RenewBareMetalNowResponse]
+	setBareMetalPower            *connect.Client[v1.SetBareMetalPowerRequest, v1.SetBareMetalPowerResponse]
+	reinstallBareMetal           *connect.Client[v1.ReinstallBareMetalRequest, v1.ReinstallBareMetalResponse]
+	getBareMetalConsoleURL       *connect.Client[v1.GetBareMetalConsoleURLRequest, v1.GetBareMetalConsoleURLResponse]
+	enterBareMetalRescueMode     *connect.Client[v1.EnterBareMetalRescueModeRequest, v1.EnterBareMetalRescueModeResponse]
+	exitBareMetalRescueMode      *connect.Client[v1.ExitBareMetalRescueModeRequest, v1.ExitBareMetalRescueModeResponse]
+	createBareMetalISOUploadURL  *connect.Client[v1.CreateBareMetalISOUploadURLRequest, v1.CreateBareMetalISOUploadURLResponse]
+	listBareMetalISOs            *connect.Client[v1.ListBareMetalISOsRequest, v1.ListBareMetalISOsResponse]
+	createBareMetalISOFromURL    *connect.Client[v1.CreateBareMetalISOFromURLRequest, v1.CreateBareMetalISOFromURLResponse]
+	deleteBareMetalISO           *connect.Client[v1.DeleteBareMetalISORequest, v1.DeleteBareMetalISOResponse]
+	attachBareMetalISO           *connect.Client[v1.AttachBareMetalISORequest, v1.AttachBareMetalISOResponse]
+	getBareMetalVirtualMedia     *connect.Client[v1.GetBareMetalVirtualMediaRequest, v1.GetBareMetalVirtualMediaResponse]
+	detachBareMetalISO           *connect.Client[v1.DetachBareMetalISORequest, v1.DetachBareMetalISOResponse]
+	setBareMetalBootDevice       *connect.Client[v1.SetBareMetalBootDeviceRequest, v1.SetBareMetalBootDeviceResponse]
+}
+
+// ListSanitizationCertificates calls
+// aes.baremetal.v1.BareMetalService.ListSanitizationCertificates.
+func (c *bareMetalServiceClient) ListSanitizationCertificates(ctx context.Context, req *connect.Request[v1.ListSanitizationCertificatesRequest]) (*connect.Response[v1.ListSanitizationCertificatesResponse], error) {
+	return c.listSanitizationCertificates.CallUnary(ctx, req)
 }
 
 // ListAvailableBareMetal calls aes.baremetal.v1.BareMetalService.ListAvailableBareMetal.
+//
+// Deprecated: do not use.
 func (c *bareMetalServiceClient) ListAvailableBareMetal(ctx context.Context, req *connect.Request[v1.ListAvailableBareMetalRequest]) (*connect.Response[v1.ListAvailableBareMetalResponse], error) {
 	return c.listAvailableBareMetal.CallUnary(ctx, req)
 }
 
 // ListBareMetalInventory calls aes.baremetal.v1.BareMetalService.ListBareMetalInventory.
+//
+// Deprecated: do not use.
 func (c *bareMetalServiceClient) ListBareMetalInventory(ctx context.Context, req *connect.Request[v1.ListBareMetalInventoryRequest]) (*connect.Response[v1.ListBareMetalInventoryResponse], error) {
 	return c.listBareMetalInventory.CallUnary(ctx, req)
 }
 
 // QuoteBareMetal calls aes.baremetal.v1.BareMetalService.QuoteBareMetal.
+//
+// Deprecated: do not use.
 func (c *bareMetalServiceClient) QuoteBareMetal(ctx context.Context, req *connect.Request[v1.QuoteBareMetalRequest]) (*connect.Response[v1.QuoteBareMetalResponse], error) {
 	return c.quoteBareMetal.CallUnary(ctx, req)
 }
 
 // CreateBareMetalInstance calls aes.baremetal.v1.BareMetalService.CreateBareMetalInstance.
+//
+// Deprecated: do not use.
 func (c *bareMetalServiceClient) CreateBareMetalInstance(ctx context.Context, req *connect.Request[v1.CreateBareMetalInstanceRequest]) (*connect.Response[v1.CreateBareMetalInstanceResponse], error) {
 	return c.createBareMetalInstance.CallUnary(ctx, req)
 }
@@ -438,17 +477,32 @@ func (c *bareMetalServiceClient) SetBareMetalBootDevice(ctx context.Context, req
 
 // BareMetalServiceHandler is an implementation of the aes.baremetal.v1.BareMetalService service.
 type BareMetalServiceHandler interface {
+	// Verified returns for the requesting project. No raw logs or hardware identifiers.
+	ListSanitizationCertificates(context.Context, *connect.Request[v1.ListSanitizationCertificatesRequest]) (*connect.Response[v1.ListSanitizationCertificatesResponse], error)
 	// ListAvailableBareMetal returns published, unleased, priced hosts the caller can lease, with
 	// discovered specs + monthly price. No BMC/serial identifiers are exposed.
+	// Deprecated: replaced by BareMetalCatalogService.ListBareMetalSkus.
+	//
+	// Deprecated: do not use.
 	ListAvailableBareMetal(context.Context, *connect.Request[v1.ListAvailableBareMetalRequest]) (*connect.Response[v1.ListAvailableBareMetalResponse], error)
 	// ListBareMetalInventory returns EVERY published bare-metal host on the platform — available
 	// AND leased — each tagged with its availability, so a browser can show the full fleet (leased
 	// nodes greyed out). PUBLIC + unauthenticated (see publicMetalhostProcedures): exposes only
 	// model/specs/price/DC/status — never the lessee, BMC, or serials.
+	// Deprecated: replaced by BareMetalCatalogService.ListBareMetalSkus.
+	//
+	// Deprecated: do not use.
 	ListBareMetalInventory(context.Context, *connect.Request[v1.ListBareMetalInventoryRequest]) (*connect.Response[v1.ListBareMetalInventoryResponse], error)
 	// QuoteBareMetal previews the cost of leasing a host under a billing mode (hourly rate, and the
 	// prepay due now for a MONTHLY_* term at its discount). Mirrors ComputeService.QuoteVirtualMachine.
+	// Deprecated: replaced by BareMetalOrderService.PreviewBareMetalOrder.
+	//
+	// Deprecated: do not use.
 	QuoteBareMetal(context.Context, *connect.Request[v1.QuoteBareMetalRequest]) (*connect.Response[v1.QuoteBareMetalResponse], error)
+	// Deprecated: servers are ordered from the catalog with BareMetalOrderService. Refused while
+	// ordering from the catalog is turned on.
+	//
+	// Deprecated: do not use.
 	CreateBareMetalInstance(context.Context, *connect.Request[v1.CreateBareMetalInstanceRequest]) (*connect.Response[v1.CreateBareMetalInstanceResponse], error)
 	GetBareMetalInstance(context.Context, *connect.Request[v1.GetBareMetalInstanceRequest]) (*connect.Response[v1.GetBareMetalInstanceResponse], error)
 	ListBareMetalInstances(context.Context, *connect.Request[v1.ListBareMetalInstancesRequest]) (*connect.Response[v1.ListBareMetalInstancesResponse], error)
@@ -477,7 +531,7 @@ type BareMetalServiceHandler interface {
 	// power-cycles back to the normal disk boot order.
 	EnterBareMetalRescueMode(context.Context, *connect.Request[v1.EnterBareMetalRescueModeRequest]) (*connect.Response[v1.EnterBareMetalRescueModeResponse], error)
 	ExitBareMetalRescueMode(context.Context, *connect.Request[v1.ExitBareMetalRescueModeRequest]) (*connect.Response[v1.ExitBareMetalRescueModeResponse], error)
-	// --- Bring-your-own-OS virtual media + ISO library (docs/specs/BARE_METAL_BYO_OS.md) ---
+	// --- Bring-your-own-OS virtual media + ISO library ---
 	// The ISO library is per-ORG (shared across the org's projects), quota-limited. Upload once,
 	// re-use across leases. CreateBareMetalISOUploadURL returns a short-lived presigned PUT URL the
 	// customer uploads their install ISO to, plus the object key.
@@ -511,6 +565,12 @@ type BareMetalServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewBareMetalServiceHandler(svc BareMetalServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	bareMetalServiceMethods := v1.File_aes_baremetal_v1_baremetal_proto.Services().ByName("BareMetalService").Methods()
+	bareMetalServiceListSanitizationCertificatesHandler := connect.NewUnaryHandler(
+		BareMetalServiceListSanitizationCertificatesProcedure,
+		svc.ListSanitizationCertificates,
+		connect.WithSchema(bareMetalServiceMethods.ByName("ListSanitizationCertificates")),
+		connect.WithHandlerOptions(opts...),
+	)
 	bareMetalServiceListAvailableBareMetalHandler := connect.NewUnaryHandler(
 		BareMetalServiceListAvailableBareMetalProcedure,
 		svc.ListAvailableBareMetal,
@@ -639,6 +699,8 @@ func NewBareMetalServiceHandler(svc BareMetalServiceHandler, opts ...connect.Han
 	)
 	return "/aes.baremetal.v1.BareMetalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case BareMetalServiceListSanitizationCertificatesProcedure:
+			bareMetalServiceListSanitizationCertificatesHandler.ServeHTTP(w, r)
 		case BareMetalServiceListAvailableBareMetalProcedure:
 			bareMetalServiceListAvailableBareMetalHandler.ServeHTTP(w, r)
 		case BareMetalServiceListBareMetalInventoryProcedure:
@@ -689,6 +751,10 @@ func NewBareMetalServiceHandler(svc BareMetalServiceHandler, opts ...connect.Han
 
 // UnimplementedBareMetalServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedBareMetalServiceHandler struct{}
+
+func (UnimplementedBareMetalServiceHandler) ListSanitizationCertificates(context.Context, *connect.Request[v1.ListSanitizationCertificatesRequest]) (*connect.Response[v1.ListSanitizationCertificatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.baremetal.v1.BareMetalService.ListSanitizationCertificates is not implemented"))
+}
 
 func (UnimplementedBareMetalServiceHandler) ListAvailableBareMetal(context.Context, *connect.Request[v1.ListAvailableBareMetalRequest]) (*connect.Response[v1.ListAvailableBareMetalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.baremetal.v1.BareMetalService.ListAvailableBareMetal is not implemented"))

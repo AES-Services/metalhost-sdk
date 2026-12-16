@@ -1,0 +1,357 @@
+syntax = "proto3";
+
+package aes.invoicing.v1;
+
+// InvoicingService lists and pays the organization's invoices and keeps its company billing details.
+service InvoicingService {
+  rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse);
+  rpc GetInvoice(GetInvoiceRequest) returns (GetInvoiceResponse);
+  // Applies funds from the organization's wallet to an open bank-transfer invoice.
+  rpc PayInvoiceFromWallet(PayInvoiceFromWalletRequest) returns (PayInvoiceFromWalletResponse);
+  // Returns a short-lived address to download the invoice as a PDF.
+  rpc GetInvoicePdfUrl(GetInvoicePdfUrlRequest) returns (GetInvoicePdfUrlResponse);
+  rpc GetBillingProfile(GetBillingProfileRequest) returns (GetBillingProfileResponse);
+  rpc UpdateBillingProfile(UpdateBillingProfileRequest) returns (UpdateBillingProfileResponse);
+  rpc GetInvoicePaymentPreferences(GetInvoicePaymentPreferencesRequest) returns (GetInvoicePaymentPreferencesResponse);
+  rpc UpdateInvoicePaymentPreferences(UpdateInvoicePaymentPreferencesRequest) returns (UpdateInvoicePaymentPreferencesResponse);
+  rpc CreateInvoicePayment(CreateInvoicePaymentRequest) returns (CreateInvoicePaymentResponse);
+  rpc BeginInvoiceWire(BeginInvoiceWireRequest) returns (BeginInvoiceWireResponse);
+  // Ends a payment attempt that is waiting on the customer, so the invoice can be paid another way.
+  rpc CancelInvoicePayment(CancelInvoicePaymentRequest) returns (CancelInvoicePaymentResponse);
+}
+
+enum InvoiceKind {
+  INVOICE_KIND_UNSPECIFIED = 0;
+  // A prepayment taken when an order is signed.
+  INVOICE_KIND_PREPAYMENT = 1;
+  // Monthly service charges.
+  INVOICE_KIND_SERVICE = 2;
+  // What remains owed when a contract ends.
+  INVOICE_KIND_FINAL = 3;
+  // Money returned to the wallet.
+  INVOICE_KIND_CREDIT_NOTE = 4;
+}
+
+enum InvoiceStatus {
+  INVOICE_STATUS_UNSPECIFIED = 0;
+  // Not fully paid yet.
+  INVOICE_STATUS_OPEN = 1;
+  INVOICE_STATUS_PAID = 2;
+  // Cancelled; nothing is owed on it.
+  INVOICE_STATUS_VOID = 3;
+}
+
+enum InvoicePaymentMethod {
+  INVOICE_PAYMENT_METHOD_UNSPECIFIED = 0;
+  INVOICE_PAYMENT_METHOD_WALLET = 1;
+  INVOICE_PAYMENT_METHOD_WIRE = 2;
+  INVOICE_PAYMENT_METHOD_ACH = 3;
+  INVOICE_PAYMENT_METHOD_CARD = 4;
+}
+
+message PostalAddress {
+  string line1 = 1;
+  string line2 = 2;
+  string city = 3;
+  string region = 4;
+  string postal_code = 5;
+  // Two-letter country code, for example US.
+  string country = 6;
+}
+
+message TaxId {
+  // The kind of tax ID, for example us_ein or eu_vat.
+  string type = 1;
+  string value = 2;
+}
+
+// The company details printed on invoices.
+message BillingProfile {
+  string organization_name = 1;
+  string legal_name = 2;
+  PostalAddress address = 3;
+  TaxId tax_id = 4;
+  string invoice_email = 5;
+  // "standard", "exempt" or "reverse charge"; set by Metalhost.
+  string tax_status = 6;
+  // What an order still needs.
+  repeated string missing_fields = 7;
+  int64 version = 8;
+  // "consumer" or "business" as declared by the buyer. This does not grant an exemption.
+  string buyer_status = 9;
+  string tax_address_confirmed_on_date = 10;
+  // Full saved card billing address when available. The buyer can correct or confirm it.
+  PostalAddress suggested_card_billing_address = 11;
+  // Verification status set by Metalhost, never by the buyer.
+  string tax_id_verification = 12;
+}
+
+message InvoiceLine {
+  string description = 1;
+  string service_period_start_date = 2;
+  string service_period_end_date = 3;
+  string server_name = 4;
+  // Negative for prepayment applied, credits and refunds.
+  int64 amount_minor = 5;
+  int64 tax_minor = 6;
+}
+
+message InvoicePayment {
+  InvoicePaymentMethod method = 1;
+  int64 amount_minor = 2;
+  string received_on_date = 3;
+  string reference = 4;
+}
+
+message TaxBreakdown {
+  string jurisdiction = 1;
+  string tax_type = 2;
+  string rate_percent = 3;
+  int64 taxable_minor = 4;
+  int64 tax_minor = 5;
+}
+
+// A numbered invoice or credit note.
+message Invoice {
+  // invoices/{id}
+  string name = 1;
+  // The invoice number printed on the document.
+  string number = 2;
+  string organization_name = 3;
+  InvoiceKind kind = 4;
+  InvoiceStatus status = 5;
+  // The invoice was paid entirely from the wallet.
+  bool paid_from_wallet = 6;
+  string issue_date = 7;
+  string due_date = 8;
+  string service_period_start_date = 9;
+  string service_period_end_date = 10;
+  string currency = 11;
+  int64 subtotal_minor = 12;
+  int64 tax_minor = 13;
+  int64 total_minor = 14;
+  int64 amount_paid_minor = 15;
+  int64 amount_due_minor = 16;
+  bool overdue = 17;
+  string legal_name = 18;
+  PostalAddress bill_to_address = 19;
+  TaxId tax_id = 20;
+  string po_number = 21;
+  repeated InvoiceLine lines = 22;
+  repeated InvoicePayment payments = 23;
+  repeated TaxBreakdown tax_breakdown = 24;
+  bool pdf_available = 25;
+  // For a credit note: the invoice it credits.
+  string credit_for_invoice_name = 26;
+  // Bank transfer details when bank transfer is a collection option.
+  string payment_instructions = 27;
+  // For a credit note: the amount was added to the wallet.
+  bool credited_to_wallet = 28;
+  int64 version = 29;
+  // On invoice details, whether the caller can apply wallet funds to this open bank-transfer invoice.
+  bool wallet_payment_available = 30;
+  // Spendable balance in the invoice currency, present when wallet payment is available.
+  optional int64 wallet_balance_minor = 31;
+  // Bank transfer details are simulated and must not be used to send funds.
+  bool test_invoice_mode = 32;
+  // The most that can be applied to this invoice from the wallet now, in minor units: the lesser of
+  // the amount due and the wallet balance, 0 when the balance is zero or below. Present when
+  // wallet_balance_minor is.
+  optional int64 wallet_payable_minor = 33;
+  // True when the wallet currently pays for running usage (its burn clock, refreshed every minute,
+  // has a rate above zero). A wallet that runs out while it funds running usage gets the billing
+  // account suspended, so a payment that leaves little in the wallet can lead to a suspension.
+  // Present when wallet_balance_minor is.
+  optional bool wallet_funds_running_usage = 34;
+  // Amount credited to the wallet when this partly paid prepayment invoice was voided.
+  int64 wallet_refund_minor = 35;
+  string wallet_refunded_on_date = 36;
+  // On invoice details, issued credit notes that credit this invoice.
+  repeated InvoiceCreditNote credit_notes = 37;
+  // The provider payment that reserves this invoice: pending, waiting on the customer, or under
+  // review. While the invoice is open and nothing reserves it, the most recent attempt that
+  // failed, was returned or was cancelled, so the customer can be told why. Otherwise unset.
+  InvoiceCollectionPayment active_payment = 38;
+  bool wire_available = 39;
+  bool wire_recommended = 40;
+  repeated InvoicePaymentMethod available_payment_methods = 41;
+}
+
+enum InvoiceAutopayMethod {
+  INVOICE_AUTOPAY_METHOD_UNSPECIFIED = 0;
+  INVOICE_AUTOPAY_METHOD_MANUAL = 1;
+  INVOICE_AUTOPAY_METHOD_ACH = 2;
+  INVOICE_AUTOPAY_METHOD_CARD = 3;
+}
+
+message InvoicePaymentPreferences {
+  string organization_name = 1;
+  InvoiceAutopayMethod autopay_method = 2;
+  string payment_method_name = 3;
+  bool apply_wallet_first = 4;
+  int64 version = 5;
+  string next_draft_date = 6;
+  int64 next_draft_amount_minor = 7;
+  string billing_account_name = 8;
+  // The automatic methods this installation can collect with. Manual is always available.
+  repeated InvoiceAutopayMethod available_autopay_methods = 9;
+  // Whether a US bank account can be added and used for invoice payments.
+  bool bank_account_setup_available = 10;
+}
+
+message GetInvoicePaymentPreferencesRequest {
+  string organization_name = 1;
+}
+
+message GetInvoicePaymentPreferencesResponse {
+  InvoicePaymentPreferences preferences = 1;
+}
+
+message UpdateInvoicePaymentPreferencesRequest {
+  string organization_name = 1;
+  InvoiceAutopayMethod autopay_method = 2;
+  string payment_method_name = 3;
+  bool apply_wallet_first = 4;
+  int64 expected_version = 5;
+}
+
+message UpdateInvoicePaymentPreferencesResponse {
+  InvoicePaymentPreferences preferences = 1;
+}
+
+enum InvoiceCollectionPaymentState {
+  INVOICE_COLLECTION_PAYMENT_STATE_UNSPECIFIED = 0;
+  INVOICE_COLLECTION_PAYMENT_STATE_PENDING = 1;
+  INVOICE_COLLECTION_PAYMENT_STATE_ACTION_REQUIRED = 2;
+  INVOICE_COLLECTION_PAYMENT_STATE_PAID = 3;
+  INVOICE_COLLECTION_PAYMENT_STATE_FAILED = 4;
+  INVOICE_COLLECTION_PAYMENT_STATE_RETURNED = 5;
+  INVOICE_COLLECTION_PAYMENT_STATE_WAITING_FOR_WIRE = 6;
+  // Ended without applying money to the invoice: by the customer, by staff, or by expiry.
+  INVOICE_COLLECTION_PAYMENT_STATE_CANCELED = 7;
+  // Metalhost staff are reconciling this payment. The customer cannot act on it.
+  INVOICE_COLLECTION_PAYMENT_STATE_UNDER_REVIEW = 8;
+}
+
+message InvoiceCollectionPayment {
+  string name = 1;
+  InvoicePaymentMethod method = 2;
+  InvoiceCollectionPaymentState state = 3;
+  int64 amount_minor = 4;
+  string currency = 5;
+  string hosted_instructions_url = 6;
+  string reference = 7;
+  int64 wire_remaining_minor = 8;
+  // Only returned to an authorized payer for a payment that needs card authentication.
+  string client_secret = 9;
+  // Why a failed or returned payment did not complete, in words safe to show the customer.
+  string failure_message = 10;
+  // Whether CancelInvoicePayment can end this attempt now.
+  bool cancelable = 11;
+  // Returned with client_secret when the card must be passed again to finish authentication,
+  // as after an automatic payment the issuer asked the customer to approve.
+  string stripe_payment_method_id = 12;
+}
+
+message CancelInvoicePaymentRequest {
+  // The invoice resource name.
+  string name = 1;
+  // The attempt to cancel, as returned in Invoice.active_payment.name.
+  string payment_name = 2;
+}
+
+message CancelInvoicePaymentResponse {
+  InvoiceCollectionPayment payment = 1;
+}
+
+message CreateInvoicePaymentRequest {
+  string name = 1;
+  string payment_method_name = 2;
+  int64 expected_version = 3;
+  string idempotency_key = 4;
+}
+
+message CreateInvoicePaymentResponse {
+  InvoiceCollectionPayment payment = 1;
+}
+
+message BeginInvoiceWireRequest {
+  string name = 1;
+  int64 expected_version = 2;
+  string idempotency_key = 3;
+}
+
+message BeginInvoiceWireResponse {
+  InvoiceCollectionPayment payment = 1;
+}
+
+message InvoiceCreditNote {
+  string name = 1;
+  string number = 2;
+  // Positive amount credited to the wallet, including tax.
+  int64 amount_minor = 3;
+}
+
+message ListInvoicesRequest {
+  string organization_name = 1;
+  bool unpaid_only = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListInvoicesResponse {
+  repeated Invoice invoices = 1;
+  string next_page_token = 2;
+}
+
+message GetInvoiceRequest {
+  string name = 1;
+}
+
+message GetInvoiceResponse {
+  Invoice invoice = 1;
+}
+
+message PayInvoiceFromWalletRequest {
+  // invoices/{id}
+  string name = 1;
+  // A positive amount in the invoice currency's minor units, up to the unpaid amount.
+  int64 amount_minor = 2;
+  // Version from the invoice used to authorize this payment.
+  int64 expected_version = 3;
+  // Reuse the same key and request to retry a payment safely.
+  string idempotency_key = 4;
+}
+
+message PayInvoiceFromWalletResponse {
+  Invoice invoice = 1;
+}
+
+message GetInvoicePdfUrlRequest {
+  string name = 1;
+}
+
+message GetInvoicePdfUrlResponse {
+  string url = 1;
+  int64 expires_at_unix = 2;
+}
+
+message GetBillingProfileRequest {
+  string organization_name = 1;
+}
+
+message GetBillingProfileResponse {
+  BillingProfile profile = 1;
+}
+
+message UpdateBillingProfileRequest {
+  string organization_name = 1;
+  // tax_status, missing_fields and version are ignored.
+  BillingProfile profile = 2;
+  int64 expected_version = 3;
+  bool confirm_tax_address = 4;
+}
+
+message UpdateBillingProfileResponse {
+  BillingProfile profile = 1;
+}

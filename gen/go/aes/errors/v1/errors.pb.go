@@ -75,61 +75,225 @@ const (
 	ErrorReason_ERROR_REASON_DATACENTER_UNREACHABLE ErrorReason = 22
 	// Too many requests. Wait a moment and try again.
 	ErrorReason_ERROR_REASON_RATE_LIMITED ErrorReason = 23
+	// This organization requires two-factor authentication. Set it up in your account security settings to continue.
+	ErrorReason_ERROR_REASON_MFA_REQUIRED ErrorReason = 24
+	// This record changed since you loaded it. Refresh and try again.
+	ErrorReason_ERROR_REASON_VERSION_MISMATCH ErrorReason = 25
+	// This action isn't possible while the virtual machine is in its current state.
+	ErrorReason_ERROR_REASON_VM_STATE_INVALID ErrorReason = 26
+	// This virtual machine is locked by an operation in progress. Try again when it finishes.
+	ErrorReason_ERROR_REASON_VM_LOCKED ErrorReason = 27
+	// Metrics are momentarily busy. Retry the same request shortly.
+	ErrorReason_ERROR_REASON_METRICS_BUSY ErrorReason = 28
+	// A drain is running on this host. Wait for it to finish or review the running operation.
+	ErrorReason_ERROR_REASON_DRAIN_IN_PROGRESS ErrorReason = 40
+	// This host has failed or unknown return-to-service checks. Review them or record an override reason.
+	ErrorReason_ERROR_REASON_RETURN_TO_SERVICE_CHECK_FAILED ErrorReason = 41
+	// No BMC credentials are enrolled for this host. Add them before using this action.
+	ErrorReason_ERROR_REASON_BMC_NOT_ENROLLED ErrorReason = 120
+	// No receipt exists for this request.
+	ErrorReason_ERROR_REASON_RECEIPT_ABSENT ErrorReason = 121
+	// This operation has no recorded execution, so its history cannot be read.
+	ErrorReason_ERROR_REASON_NO_WORKFLOW_EXECUTION ErrorReason = 122
+	// This datacenter has no cluster connection configured, so its live state cannot be read.
+	ErrorReason_ERROR_REASON_DATACENTER_NOT_CONNECTED ErrorReason = 123
+	// A maintenance action on this host is unresolved. Inspect and acknowledge its receipt first.
+	ErrorReason_ERROR_REASON_MAINTENANCE_UNRESOLVED ErrorReason = 124
+	// The price or its effective time changed after this preview was reviewed. Preview the change again.
+	ErrorReason_ERROR_REASON_PREVIEW_STALE ErrorReason = 50
+	// Applying a price change immediately needs an explicit confirmation.
+	ErrorReason_ERROR_REASON_CONFIRM_NOW_REQUIRED ErrorReason = 51
+	// This scheduled price has already taken effect and can no longer be cancelled.
+	ErrorReason_ERROR_REASON_RATE_ALREADY_EFFECTIVE ErrorReason = 52
+	// This volume can't be deleted while it is being created or deleted.
+	ErrorReason_ERROR_REASON_VOLUME_STATE_FORBIDS_DELETE ErrorReason = 60
+	// This safety hold can't be released from the console.
+	ErrorReason_ERROR_REASON_SAFETY_HOLD_NOT_RELEASABLE ErrorReason = 130
+	// This correction would take the wallet balance below zero. Review it and acknowledge the negative balance to continue.
+	ErrorReason_ERROR_REASON_NEGATIVE_BALANCE_UNACKNOWLEDGED ErrorReason = 140
+	// This is the last remaining platform administrator, so access can't be removed.
+	ErrorReason_ERROR_REASON_LAST_PLATFORM_ADMIN ErrorReason = 110
+	// You can't remove your own platform administrator access. Ask another administrator.
+	ErrorReason_ERROR_REASON_SELF_REMOVAL_REFUSED ErrorReason = 111
+	// Confirm that this person's identity was verified before resetting their second factor.
+	ErrorReason_ERROR_REASON_IDENTITY_NOT_VERIFIED ErrorReason = 112
+	// This ticket changed since you loaded it. Refresh and review the new activity before replying.
+	ErrorReason_ERROR_REASON_TICKET_CHANGED ErrorReason = 113
+	// This account signs in through an identity provider and has no password.
+	ErrorReason_ERROR_REASON_PASSWORD_LOGIN_NOT_AVAILABLE ErrorReason = 114
+	// The AI fleet operator is paused for this datacenter. Resume it before filing new proposals.
+	ErrorReason_ERROR_REASON_AGENT_PAUSED ErrorReason = 150
+	// No known alert rule carries this alert name at the silence target. Confirm the name, or override explicitly.
+	ErrorReason_ERROR_REASON_UNKNOWN_ALERT_NAME ErrorReason = 151
+	// Confirm that the scheduler may choose the destination, or pick a target host.
+	ErrorReason_ERROR_REASON_SCHEDULER_PLACEMENT_UNACKNOWLEDGED ErrorReason = 100
+	// The forced stop did not reach the virtual machine. The graceful stop is still running; retry the force stop.
+	ErrorReason_ERROR_REASON_FORCE_STOP_NOT_DELIVERED ErrorReason = 101
+	// The price or delivery estimate for this server changed while you were ordering. Review it and order again.
+	ErrorReason_ERROR_REASON_OFFER_CHANGED ErrorReason = 160
+	// This server is sold out. Join the waitlist to hear when it is available again.
+	ErrorReason_ERROR_REASON_SOLD_OUT ErrorReason = 161
+	// Turn on automatic top-up with a saved card before ordering a server paid from your wallet.
+	ErrorReason_ERROR_REASON_AUTO_TOP_UP_REQUIRED ErrorReason = 162
+	// Add your company's billing name and address before ordering.
+	ErrorReason_ERROR_REASON_BILLING_PROFILE_INCOMPLETE ErrorReason = 163
+	// Accept the current service terms to place this order.
+	ErrorReason_ERROR_REASON_TERMS_NOT_ACCEPTED ErrorReason = 164
+	// This quote is no longer valid. Ask us for a new one.
+	ErrorReason_ERROR_REASON_QUOTE_EXPIRED ErrorReason = 165
+	// This order can't be changed at its current step.
+	ErrorReason_ERROR_REASON_ORDER_STATE_INVALID ErrorReason = 166
+	// This server has a contract. End it from the server's contract page, which shows what is owed first.
+	ErrorReason_ERROR_REASON_COMMITMENT_ACTIVE ErrorReason = 167
+	// Ending now leaves an amount owed. Review it and confirm to continue.
+	ErrorReason_ERROR_REASON_REMAINDER_NOT_ACKNOWLEDGED ErrorReason = 168
+	// It is too late to give notice for this term's end, so the term renews. You can still end early for the amount shown.
+	ErrorReason_ERROR_REASON_NOTICE_PERIOD_PASSED ErrorReason = 169
+	// This server is powered off because a payment is overdue. Pay the amount due to turn it back on.
+	ErrorReason_ERROR_REASON_SERVER_PAYMENT_HOLD ErrorReason = 170
+	// The agreement is still being prepared. Try again in a minute.
+	ErrorReason_ERROR_REASON_AGREEMENT_NOT_READY ErrorReason = 171
+	// Add a payment method to your account before ordering a server.
+	ErrorReason_ERROR_REASON_PAYMENT_METHOD_REQUIRED ErrorReason = 172
+	// The signed-in customer must accept the effective platform Terms of Service.
+	ErrorReason_ERROR_REASON_PLATFORM_TERMS_REQUIRED ErrorReason = 173
 )
 
 // Enum value maps for ErrorReason.
 var (
 	ErrorReason_name = map[int32]string{
-		0:  "ERROR_REASON_UNSPECIFIED",
-		1:  "ERROR_REASON_INVALID_ARGUMENT",
-		2:  "ERROR_REASON_UNAUTHENTICATED",
-		3:  "ERROR_REASON_PERMISSION_DENIED",
-		4:  "ERROR_REASON_RESOURCE_NOT_FOUND",
-		5:  "ERROR_REASON_ALREADY_EXISTS",
-		6:  "ERROR_REASON_PRECONDITION_FAILED",
-		7:  "ERROR_REASON_CONFLICT",
-		8:  "ERROR_REASON_RESOURCE_EXHAUSTED",
-		9:  "ERROR_REASON_UNAVAILABLE",
-		10: "ERROR_REASON_NOT_IMPLEMENTED",
-		11: "ERROR_REASON_CANCELED",
-		12: "ERROR_REASON_DEADLINE_EXCEEDED",
-		13: "ERROR_REASON_INTERNAL",
-		14: "ERROR_REASON_RESOURCE_BUSY",
-		15: "ERROR_REASON_BILLING_INSUFFICIENT_BALANCE",
-		16: "ERROR_REASON_BILLING_SUSPENDED",
-		17: "ERROR_REASON_BILLING_NOT_CONFIGURED",
-		18: "ERROR_REASON_ACCOUNT_SUSPENDED",
-		19: "ERROR_REASON_QUOTA_EXCEEDED",
-		20: "ERROR_REASON_TRUST_TIER_LIMIT",
-		21: "ERROR_REASON_CAPACITY_UNAVAILABLE",
-		22: "ERROR_REASON_DATACENTER_UNREACHABLE",
-		23: "ERROR_REASON_RATE_LIMITED",
+		0:   "ERROR_REASON_UNSPECIFIED",
+		1:   "ERROR_REASON_INVALID_ARGUMENT",
+		2:   "ERROR_REASON_UNAUTHENTICATED",
+		3:   "ERROR_REASON_PERMISSION_DENIED",
+		4:   "ERROR_REASON_RESOURCE_NOT_FOUND",
+		5:   "ERROR_REASON_ALREADY_EXISTS",
+		6:   "ERROR_REASON_PRECONDITION_FAILED",
+		7:   "ERROR_REASON_CONFLICT",
+		8:   "ERROR_REASON_RESOURCE_EXHAUSTED",
+		9:   "ERROR_REASON_UNAVAILABLE",
+		10:  "ERROR_REASON_NOT_IMPLEMENTED",
+		11:  "ERROR_REASON_CANCELED",
+		12:  "ERROR_REASON_DEADLINE_EXCEEDED",
+		13:  "ERROR_REASON_INTERNAL",
+		14:  "ERROR_REASON_RESOURCE_BUSY",
+		15:  "ERROR_REASON_BILLING_INSUFFICIENT_BALANCE",
+		16:  "ERROR_REASON_BILLING_SUSPENDED",
+		17:  "ERROR_REASON_BILLING_NOT_CONFIGURED",
+		18:  "ERROR_REASON_ACCOUNT_SUSPENDED",
+		19:  "ERROR_REASON_QUOTA_EXCEEDED",
+		20:  "ERROR_REASON_TRUST_TIER_LIMIT",
+		21:  "ERROR_REASON_CAPACITY_UNAVAILABLE",
+		22:  "ERROR_REASON_DATACENTER_UNREACHABLE",
+		23:  "ERROR_REASON_RATE_LIMITED",
+		24:  "ERROR_REASON_MFA_REQUIRED",
+		25:  "ERROR_REASON_VERSION_MISMATCH",
+		26:  "ERROR_REASON_VM_STATE_INVALID",
+		27:  "ERROR_REASON_VM_LOCKED",
+		28:  "ERROR_REASON_METRICS_BUSY",
+		40:  "ERROR_REASON_DRAIN_IN_PROGRESS",
+		41:  "ERROR_REASON_RETURN_TO_SERVICE_CHECK_FAILED",
+		120: "ERROR_REASON_BMC_NOT_ENROLLED",
+		121: "ERROR_REASON_RECEIPT_ABSENT",
+		122: "ERROR_REASON_NO_WORKFLOW_EXECUTION",
+		123: "ERROR_REASON_DATACENTER_NOT_CONNECTED",
+		124: "ERROR_REASON_MAINTENANCE_UNRESOLVED",
+		50:  "ERROR_REASON_PREVIEW_STALE",
+		51:  "ERROR_REASON_CONFIRM_NOW_REQUIRED",
+		52:  "ERROR_REASON_RATE_ALREADY_EFFECTIVE",
+		60:  "ERROR_REASON_VOLUME_STATE_FORBIDS_DELETE",
+		130: "ERROR_REASON_SAFETY_HOLD_NOT_RELEASABLE",
+		140: "ERROR_REASON_NEGATIVE_BALANCE_UNACKNOWLEDGED",
+		110: "ERROR_REASON_LAST_PLATFORM_ADMIN",
+		111: "ERROR_REASON_SELF_REMOVAL_REFUSED",
+		112: "ERROR_REASON_IDENTITY_NOT_VERIFIED",
+		113: "ERROR_REASON_TICKET_CHANGED",
+		114: "ERROR_REASON_PASSWORD_LOGIN_NOT_AVAILABLE",
+		150: "ERROR_REASON_AGENT_PAUSED",
+		151: "ERROR_REASON_UNKNOWN_ALERT_NAME",
+		100: "ERROR_REASON_SCHEDULER_PLACEMENT_UNACKNOWLEDGED",
+		101: "ERROR_REASON_FORCE_STOP_NOT_DELIVERED",
+		160: "ERROR_REASON_OFFER_CHANGED",
+		161: "ERROR_REASON_SOLD_OUT",
+		162: "ERROR_REASON_AUTO_TOP_UP_REQUIRED",
+		163: "ERROR_REASON_BILLING_PROFILE_INCOMPLETE",
+		164: "ERROR_REASON_TERMS_NOT_ACCEPTED",
+		165: "ERROR_REASON_QUOTE_EXPIRED",
+		166: "ERROR_REASON_ORDER_STATE_INVALID",
+		167: "ERROR_REASON_COMMITMENT_ACTIVE",
+		168: "ERROR_REASON_REMAINDER_NOT_ACKNOWLEDGED",
+		169: "ERROR_REASON_NOTICE_PERIOD_PASSED",
+		170: "ERROR_REASON_SERVER_PAYMENT_HOLD",
+		171: "ERROR_REASON_AGREEMENT_NOT_READY",
+		172: "ERROR_REASON_PAYMENT_METHOD_REQUIRED",
+		173: "ERROR_REASON_PLATFORM_TERMS_REQUIRED",
 	}
 	ErrorReason_value = map[string]int32{
-		"ERROR_REASON_UNSPECIFIED":                  0,
-		"ERROR_REASON_INVALID_ARGUMENT":             1,
-		"ERROR_REASON_UNAUTHENTICATED":              2,
-		"ERROR_REASON_PERMISSION_DENIED":            3,
-		"ERROR_REASON_RESOURCE_NOT_FOUND":           4,
-		"ERROR_REASON_ALREADY_EXISTS":               5,
-		"ERROR_REASON_PRECONDITION_FAILED":          6,
-		"ERROR_REASON_CONFLICT":                     7,
-		"ERROR_REASON_RESOURCE_EXHAUSTED":           8,
-		"ERROR_REASON_UNAVAILABLE":                  9,
-		"ERROR_REASON_NOT_IMPLEMENTED":              10,
-		"ERROR_REASON_CANCELED":                     11,
-		"ERROR_REASON_DEADLINE_EXCEEDED":            12,
-		"ERROR_REASON_INTERNAL":                     13,
-		"ERROR_REASON_RESOURCE_BUSY":                14,
-		"ERROR_REASON_BILLING_INSUFFICIENT_BALANCE": 15,
-		"ERROR_REASON_BILLING_SUSPENDED":            16,
-		"ERROR_REASON_BILLING_NOT_CONFIGURED":       17,
-		"ERROR_REASON_ACCOUNT_SUSPENDED":            18,
-		"ERROR_REASON_QUOTA_EXCEEDED":               19,
-		"ERROR_REASON_TRUST_TIER_LIMIT":             20,
-		"ERROR_REASON_CAPACITY_UNAVAILABLE":         21,
-		"ERROR_REASON_DATACENTER_UNREACHABLE":       22,
-		"ERROR_REASON_RATE_LIMITED":                 23,
+		"ERROR_REASON_UNSPECIFIED":                        0,
+		"ERROR_REASON_INVALID_ARGUMENT":                   1,
+		"ERROR_REASON_UNAUTHENTICATED":                    2,
+		"ERROR_REASON_PERMISSION_DENIED":                  3,
+		"ERROR_REASON_RESOURCE_NOT_FOUND":                 4,
+		"ERROR_REASON_ALREADY_EXISTS":                     5,
+		"ERROR_REASON_PRECONDITION_FAILED":                6,
+		"ERROR_REASON_CONFLICT":                           7,
+		"ERROR_REASON_RESOURCE_EXHAUSTED":                 8,
+		"ERROR_REASON_UNAVAILABLE":                        9,
+		"ERROR_REASON_NOT_IMPLEMENTED":                    10,
+		"ERROR_REASON_CANCELED":                           11,
+		"ERROR_REASON_DEADLINE_EXCEEDED":                  12,
+		"ERROR_REASON_INTERNAL":                           13,
+		"ERROR_REASON_RESOURCE_BUSY":                      14,
+		"ERROR_REASON_BILLING_INSUFFICIENT_BALANCE":       15,
+		"ERROR_REASON_BILLING_SUSPENDED":                  16,
+		"ERROR_REASON_BILLING_NOT_CONFIGURED":             17,
+		"ERROR_REASON_ACCOUNT_SUSPENDED":                  18,
+		"ERROR_REASON_QUOTA_EXCEEDED":                     19,
+		"ERROR_REASON_TRUST_TIER_LIMIT":                   20,
+		"ERROR_REASON_CAPACITY_UNAVAILABLE":               21,
+		"ERROR_REASON_DATACENTER_UNREACHABLE":             22,
+		"ERROR_REASON_RATE_LIMITED":                       23,
+		"ERROR_REASON_MFA_REQUIRED":                       24,
+		"ERROR_REASON_VERSION_MISMATCH":                   25,
+		"ERROR_REASON_VM_STATE_INVALID":                   26,
+		"ERROR_REASON_VM_LOCKED":                          27,
+		"ERROR_REASON_METRICS_BUSY":                       28,
+		"ERROR_REASON_DRAIN_IN_PROGRESS":                  40,
+		"ERROR_REASON_RETURN_TO_SERVICE_CHECK_FAILED":     41,
+		"ERROR_REASON_BMC_NOT_ENROLLED":                   120,
+		"ERROR_REASON_RECEIPT_ABSENT":                     121,
+		"ERROR_REASON_NO_WORKFLOW_EXECUTION":              122,
+		"ERROR_REASON_DATACENTER_NOT_CONNECTED":           123,
+		"ERROR_REASON_MAINTENANCE_UNRESOLVED":             124,
+		"ERROR_REASON_PREVIEW_STALE":                      50,
+		"ERROR_REASON_CONFIRM_NOW_REQUIRED":               51,
+		"ERROR_REASON_RATE_ALREADY_EFFECTIVE":             52,
+		"ERROR_REASON_VOLUME_STATE_FORBIDS_DELETE":        60,
+		"ERROR_REASON_SAFETY_HOLD_NOT_RELEASABLE":         130,
+		"ERROR_REASON_NEGATIVE_BALANCE_UNACKNOWLEDGED":    140,
+		"ERROR_REASON_LAST_PLATFORM_ADMIN":                110,
+		"ERROR_REASON_SELF_REMOVAL_REFUSED":               111,
+		"ERROR_REASON_IDENTITY_NOT_VERIFIED":              112,
+		"ERROR_REASON_TICKET_CHANGED":                     113,
+		"ERROR_REASON_PASSWORD_LOGIN_NOT_AVAILABLE":       114,
+		"ERROR_REASON_AGENT_PAUSED":                       150,
+		"ERROR_REASON_UNKNOWN_ALERT_NAME":                 151,
+		"ERROR_REASON_SCHEDULER_PLACEMENT_UNACKNOWLEDGED": 100,
+		"ERROR_REASON_FORCE_STOP_NOT_DELIVERED":           101,
+		"ERROR_REASON_OFFER_CHANGED":                      160,
+		"ERROR_REASON_SOLD_OUT":                           161,
+		"ERROR_REASON_AUTO_TOP_UP_REQUIRED":               162,
+		"ERROR_REASON_BILLING_PROFILE_INCOMPLETE":         163,
+		"ERROR_REASON_TERMS_NOT_ACCEPTED":                 164,
+		"ERROR_REASON_QUOTE_EXPIRED":                      165,
+		"ERROR_REASON_ORDER_STATE_INVALID":                166,
+		"ERROR_REASON_COMMITMENT_ACTIVE":                  167,
+		"ERROR_REASON_REMAINDER_NOT_ACKNOWLEDGED":         168,
+		"ERROR_REASON_NOTICE_PERIOD_PASSED":               169,
+		"ERROR_REASON_SERVER_PAYMENT_HOLD":                170,
+		"ERROR_REASON_AGREEMENT_NOT_READY":                171,
+		"ERROR_REASON_PAYMENT_METHOD_REQUIRED":            172,
+		"ERROR_REASON_PLATFORM_TERMS_REQUIRED":            173,
 	}
 )
 
@@ -164,7 +328,7 @@ var File_aes_errors_v1_errors_proto protoreflect.FileDescriptor
 
 const file_aes_errors_v1_errors_proto_rawDesc = "" +
 	"\n" +
-	"\x1aaes/errors/v1/errors.proto\x12\raes.errors.v1*\xcd\x06\n" +
+	"\x1aaes/errors/v1/errors.proto\x12\raes.errors.v1*\x8c\x13\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_REASON_INVALID_ARGUMENT\x10\x01\x12 \n" +
@@ -190,7 +354,48 @@ const file_aes_errors_v1_errors_proto_rawDesc = "" +
 	"\x1dERROR_REASON_TRUST_TIER_LIMIT\x10\x14\x12%\n" +
 	"!ERROR_REASON_CAPACITY_UNAVAILABLE\x10\x15\x12'\n" +
 	"#ERROR_REASON_DATACENTER_UNREACHABLE\x10\x16\x12\x1d\n" +
-	"\x19ERROR_REASON_RATE_LIMITED\x10\x17B\xbb\x01\n" +
+	"\x19ERROR_REASON_RATE_LIMITED\x10\x17\x12\x1d\n" +
+	"\x19ERROR_REASON_MFA_REQUIRED\x10\x18\x12!\n" +
+	"\x1dERROR_REASON_VERSION_MISMATCH\x10\x19\x12!\n" +
+	"\x1dERROR_REASON_VM_STATE_INVALID\x10\x1a\x12\x1a\n" +
+	"\x16ERROR_REASON_VM_LOCKED\x10\x1b\x12\x1d\n" +
+	"\x19ERROR_REASON_METRICS_BUSY\x10\x1c\x12\"\n" +
+	"\x1eERROR_REASON_DRAIN_IN_PROGRESS\x10(\x12/\n" +
+	"+ERROR_REASON_RETURN_TO_SERVICE_CHECK_FAILED\x10)\x12!\n" +
+	"\x1dERROR_REASON_BMC_NOT_ENROLLED\x10x\x12\x1f\n" +
+	"\x1bERROR_REASON_RECEIPT_ABSENT\x10y\x12&\n" +
+	"\"ERROR_REASON_NO_WORKFLOW_EXECUTION\x10z\x12)\n" +
+	"%ERROR_REASON_DATACENTER_NOT_CONNECTED\x10{\x12'\n" +
+	"#ERROR_REASON_MAINTENANCE_UNRESOLVED\x10|\x12\x1e\n" +
+	"\x1aERROR_REASON_PREVIEW_STALE\x102\x12%\n" +
+	"!ERROR_REASON_CONFIRM_NOW_REQUIRED\x103\x12'\n" +
+	"#ERROR_REASON_RATE_ALREADY_EFFECTIVE\x104\x12,\n" +
+	"(ERROR_REASON_VOLUME_STATE_FORBIDS_DELETE\x10<\x12,\n" +
+	"'ERROR_REASON_SAFETY_HOLD_NOT_RELEASABLE\x10\x82\x01\x121\n" +
+	",ERROR_REASON_NEGATIVE_BALANCE_UNACKNOWLEDGED\x10\x8c\x01\x12$\n" +
+	" ERROR_REASON_LAST_PLATFORM_ADMIN\x10n\x12%\n" +
+	"!ERROR_REASON_SELF_REMOVAL_REFUSED\x10o\x12&\n" +
+	"\"ERROR_REASON_IDENTITY_NOT_VERIFIED\x10p\x12\x1f\n" +
+	"\x1bERROR_REASON_TICKET_CHANGED\x10q\x12-\n" +
+	")ERROR_REASON_PASSWORD_LOGIN_NOT_AVAILABLE\x10r\x12\x1e\n" +
+	"\x19ERROR_REASON_AGENT_PAUSED\x10\x96\x01\x12$\n" +
+	"\x1fERROR_REASON_UNKNOWN_ALERT_NAME\x10\x97\x01\x123\n" +
+	"/ERROR_REASON_SCHEDULER_PLACEMENT_UNACKNOWLEDGED\x10d\x12)\n" +
+	"%ERROR_REASON_FORCE_STOP_NOT_DELIVERED\x10e\x12\x1f\n" +
+	"\x1aERROR_REASON_OFFER_CHANGED\x10\xa0\x01\x12\x1a\n" +
+	"\x15ERROR_REASON_SOLD_OUT\x10\xa1\x01\x12&\n" +
+	"!ERROR_REASON_AUTO_TOP_UP_REQUIRED\x10\xa2\x01\x12,\n" +
+	"'ERROR_REASON_BILLING_PROFILE_INCOMPLETE\x10\xa3\x01\x12$\n" +
+	"\x1fERROR_REASON_TERMS_NOT_ACCEPTED\x10\xa4\x01\x12\x1f\n" +
+	"\x1aERROR_REASON_QUOTE_EXPIRED\x10\xa5\x01\x12%\n" +
+	" ERROR_REASON_ORDER_STATE_INVALID\x10\xa6\x01\x12#\n" +
+	"\x1eERROR_REASON_COMMITMENT_ACTIVE\x10\xa7\x01\x12,\n" +
+	"'ERROR_REASON_REMAINDER_NOT_ACKNOWLEDGED\x10\xa8\x01\x12&\n" +
+	"!ERROR_REASON_NOTICE_PERIOD_PASSED\x10\xa9\x01\x12%\n" +
+	" ERROR_REASON_SERVER_PAYMENT_HOLD\x10\xaa\x01\x12%\n" +
+	" ERROR_REASON_AGREEMENT_NOT_READY\x10\xab\x01\x12)\n" +
+	"$ERROR_REASON_PAYMENT_METHOD_REQUIRED\x10\xac\x01\x12)\n" +
+	"$ERROR_REASON_PLATFORM_TERMS_REQUIRED\x10\xad\x01B\xbb\x01\n" +
 	"\x11com.aes.errors.v1B\vErrorsProtoP\x01ZCgithub.com/AES-Services/metalhost-sdk/gen/go/aes/errors/v1;errorsv1\xa2\x02\x03AEX\xaa\x02\rAes.Errors.V1\xca\x02\rAes\\Errors\\V1\xe2\x02\x19Aes\\Errors\\V1\\GPBMetadata\xea\x02\x0fAes::Errors::V1b\x06proto3"
 
 var (

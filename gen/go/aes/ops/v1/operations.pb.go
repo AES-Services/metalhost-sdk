@@ -120,8 +120,8 @@ type CreateOperationRequest struct {
 	// User-facing hostname (DNS-1123 label, ≤63 chars). Used as the guest's cloud-init hostname.
 	// When empty, falls back to the VM's resource id slug.
 	VmHostname string `protobuf:"bytes,23,opt,name=vm_hostname,json=vmHostname,proto3" json:"vm_hostname,omitempty"`
-	// Allocate a public IPv4 from the DC's pool for the VM public NIC workflow. Default false;
-	// v6 is always reachable from the network's /64 without burning a public v4.
+	// Allocate a public IPv4 from the DC's pool and bind it to the VM's private address.
+	// Default false; the VM has an IPv6 address either way.
 	VmAssignPublicIpv4 bool `protobuf:"varint,24,opt,name=vm_assign_public_ipv4,json=vmAssignPublicIpv4,proto3" json:"vm_assign_public_ipv4,omitempty"`
 	// User-facing labels stamped at create time so GetVM/ListVMs surface them. Same merge
 	// semantics as VM label updates for later mutations.
@@ -184,7 +184,7 @@ type CreateOperationRequest struct {
 	IsoObjectKey   string `protobuf:"bytes,48,opt,name=iso_object_key,json=isoObjectKey,proto3" json:"iso_object_key,omitempty"`
 	IsoFilename    string `protobuf:"bytes,49,opt,name=iso_filename,json=isoFilename,proto3" json:"iso_filename,omitempty"`
 	// VM networking at provision time. vm_security_groups: security groups to attach at
-	// create; vm_private_only: no public NIC at all (no public v4/v6).
+	// create; vm_private_only: no public IPv4, no default SSH rule, IPv6 internet access off.
 	VmSecurityGroups []string `protobuf:"bytes,50,rep,name=vm_security_groups,json=vmSecurityGroups,proto3" json:"vm_security_groups,omitempty"`
 	VmPrivateOnly    bool     `protobuf:"varint,51,opt,name=vm_private_only,json=vmPrivateOnly,proto3" json:"vm_private_only,omitempty"`
 	// Live-migration-specific (kind=vm_migrate). Passed alongside vm_name. Empty target =
@@ -226,9 +226,17 @@ type CreateOperationRequest struct {
 	VmPublicIpName               string `protobuf:"bytes,63,opt,name=vm_public_ip_name,json=vmPublicIpName,proto3" json:"vm_public_ip_name,omitempty"`
 	VmExpectedPublicIpGeneration int64  `protobuf:"varint,64,opt,name=vm_expected_public_ip_generation,json=vmExpectedPublicIpGeneration,proto3" json:"vm_expected_public_ip_generation,omitempty"`
 	// VM create: add the default inbound SSH firewall rule (VMNetworkSpec.allow_ssh).
-	VmAllowSsh    bool `protobuf:"varint,65,opt,name=vm_allow_ssh,json=vmAllowSsh,proto3" json:"vm_allow_ssh,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	VmAllowSsh bool `protobuf:"varint,65,opt,name=vm_allow_ssh,json=vmAllowSsh,proto3" json:"vm_allow_ssh,omitempty"`
+	// Operator maintenance context for host_drain; persisted with its receipt.
+	MaintenanceWindow string `protobuf:"bytes,66,opt,name=maintenance_window,json=maintenanceWindow,proto3" json:"maintenance_window,omitempty"`
+	// Reserved for the in-process admin deletion boundary. Public Operations
+	// callers cannot supply this policy, including platform-admin callers.
+	AdminVmDeletePolicy *AdminVMDeletePolicy `protobuf:"bytes,67,opt,name=admin_vm_delete_policy,json=adminVmDeletePolicy,proto3" json:"admin_vm_delete_policy,omitempty"`
+	// Explicit customer stop opt-in, validated and pinned at durable acceptance.
+	VmReleasePublicIpv4      bool   `protobuf:"varint,68,opt,name=vm_release_public_ipv4,json=vmReleasePublicIpv4,proto3" json:"vm_release_public_ipv4,omitempty"`
+	VmExpectedPublicIpv4Etag string `protobuf:"bytes,69,opt,name=vm_expected_public_ipv4_etag,json=vmExpectedPublicIpv4Etag,proto3" json:"vm_expected_public_ipv4_etag,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *CreateOperationRequest) Reset() {
@@ -674,6 +682,103 @@ func (x *CreateOperationRequest) GetVmAllowSsh() bool {
 	return false
 }
 
+func (x *CreateOperationRequest) GetMaintenanceWindow() string {
+	if x != nil {
+		return x.MaintenanceWindow
+	}
+	return ""
+}
+
+func (x *CreateOperationRequest) GetAdminVmDeletePolicy() *AdminVMDeletePolicy {
+	if x != nil {
+		return x.AdminVmDeletePolicy
+	}
+	return nil
+}
+
+func (x *CreateOperationRequest) GetVmReleasePublicIpv4() bool {
+	if x != nil {
+		return x.VmReleasePublicIpv4
+	}
+	return false
+}
+
+func (x *CreateOperationRequest) GetVmExpectedPublicIpv4Etag() string {
+	if x != nil {
+		return x.VmExpectedPublicIpv4Etag
+	}
+	return ""
+}
+
+// Part of the immutable canonical command/outbox payload and request hash.
+type AdminVMDeletePolicy struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ZeroGrace       bool                   `protobuf:"varint,1,opt,name=zero_grace,json=zeroGrace,proto3" json:"zero_grace,omitempty"`
+	ExpectedVersion int64                  `protobuf:"varint,2,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	Reason          string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	RequestId       string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *AdminVMDeletePolicy) Reset() {
+	*x = AdminVMDeletePolicy{}
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminVMDeletePolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminVMDeletePolicy) ProtoMessage() {}
+
+func (x *AdminVMDeletePolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminVMDeletePolicy.ProtoReflect.Descriptor instead.
+func (*AdminVMDeletePolicy) Descriptor() ([]byte, []int) {
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AdminVMDeletePolicy) GetZeroGrace() bool {
+	if x != nil {
+		return x.ZeroGrace
+	}
+	return false
+}
+
+func (x *AdminVMDeletePolicy) GetExpectedVersion() int64 {
+	if x != nil {
+		return x.ExpectedVersion
+	}
+	return 0
+}
+
+func (x *AdminVMDeletePolicy) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AdminVMDeletePolicy) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
 type CreateOperationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Operation     *Operation             `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
@@ -683,7 +788,7 @@ type CreateOperationResponse struct {
 
 func (x *CreateOperationResponse) Reset() {
 	*x = CreateOperationResponse{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[1]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +800,7 @@ func (x *CreateOperationResponse) String() string {
 func (*CreateOperationResponse) ProtoMessage() {}
 
 func (x *CreateOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[1]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +813,7 @@ func (x *CreateOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOperationResponse.ProtoReflect.Descriptor instead.
 func (*CreateOperationResponse) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{1}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CreateOperationResponse) GetOperation() *Operation {
@@ -728,7 +833,7 @@ type GetOperationRequest struct {
 
 func (x *GetOperationRequest) Reset() {
 	*x = GetOperationRequest{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[2]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -740,7 +845,7 @@ func (x *GetOperationRequest) String() string {
 func (*GetOperationRequest) ProtoMessage() {}
 
 func (x *GetOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[2]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -753,7 +858,7 @@ func (x *GetOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOperationRequest.ProtoReflect.Descriptor instead.
 func (*GetOperationRequest) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{2}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetOperationRequest) GetName() string {
@@ -772,7 +877,7 @@ type GetOperationResponse struct {
 
 func (x *GetOperationResponse) Reset() {
 	*x = GetOperationResponse{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[3]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +889,7 @@ func (x *GetOperationResponse) String() string {
 func (*GetOperationResponse) ProtoMessage() {}
 
 func (x *GetOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[3]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +902,7 @@ func (x *GetOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOperationResponse.ProtoReflect.Descriptor instead.
 func (*GetOperationResponse) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{3}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetOperationResponse) GetOperation() *Operation {
@@ -813,16 +918,26 @@ type ListOperationsRequest struct {
 	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	// Opaque cursor from a prior ListOperationsResponse.next_page_token.
 	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// Required. Filters to operations whose metadata.vm_project_name (or related project key)
-	// matches. Resource name like `projects/my-project`.
-	ProjectName   string `protobuf:"bytes,3,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Required for non-admin callers. Filters to the operation owner's project.
+	// Resource name like `projects/my-project`.
+	ProjectName string `protobuf:"bytes,3,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	// Filters apply before pagination. Unspecified state matches all states.
+	State State  `protobuf:"varint,4,opt,name=state,proto3,enum=aes.ops.v1.State" json:"state,omitempty"`
+	Kind  string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Exact canonical target resource (including host/VM metadata aliases).
+	ResourceName   string `protobuf:"bytes,6,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
+	Principal      string `protobuf:"bytes,7,opt,name=principal,proto3" json:"principal,omitempty"`
+	DatacenterName string `protobuf:"bytes,8,opt,name=datacenter_name,json=datacenterName,proto3" json:"datacenter_name,omitempty"`
+	// Empty, system, principal, or ai. Principal includes human and service
+	// principals; classification does not infer historic roles from today's IAM.
+	StartedByClass string `protobuf:"bytes,9,opt,name=started_by_class,json=startedByClass,proto3" json:"started_by_class,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListOperationsRequest) Reset() {
 	*x = ListOperationsRequest{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[4]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +949,7 @@ func (x *ListOperationsRequest) String() string {
 func (*ListOperationsRequest) ProtoMessage() {}
 
 func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[4]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -847,7 +962,7 @@ func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationsRequest.ProtoReflect.Descriptor instead.
 func (*ListOperationsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{4}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListOperationsRequest) GetPageSize() int32 {
@@ -871,17 +986,63 @@ func (x *ListOperationsRequest) GetProjectName() string {
 	return ""
 }
 
+func (x *ListOperationsRequest) GetState() State {
+	if x != nil {
+		return x.State
+	}
+	return State_STATE_UNSPECIFIED
+}
+
+func (x *ListOperationsRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ListOperationsRequest) GetResourceName() string {
+	if x != nil {
+		return x.ResourceName
+	}
+	return ""
+}
+
+func (x *ListOperationsRequest) GetPrincipal() string {
+	if x != nil {
+		return x.Principal
+	}
+	return ""
+}
+
+func (x *ListOperationsRequest) GetDatacenterName() string {
+	if x != nil {
+		return x.DatacenterName
+	}
+	return ""
+}
+
+func (x *ListOperationsRequest) GetStartedByClass() string {
+	if x != nil {
+		return x.StartedByClass
+	}
+	return ""
+}
+
 type ListOperationsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Operations    []*Operation           `protobuf:"bytes,1,rep,name=operations,proto3" json:"operations,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Matches for a platform-wide listing, exact up to 10000 and 10001 when more match.
+	// Project-scoped listings leave it zero; computed_at_unix zero means no count was taken.
+	TotalCount     int64 `protobuf:"varint,3,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	ComputedAtUnix int64 `protobuf:"varint,4,opt,name=computed_at_unix,json=computedAtUnix,proto3" json:"computed_at_unix,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListOperationsResponse) Reset() {
 	*x = ListOperationsResponse{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[5]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -893,7 +1054,7 @@ func (x *ListOperationsResponse) String() string {
 func (*ListOperationsResponse) ProtoMessage() {}
 
 func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[5]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -906,7 +1067,7 @@ func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationsResponse.ProtoReflect.Descriptor instead.
 func (*ListOperationsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{5}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListOperationsResponse) GetOperations() []*Operation {
@@ -923,6 +1084,20 @@ func (x *ListOperationsResponse) GetNextPageToken() string {
 	return ""
 }
 
+func (x *ListOperationsResponse) GetTotalCount() int64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *ListOperationsResponse) GetComputedAtUnix() int64 {
+	if x != nil {
+		return x.ComputedAtUnix
+	}
+	return 0
+}
+
 type CancelOperationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -932,7 +1107,7 @@ type CancelOperationRequest struct {
 
 func (x *CancelOperationRequest) Reset() {
 	*x = CancelOperationRequest{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[6]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -944,7 +1119,7 @@ func (x *CancelOperationRequest) String() string {
 func (*CancelOperationRequest) ProtoMessage() {}
 
 func (x *CancelOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[6]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -957,7 +1132,7 @@ func (x *CancelOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOperationRequest.ProtoReflect.Descriptor instead.
 func (*CancelOperationRequest) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{6}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CancelOperationRequest) GetName() string {
@@ -976,7 +1151,7 @@ type CancelOperationResponse struct {
 
 func (x *CancelOperationResponse) Reset() {
 	*x = CancelOperationResponse{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[7]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -988,7 +1163,7 @@ func (x *CancelOperationResponse) String() string {
 func (*CancelOperationResponse) ProtoMessage() {}
 
 func (x *CancelOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[7]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1001,7 +1176,7 @@ func (x *CancelOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOperationResponse.ProtoReflect.Descriptor instead.
 func (*CancelOperationResponse) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{7}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CancelOperationResponse) GetOperation() *Operation {
@@ -1021,7 +1196,7 @@ type WatchOperationRequest struct {
 
 func (x *WatchOperationRequest) Reset() {
 	*x = WatchOperationRequest{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[8]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1033,7 +1208,7 @@ func (x *WatchOperationRequest) String() string {
 func (*WatchOperationRequest) ProtoMessage() {}
 
 func (x *WatchOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[8]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1046,7 +1221,7 @@ func (x *WatchOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchOperationRequest.ProtoReflect.Descriptor instead.
 func (*WatchOperationRequest) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{8}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WatchOperationRequest) GetName() string {
@@ -1065,7 +1240,7 @@ type WatchOperationResponse struct {
 
 func (x *WatchOperationResponse) Reset() {
 	*x = WatchOperationResponse{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[9]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1077,7 +1252,7 @@ func (x *WatchOperationResponse) String() string {
 func (*WatchOperationResponse) ProtoMessage() {}
 
 func (x *WatchOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[9]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1090,7 +1265,7 @@ func (x *WatchOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchOperationResponse.ProtoReflect.Descriptor instead.
 func (*WatchOperationResponse) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{9}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WatchOperationResponse) GetOperation() *Operation {
@@ -1122,13 +1297,22 @@ type Operation struct {
 	FailureReason string `protobuf:"bytes,11,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`
 	// Operator diagnostic detail. Always empty for customer callers.
 	InternalError string `protobuf:"bytes,12,opt,name=internal_error,json=internalError,proto3" json:"internal_error,omitempty"`
+	// Effective policy deadline for Temporal operations. Zero for controller-owned
+	// network work, which does not run under the generic timeout worker.
+	DeadlineUnix int64 `protobuf:"varint,13,opt,name=deadline_unix,json=deadlineUnix,proto3" json:"deadline_unix,omitempty"`
+	// Admin diagnostics: successors already inserted for this retry chain,
+	// including failed starts. Not populated in the customer projection.
+	RetryCountUsed int32 `protobuf:"varint,14,opt,name=retry_count_used,json=retryCountUsed,proto3" json:"retry_count_used,omitempty"`
+	// Current configured chain budget; zero disables generic retries. A positive
+	// budget does not override kind/owner-specific recovery restrictions.
+	RetryLimit    int32 `protobuf:"varint,15,opt,name=retry_limit,json=retryLimit,proto3" json:"retry_limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Operation) Reset() {
 	*x = Operation{}
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[10]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +1324,7 @@ func (x *Operation) String() string {
 func (*Operation) ProtoMessage() {}
 
 func (x *Operation) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_ops_v1_operations_proto_msgTypes[10]
+	mi := &file_aes_ops_v1_operations_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +1337,7 @@ func (x *Operation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Operation.ProtoReflect.Descriptor instead.
 func (*Operation) Descriptor() ([]byte, []int) {
-	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{10}
+	return file_aes_ops_v1_operations_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Operation) GetName() string {
@@ -1240,12 +1424,33 @@ func (x *Operation) GetInternalError() string {
 	return ""
 }
 
+func (x *Operation) GetDeadlineUnix() int64 {
+	if x != nil {
+		return x.DeadlineUnix
+	}
+	return 0
+}
+
+func (x *Operation) GetRetryCountUsed() int32 {
+	if x != nil {
+		return x.RetryCountUsed
+	}
+	return 0
+}
+
+func (x *Operation) GetRetryLimit() int32 {
+	if x != nil {
+		return x.RetryLimit
+	}
+	return 0
+}
+
 var File_aes_ops_v1_operations_proto protoreflect.FileDescriptor
 
 const file_aes_ops_v1_operations_proto_rawDesc = "" +
 	"\n" +
 	"\x1baes/ops/v1/operations.proto\x12\n" +
-	"aes.ops.v1\"\xbf\x17\n" +
+	"aes.ops.v1\"\xb9\x19\n" +
 	"\x16CreateOperationRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12'\n" +
 	"\x0fdatacenter_name\x18\x02 \x01(\tR\x0edatacenterName\x12&\n" +
@@ -1312,7 +1517,11 @@ const file_aes_ops_v1_operations_proto_rawDesc = "" +
 	"\x11vm_public_ip_name\x18? \x01(\tR\x0evmPublicIpName\x12F\n" +
 	" vm_expected_public_ip_generation\x18@ \x01(\x03R\x1cvmExpectedPublicIpGeneration\x12 \n" +
 	"\fvm_allow_ssh\x18A \x01(\bR\n" +
-	"vmAllowSsh\x1a;\n" +
+	"vmAllowSsh\x12-\n" +
+	"\x12maintenance_window\x18B \x01(\tR\x11maintenanceWindow\x12T\n" +
+	"\x16admin_vm_delete_policy\x18C \x01(\v2\x1f.aes.ops.v1.AdminVMDeletePolicyR\x13adminVmDeletePolicy\x123\n" +
+	"\x16vm_release_public_ipv4\x18D \x01(\bR\x13vmReleasePublicIpv4\x12>\n" +
+	"\x1cvm_expected_public_ipv4_etag\x18E \x01(\tR\x18vmExpectedPublicIpv4Etag\x1a;\n" +
 	"\rVmLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a@\n" +
@@ -1320,23 +1529,39 @@ const file_aes_ops_v1_operations_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x05\x10\x06J\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
-	"\x10\vJ\x04\b\x1c\x10\x1dJ\x04\b#\x10$R\x10vm_instance_typeR\x10vm_network_namesR\x10vm_disk_size_gibR\x11vm_boot_image_urlR\x19vm_reuse_existing_term_idR\x1avm_boot_disk_from_snapshot\"N\n" +
+	"\x10\vJ\x04\b\x1c\x10\x1dJ\x04\b#\x10$R\x10vm_instance_typeR\x10vm_network_namesR\x10vm_disk_size_gibR\x11vm_boot_image_urlR\x19vm_reuse_existing_term_idR\x1avm_boot_disk_from_snapshot\"\x96\x01\n" +
+	"\x13AdminVMDeletePolicy\x12\x1d\n" +
+	"\n" +
+	"zero_grace\x18\x01 \x01(\bR\tzeroGrace\x12)\n" +
+	"\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\"N\n" +
 	"\x17CreateOperationResponse\x123\n" +
 	"\toperation\x18\x01 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\")\n" +
 	"\x13GetOperationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"K\n" +
 	"\x14GetOperationResponse\x123\n" +
-	"\toperation\x18\x01 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"v\n" +
+	"\toperation\x18\x01 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"\xc9\x02\n" +
 	"\x15ListOperationsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\x12!\n" +
-	"\fproject_name\x18\x03 \x01(\tR\vprojectName\"w\n" +
+	"\fproject_name\x18\x03 \x01(\tR\vprojectName\x12'\n" +
+	"\x05state\x18\x04 \x01(\x0e2\x11.aes.ops.v1.StateR\x05state\x12\x12\n" +
+	"\x04kind\x18\x05 \x01(\tR\x04kind\x12#\n" +
+	"\rresource_name\x18\x06 \x01(\tR\fresourceName\x12\x1c\n" +
+	"\tprincipal\x18\a \x01(\tR\tprincipal\x12'\n" +
+	"\x0fdatacenter_name\x18\b \x01(\tR\x0edatacenterName\x12(\n" +
+	"\x10started_by_class\x18\t \x01(\tR\x0estartedByClass\"\xc2\x01\n" +
 	"\x16ListOperationsResponse\x125\n" +
 	"\n" +
 	"operations\x18\x01 \x03(\v2\x15.aes.ops.v1.OperationR\n" +
 	"operations\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\",\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1f\n" +
+	"\vtotal_count\x18\x03 \x01(\x03R\n" +
+	"totalCount\x12(\n" +
+	"\x10computed_at_unix\x18\x04 \x01(\x03R\x0ecomputedAtUnix\",\n" +
 	"\x16CancelOperationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"N\n" +
 	"\x17CancelOperationResponse\x123\n" +
@@ -1344,7 +1569,7 @@ const file_aes_ops_v1_operations_proto_rawDesc = "" +
 	"\x15WatchOperationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"M\n" +
 	"\x16WatchOperationResponse\x123\n" +
-	"\toperation\x18\x01 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"\x99\x04\n" +
+	"\toperation\x18\x01 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"\x89\x05\n" +
 	"\tOperation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x11.aes.ops.v1.StateR\x05state\x12(\n" +
@@ -1358,7 +1583,11 @@ const file_aes_ops_v1_operations_proto_rawDesc = "" +
 	"\tprincipal\x18\n" +
 	" \x01(\tR\tprincipal\x12%\n" +
 	"\x0efailure_reason\x18\v \x01(\tR\rfailureReason\x12%\n" +
-	"\x0einternal_error\x18\f \x01(\tR\rinternalError\x1a;\n" +
+	"\x0einternal_error\x18\f \x01(\tR\rinternalError\x12#\n" +
+	"\rdeadline_unix\x18\r \x01(\x03R\fdeadlineUnix\x12(\n" +
+	"\x10retry_count_used\x18\x0e \x01(\x05R\x0eretryCountUsed\x12\x1f\n" +
+	"\vretry_limit\x18\x0f \x01(\x05R\n" +
+	"retryLimit\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\x80\x01\n" +
@@ -1389,43 +1618,46 @@ func file_aes_ops_v1_operations_proto_rawDescGZIP() []byte {
 }
 
 var file_aes_ops_v1_operations_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_aes_ops_v1_operations_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_aes_ops_v1_operations_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_aes_ops_v1_operations_proto_goTypes = []any{
 	(State)(0),                      // 0: aes.ops.v1.State
 	(*CreateOperationRequest)(nil),  // 1: aes.ops.v1.CreateOperationRequest
-	(*CreateOperationResponse)(nil), // 2: aes.ops.v1.CreateOperationResponse
-	(*GetOperationRequest)(nil),     // 3: aes.ops.v1.GetOperationRequest
-	(*GetOperationResponse)(nil),    // 4: aes.ops.v1.GetOperationResponse
-	(*ListOperationsRequest)(nil),   // 5: aes.ops.v1.ListOperationsRequest
-	(*ListOperationsResponse)(nil),  // 6: aes.ops.v1.ListOperationsResponse
-	(*CancelOperationRequest)(nil),  // 7: aes.ops.v1.CancelOperationRequest
-	(*CancelOperationResponse)(nil), // 8: aes.ops.v1.CancelOperationResponse
-	(*WatchOperationRequest)(nil),   // 9: aes.ops.v1.WatchOperationRequest
-	(*WatchOperationResponse)(nil),  // 10: aes.ops.v1.WatchOperationResponse
-	(*Operation)(nil),               // 11: aes.ops.v1.Operation
-	nil,                             // 12: aes.ops.v1.CreateOperationRequest.VmLabelsEntry
-	nil,                             // 13: aes.ops.v1.CreateOperationRequest.VmAnnotationsEntry
-	nil,                             // 14: aes.ops.v1.Operation.MetadataEntry
+	(*AdminVMDeletePolicy)(nil),     // 2: aes.ops.v1.AdminVMDeletePolicy
+	(*CreateOperationResponse)(nil), // 3: aes.ops.v1.CreateOperationResponse
+	(*GetOperationRequest)(nil),     // 4: aes.ops.v1.GetOperationRequest
+	(*GetOperationResponse)(nil),    // 5: aes.ops.v1.GetOperationResponse
+	(*ListOperationsRequest)(nil),   // 6: aes.ops.v1.ListOperationsRequest
+	(*ListOperationsResponse)(nil),  // 7: aes.ops.v1.ListOperationsResponse
+	(*CancelOperationRequest)(nil),  // 8: aes.ops.v1.CancelOperationRequest
+	(*CancelOperationResponse)(nil), // 9: aes.ops.v1.CancelOperationResponse
+	(*WatchOperationRequest)(nil),   // 10: aes.ops.v1.WatchOperationRequest
+	(*WatchOperationResponse)(nil),  // 11: aes.ops.v1.WatchOperationResponse
+	(*Operation)(nil),               // 12: aes.ops.v1.Operation
+	nil,                             // 13: aes.ops.v1.CreateOperationRequest.VmLabelsEntry
+	nil,                             // 14: aes.ops.v1.CreateOperationRequest.VmAnnotationsEntry
+	nil,                             // 15: aes.ops.v1.Operation.MetadataEntry
 }
 var file_aes_ops_v1_operations_proto_depIdxs = []int32{
-	12, // 0: aes.ops.v1.CreateOperationRequest.vm_labels:type_name -> aes.ops.v1.CreateOperationRequest.VmLabelsEntry
-	13, // 1: aes.ops.v1.CreateOperationRequest.vm_annotations:type_name -> aes.ops.v1.CreateOperationRequest.VmAnnotationsEntry
-	11, // 2: aes.ops.v1.CreateOperationResponse.operation:type_name -> aes.ops.v1.Operation
-	11, // 3: aes.ops.v1.GetOperationResponse.operation:type_name -> aes.ops.v1.Operation
-	11, // 4: aes.ops.v1.ListOperationsResponse.operations:type_name -> aes.ops.v1.Operation
-	11, // 5: aes.ops.v1.CancelOperationResponse.operation:type_name -> aes.ops.v1.Operation
-	11, // 6: aes.ops.v1.WatchOperationResponse.operation:type_name -> aes.ops.v1.Operation
-	0,  // 7: aes.ops.v1.Operation.state:type_name -> aes.ops.v1.State
-	14, // 8: aes.ops.v1.Operation.metadata:type_name -> aes.ops.v1.Operation.MetadataEntry
-	3,  // 9: aes.ops.v1.OperationsService.GetOperation:input_type -> aes.ops.v1.GetOperationRequest
-	5,  // 10: aes.ops.v1.OperationsService.ListOperations:input_type -> aes.ops.v1.ListOperationsRequest
-	4,  // 11: aes.ops.v1.OperationsService.GetOperation:output_type -> aes.ops.v1.GetOperationResponse
-	6,  // 12: aes.ops.v1.OperationsService.ListOperations:output_type -> aes.ops.v1.ListOperationsResponse
-	11, // [11:13] is the sub-list for method output_type
-	9,  // [9:11] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	13, // 0: aes.ops.v1.CreateOperationRequest.vm_labels:type_name -> aes.ops.v1.CreateOperationRequest.VmLabelsEntry
+	14, // 1: aes.ops.v1.CreateOperationRequest.vm_annotations:type_name -> aes.ops.v1.CreateOperationRequest.VmAnnotationsEntry
+	2,  // 2: aes.ops.v1.CreateOperationRequest.admin_vm_delete_policy:type_name -> aes.ops.v1.AdminVMDeletePolicy
+	12, // 3: aes.ops.v1.CreateOperationResponse.operation:type_name -> aes.ops.v1.Operation
+	12, // 4: aes.ops.v1.GetOperationResponse.operation:type_name -> aes.ops.v1.Operation
+	0,  // 5: aes.ops.v1.ListOperationsRequest.state:type_name -> aes.ops.v1.State
+	12, // 6: aes.ops.v1.ListOperationsResponse.operations:type_name -> aes.ops.v1.Operation
+	12, // 7: aes.ops.v1.CancelOperationResponse.operation:type_name -> aes.ops.v1.Operation
+	12, // 8: aes.ops.v1.WatchOperationResponse.operation:type_name -> aes.ops.v1.Operation
+	0,  // 9: aes.ops.v1.Operation.state:type_name -> aes.ops.v1.State
+	15, // 10: aes.ops.v1.Operation.metadata:type_name -> aes.ops.v1.Operation.MetadataEntry
+	4,  // 11: aes.ops.v1.OperationsService.GetOperation:input_type -> aes.ops.v1.GetOperationRequest
+	6,  // 12: aes.ops.v1.OperationsService.ListOperations:input_type -> aes.ops.v1.ListOperationsRequest
+	5,  // 13: aes.ops.v1.OperationsService.GetOperation:output_type -> aes.ops.v1.GetOperationResponse
+	7,  // 14: aes.ops.v1.OperationsService.ListOperations:output_type -> aes.ops.v1.ListOperationsResponse
+	13, // [13:15] is the sub-list for method output_type
+	11, // [11:13] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_aes_ops_v1_operations_proto_init() }
@@ -1439,7 +1671,7 @@ func file_aes_ops_v1_operations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_ops_v1_operations_proto_rawDesc), len(file_aes_ops_v1_operations_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

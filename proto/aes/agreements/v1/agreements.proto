@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package aes.agreements.v1;
+
+// AgreementService shows the service terms and the organization's signed agreements, and opens
+// signing.
+service AgreementService {
+  // Public: no sign-in needed.
+  rpc GetServiceTerms(GetServiceTermsRequest) returns (GetServiceTermsResponse);
+  rpc ListAgreements(ListAgreementsRequest) returns (ListAgreementsResponse);
+  rpc GetAgreement(GetAgreementRequest) returns (GetAgreementResponse);
+  // Returns a single-use signing address that works for five minutes. Open it in the same window.
+  rpc CreateSigningSession(CreateSigningSessionRequest) returns (CreateSigningSessionResponse);
+  // Returns a short-lived address to download a document of the agreement.
+  rpc GetAgreementDocumentUrl(GetAgreementDocumentUrlRequest) returns (GetAgreementDocumentUrlResponse);
+}
+
+enum AgreementKind {
+  AGREEMENT_KIND_UNSPECIFIED = 0;
+  AGREEMENT_KIND_MASTER_AGREEMENT = 1;
+  AGREEMENT_KIND_ORDER_FORM = 2;
+  // The master agreement and an order form, signed together.
+  AGREEMENT_KIND_MASTER_AGREEMENT_AND_ORDER_FORM = 3;
+}
+
+enum AgreementState {
+  AGREEMENT_STATE_UNSPECIFIED = 0;
+  // The documents are being prepared for signing.
+  AGREEMENT_STATE_PREPARING = 1;
+  AGREEMENT_STATE_AWAITING_YOUR_SIGNATURE = 2;
+  // Signed by the customer; waiting for Metalhost to sign.
+  AGREEMENT_STATE_AWAITING_COUNTERSIGNATURE = 3;
+  // Signed by both sides.
+  AGREEMENT_STATE_SIGNED = 4;
+  AGREEMENT_STATE_DECLINED = 5;
+  AGREEMENT_STATE_CANCELLED = 6;
+}
+
+enum AgreementDocument {
+  AGREEMENT_DOCUMENT_UNSPECIFIED = 0;
+  // The signed documents with the signing certificate.
+  AGREEMENT_DOCUMENT_SIGNED = 1;
+  // The order form as sent for signing.
+  AGREEMENT_DOCUMENT_ORDER_FORM_DRAFT = 2;
+}
+
+// A version of the service terms accepted by click.
+message ServiceTerms {
+  string version = 1;
+  string title = 2;
+  string document_url = 3;
+  // SHA-256 of the exact text, in lowercase hex.
+  string content_sha256 = 4;
+  int64 published_at_unix = 5;
+}
+
+message Agreement {
+  // agreements/{id}
+  string name = 1;
+  string organization_name = 2;
+  AgreementKind kind = 3;
+  AgreementState state = 4;
+  string order_name = 5;
+  string signer_name = 6;
+  // The caller is the person who signs for the organization and can sign now.
+  bool you_can_sign = 7;
+  int64 sent_at_unix = 8;
+  int64 signed_by_customer_at_unix = 9;
+  int64 completed_at_unix = 10;
+  bool signed_document_available = 11;
+  bool order_form_draft_available = 12;
+  string decline_reason = 13;
+}
+
+message GetServiceTermsRequest {}
+
+message GetServiceTermsResponse {
+  ServiceTerms terms = 1;
+}
+
+message ListAgreementsRequest {
+  string organization_name = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListAgreementsResponse {
+  repeated Agreement agreements = 1;
+  string next_page_token = 2;
+}
+
+message GetAgreementRequest {
+  string name = 1;
+}
+
+message GetAgreementResponse {
+  Agreement agreement = 1;
+}
+
+message CreateSigningSessionRequest {
+  string name = 1;
+  // The app page to return to after signing, as a path such as /o/{organization}/orders/{id}.
+  string return_path = 2;
+}
+
+message CreateSigningSessionResponse {
+  string url = 1;
+  int64 expires_at_unix = 2;
+}
+
+message GetAgreementDocumentUrlRequest {
+  string name = 1;
+  AgreementDocument document = 2;
+}
+
+message GetAgreementDocumentUrlResponse {
+  string url = 1;
+  int64 expires_at_unix = 2;
+}

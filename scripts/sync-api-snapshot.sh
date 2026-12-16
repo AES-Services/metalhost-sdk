@@ -51,6 +51,7 @@ rm -rf "${ROOT}/proto/aes" "${ROOT}/gen/go" "${ROOT}/gen/openapi"
 mkdir -p "${ROOT}/proto/aes" "${ROOT}/gen"
 
 for pkg in \
+  agreements \
   audit \
   baremetal \
   catalog \
@@ -58,6 +59,7 @@ for pkg in \
   errors \
   health \
   iam \
+  invoicing \
   monitoring \
   network \
   ops \

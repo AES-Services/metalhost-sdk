@@ -71,6 +71,10 @@ service WalletService {
   // After Stripe confirms, the frontend calls AttachPaymentMethod with the resulting
   // payment_method_id to persist + add to the customer. Used by onboarding + add-card UI.
   rpc CreateCardSetupIntent(CreateCardSetupIntentRequest) returns (CreateCardSetupIntentResponse);
+  // Starts verification and off-session authorization for a reusable US bank account.
+  rpc CreateBankAccountSetupIntent(CreateBankAccountSetupIntentRequest) returns (CreateBankAccountSetupIntentResponse);
+  // Retrieves the setup secret for an authorized payer to resume bank verification.
+  rpc GetBankAccountSetupIntent(GetBankAccountSetupIntentRequest) returns (GetBankAccountSetupIntentResponse);
   // CreateCoinbaseTopUpCheckout: hosted USDC checkout for a wallet top-up. Returns a Coinbase
   // checkout URL the customer pays on; the wallet is credited when payment is confirmed.
   rpc CreateCoinbaseTopUpCheckout(CreateCoinbaseTopUpCheckoutRequest) returns (CreateCoinbaseTopUpCheckoutResponse);
@@ -139,6 +143,12 @@ message GetActivePromotionResponse {
   ActivePromotion promotion = 1;
 }
 
+enum PaymentMethodType {
+  PAYMENT_METHOD_TYPE_UNSPECIFIED = 0;
+  PAYMENT_METHOD_TYPE_CARD = 1;
+  PAYMENT_METHOD_TYPE_US_BANK_ACCOUNT = 2;
+}
+
 message PaymentMethod {
   // Resource name `payment-methods/{slug}`.
   string name = 1;
@@ -149,6 +159,8 @@ message PaymentMethod {
   int32 exp_year = 6;
   bool is_default = 7;
   int64 create_time_unix = 8;
+  PaymentMethodType type = 9;
+  bool off_session_authorized = 10;
 }
 
 message AttachPaymentMethodRequest {
@@ -158,6 +170,8 @@ message AttachPaymentMethodRequest {
   string stripe_payment_method_id = 3;
   // When true, this method becomes the default for auto-charge.
   bool make_default = 4;
+  // Required for bank accounts. The successful setup must authorize this exact Stripe method.
+  string stripe_setup_intent_id = 5;
 }
 
 message AttachPaymentMethodResponse {
@@ -201,6 +215,27 @@ message Invoice {
   int64 finalize_time_unix = 9;
   int64 pay_time_unix = 10;
   repeated InvoiceLineItem line_items = 11;
+  int64 subtotal_minor = 12;
+  int64 tax_minor = 13;
+  int64 amount_paid_minor = 14;
+  int64 amount_due_minor = 15;
+  // Supplemental settlement data written when the usage period was closed.
+  UsageStatementSettlement statement_settlement = 16;
+}
+
+message UsageStatementSettlement {
+  // Exclusive statement period end. Entries posted at or after this instant are excluded.
+  int64 as_of_unix = 1;
+  int64 wallet_funding_minor = 2;
+  int64 wallet_funding_refunds_minor = 3;
+  int64 wallet_invoice_payments_minor = 4;
+  int64 wallet_credits_minor = 5;
+  // Signed net wallet adjustments. Negative values reduced the wallet balance.
+  int64 wallet_adjustments_minor = 6;
+  int64 other_invoice_payments_minor = 7;
+  int64 other_invoice_payment_reversals_minor = 8;
+  // Remaining receivables from separately issued invoices at the cutoff.
+  int64 other_invoice_amount_due_minor = 9;
 }
 
 message InvoiceLineItem {
@@ -212,6 +247,10 @@ message InvoiceLineItem {
   // Exact unit price as NUMERIC text (1.0 = 1 cent, sub-cent precision). amount_minor stays
   // BIGINT because the line total is always whole cents.
   string unit_price_minor_decimal = 6;
+  int64 tax_minor = 7;
+  string project_name = 8;
+  string product = 9;
+  string adjustment_for_period_start_date = 10;
 }
 
 message ListInvoicesRequest {
@@ -407,6 +446,8 @@ message GetWalletBalanceResponse {
   // Timestamp of the latest journal entry on this wallet; UI uses this to show "updated 2m ago"
   // and decide whether a hard reload after a Stripe top-up is needed.
   int64 last_journal_unix = 4;
+  // Estimated taxes held for accrued usage. Included in the available balance above.
+  int64 estimated_unposted_tax_minor = 5;
 }
 
 // Ledger posting shapes used by usage query responses and internal settlement paths.
@@ -564,6 +605,25 @@ message CreateCardSetupIntentRequest {
 
 message CreateCardSetupIntentResponse {
   // Stripe SetupIntent client_secret — pass to stripe.elements({ clientSecret: … }).
+  string client_secret = 1;
+}
+
+message CreateBankAccountSetupIntentRequest {
+  string billing_account_name = 1;
+  string idempotency_key = 2;
+}
+
+message CreateBankAccountSetupIntentResponse {
+  string client_secret = 1;
+  string stripe_setup_intent_id = 2;
+}
+
+message GetBankAccountSetupIntentRequest {
+  string billing_account_name = 1;
+  string stripe_setup_intent_id = 2;
+}
+
+message GetBankAccountSetupIntentResponse {
   string client_secret = 1;
 }
 

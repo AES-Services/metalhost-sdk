@@ -351,8 +351,11 @@ type GetCallerIdentityResponse struct {
 	// the onboarding wizard. Empty list means the user has no org access at all (orphan
 	// account; very rare).
 	AccessibleOrganizations []string `protobuf:"bytes,4,rep,name=accessible_organizations,json=accessibleOrganizations,proto3" json:"accessible_organizations,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// The caller's explicit platform staff grants, for workspace selection only.
+	// Every RPC independently checks authorization. Empty on scoped keys.
+	StaffPermissions []string `protobuf:"bytes,5,rep,name=staff_permissions,json=staffPermissions,proto3" json:"staff_permissions,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetCallerIdentityResponse) Reset() {
@@ -409,6 +412,13 @@ func (x *GetCallerIdentityResponse) GetScopeProject() string {
 func (x *GetCallerIdentityResponse) GetAccessibleOrganizations() []string {
 	if x != nil {
 		return x.AccessibleOrganizations
+	}
+	return nil
+}
+
+func (x *GetCallerIdentityResponse) GetStaffPermissions() []string {
+	if x != nil {
+		return x.StaffPermissions
 	}
 	return nil
 }
@@ -1086,9 +1096,11 @@ type SignUpRequest struct {
 	// Optional "What brings you to Metal Host?" answer from the sign-up form. Stored on the
 	// account at creation; never updated afterwards. Rides email_verifications until
 	// VerifyEmail materializes the user (same path as attribution).
-	Survey        *SignupSurvey `protobuf:"bytes,7,opt,name=survey,proto3" json:"survey,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Survey *SignupSurvey `protobuf:"bytes,7,opt,name=survey,proto3" json:"survey,omitempty"`
+	// Version explicitly accepted during signup.
+	AcceptedPlatformTermsVersion string `protobuf:"bytes,8,opt,name=accepted_platform_terms_version,json=acceptedPlatformTermsVersion,proto3" json:"accepted_platform_terms_version,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *SignUpRequest) Reset() {
@@ -1168,6 +1180,13 @@ func (x *SignUpRequest) GetSurvey() *SignupSurvey {
 		return x.Survey
 	}
 	return nil
+}
+
+func (x *SignUpRequest) GetAcceptedPlatformTermsVersion() string {
+	if x != nil {
+		return x.AcceptedPlatformTermsVersion
+	}
+	return ""
 }
 
 // Single-question signup survey. Optional; empty/unspecified is stored as SQL NULL.
@@ -1618,7 +1637,7 @@ type LoginResponse struct {
 	Principal string  `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
 	ApiKey    *ApiKey `protobuf:"bytes,2,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"`
 	Secret    string  `protobuf:"bytes,3,opt,name=secret,proto3" json:"secret,omitempty"`
-	// P0-4: when the principal's org has require_mfa=TRUE AND the principal has at least one
+	// When the principal's org has require_mfa=TRUE AND the principal has at least one
 	// ACTIVE mfa_credentials row, the server returns ONLY this challenge token (api_key + secret
 	// empty) and the SPA/CLI must call SubmitMFAChallenge with the token + TOTP code (or
 	// recovery_code) to finish the login. 5-minute TTL, single-use, max 5 wrong attempts.
@@ -3770,7 +3789,7 @@ type CompleteOidcLoginResponse struct {
 	Principal string  `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
 	ApiKey    *ApiKey `protobuf:"bytes,2,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"`
 	Secret    string  `protobuf:"bytes,3,opt,name=secret,proto3" json:"secret,omitempty"`
-	// P0-4: same semantics as LoginResponse.mfa_challenge_token — when set, api_key + secret are
+	// Same semantics as LoginResponse.mfa_challenge_token — when set, api_key + secret are
 	// empty and the caller must finish via SubmitMFAChallenge.
 	MfaChallengeToken string `protobuf:"bytes,4,opt,name=mfa_challenge_token,json=mfaChallengeToken,proto3" json:"mfa_challenge_token,omitempty"`
 	unknownFields     protoimpl.UnknownFields
@@ -5895,7 +5914,11 @@ type Notification struct {
 	// Whether the calling user has marked this notification as read.
 	Read bool `protobuf:"varint,7,opt,name=read,proto3" json:"read,omitempty"`
 	// When `read=true`, the unix timestamp the user marked it.
-	ReadAtUnix    int64 `protobuf:"varint,8,opt,name=read_at_unix,json=readAtUnix,proto3" json:"read_at_unix,omitempty"`
+	ReadAtUnix int64 `protobuf:"varint,8,opt,name=read_at_unix,json=readAtUnix,proto3" json:"read_at_unix,omitempty"`
+	// First-class customer message content; empty on legacy activity notifications.
+	Subject       string `protobuf:"bytes,9,opt,name=subject,proto3" json:"subject,omitempty"`
+	Body          string `protobuf:"bytes,10,opt,name=body,proto3" json:"body,omitempty"`
+	Kind          string `protobuf:"bytes,11,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5984,6 +6007,27 @@ func (x *Notification) GetReadAtUnix() int64 {
 		return x.ReadAtUnix
 	}
 	return 0
+}
+
+func (x *Notification) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *Notification) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *Notification) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
 }
 
 type ListNotificationsResponse struct {
@@ -6246,6 +6290,635 @@ func (x *RegenerateRecoveryCodesResponse) GetRecoveryCodes() []string {
 	return nil
 }
 
+type GetPlatformTermsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPlatformTermsRequest) Reset() {
+	*x = GetPlatformTermsRequest{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlatformTermsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlatformTermsRequest) ProtoMessage() {}
+
+func (x *GetPlatformTermsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlatformTermsRequest.ProtoReflect.Descriptor instead.
+func (*GetPlatformTermsRequest) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{109}
+}
+
+type GetPlatformTermsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	DocumentText  string                 `protobuf:"bytes,2,opt,name=document_text,json=documentText,proto3" json:"document_text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPlatformTermsResponse) Reset() {
+	*x = GetPlatformTermsResponse{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlatformTermsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlatformTermsResponse) ProtoMessage() {}
+
+func (x *GetPlatformTermsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlatformTermsResponse.ProtoReflect.Descriptor instead.
+func (*GetPlatformTermsResponse) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *GetPlatformTermsResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *GetPlatformTermsResponse) GetDocumentText() string {
+	if x != nil {
+		return x.DocumentText
+	}
+	return ""
+}
+
+type GetPlatformTermsStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPlatformTermsStatusRequest) Reset() {
+	*x = GetPlatformTermsStatusRequest{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[111]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlatformTermsStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlatformTermsStatusRequest) ProtoMessage() {}
+
+func (x *GetPlatformTermsStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[111]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlatformTermsStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetPlatformTermsStatusRequest) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{111}
+}
+
+type GetPlatformTermsStatusResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	RequiredVersion string                 `protobuf:"bytes,1,opt,name=required_version,json=requiredVersion,proto3" json:"required_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetPlatformTermsStatusResponse) Reset() {
+	*x = GetPlatformTermsStatusResponse{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[112]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlatformTermsStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlatformTermsStatusResponse) ProtoMessage() {}
+
+func (x *GetPlatformTermsStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[112]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlatformTermsStatusResponse.ProtoReflect.Descriptor instead.
+func (*GetPlatformTermsStatusResponse) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{112}
+}
+
+func (x *GetPlatformTermsStatusResponse) GetRequiredVersion() string {
+	if x != nil {
+		return x.RequiredVersion
+	}
+	return ""
+}
+
+type AcceptPlatformTermsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptPlatformTermsRequest) Reset() {
+	*x = AcceptPlatformTermsRequest{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[113]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptPlatformTermsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptPlatformTermsRequest) ProtoMessage() {}
+
+func (x *AcceptPlatformTermsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[113]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptPlatformTermsRequest.ProtoReflect.Descriptor instead.
+func (*AcceptPlatformTermsRequest) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{113}
+}
+
+func (x *AcceptPlatformTermsRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+type AcceptPlatformTermsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptPlatformTermsResponse) Reset() {
+	*x = AcceptPlatformTermsResponse{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[114]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptPlatformTermsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptPlatformTermsResponse) ProtoMessage() {}
+
+func (x *AcceptPlatformTermsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[114]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptPlatformTermsResponse.ProtoReflect.Descriptor instead.
+func (*AcceptPlatformTermsResponse) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{114}
+}
+
+type GetOrganizationPoliciesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Organization  string                 `protobuf:"bytes,1,opt,name=organization,proto3" json:"organization,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOrganizationPoliciesRequest) Reset() {
+	*x = GetOrganizationPoliciesRequest{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[115]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrganizationPoliciesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrganizationPoliciesRequest) ProtoMessage() {}
+
+func (x *GetOrganizationPoliciesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[115]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrganizationPoliciesRequest.ProtoReflect.Descriptor instead.
+func (*GetOrganizationPoliciesRequest) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{115}
+}
+
+func (x *GetOrganizationPoliciesRequest) GetOrganization() string {
+	if x != nil {
+		return x.Organization
+	}
+	return ""
+}
+
+type GetOrganizationPoliciesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CanAccept     bool                   `protobuf:"varint,1,opt,name=can_accept,json=canAccept,proto3" json:"can_accept,omitempty"`
+	Policies      []*OrganizationPolicy  `protobuf:"bytes,2,rep,name=policies,proto3" json:"policies,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOrganizationPoliciesResponse) Reset() {
+	*x = GetOrganizationPoliciesResponse{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[116]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrganizationPoliciesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrganizationPoliciesResponse) ProtoMessage() {}
+
+func (x *GetOrganizationPoliciesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[116]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrganizationPoliciesResponse.ProtoReflect.Descriptor instead.
+func (*GetOrganizationPoliciesResponse) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{116}
+}
+
+func (x *GetOrganizationPoliciesResponse) GetCanAccept() bool {
+	if x != nil {
+		return x.CanAccept
+	}
+	return false
+}
+
+func (x *GetOrganizationPoliciesResponse) GetPolicies() []*OrganizationPolicy {
+	if x != nil {
+		return x.Policies
+	}
+	return nil
+}
+
+type OrganizationPolicy struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable publication kind: sla or dpa.
+	Kind           string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Version        string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	DocumentText   string `protobuf:"bytes,3,opt,name=document_text,json=documentText,proto3" json:"document_text,omitempty"`
+	AcceptanceText string `protobuf:"bytes,4,opt,name=acceptance_text,json=acceptanceText,proto3" json:"acceptance_text,omitempty"`
+	AcceptedBy     string `protobuf:"bytes,5,opt,name=accepted_by,json=acceptedBy,proto3" json:"accepted_by,omitempty"`
+	AcceptedAt     string `protobuf:"bytes,6,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`    // RFC 3339 UTC, empty until accepted.
+	SignerEmail    string `protobuf:"bytes,7,opt,name=signer_email,json=signerEmail,proto3" json:"signer_email,omitempty"` // Snapshot at acceptance.
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *OrganizationPolicy) Reset() {
+	*x = OrganizationPolicy{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[117]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationPolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationPolicy) ProtoMessage() {}
+
+func (x *OrganizationPolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[117]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationPolicy.ProtoReflect.Descriptor instead.
+func (*OrganizationPolicy) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{117}
+}
+
+func (x *OrganizationPolicy) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *OrganizationPolicy) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *OrganizationPolicy) GetDocumentText() string {
+	if x != nil {
+		return x.DocumentText
+	}
+	return ""
+}
+
+func (x *OrganizationPolicy) GetAcceptanceText() string {
+	if x != nil {
+		return x.AcceptanceText
+	}
+	return ""
+}
+
+func (x *OrganizationPolicy) GetAcceptedBy() string {
+	if x != nil {
+		return x.AcceptedBy
+	}
+	return ""
+}
+
+func (x *OrganizationPolicy) GetAcceptedAt() string {
+	if x != nil {
+		return x.AcceptedAt
+	}
+	return ""
+}
+
+func (x *OrganizationPolicy) GetSignerEmail() string {
+	if x != nil {
+		return x.SignerEmail
+	}
+	return ""
+}
+
+type AcceptOrganizationPolicyRequest struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	Organization             string                 `protobuf:"bytes,1,opt,name=organization,proto3" json:"organization,omitempty"`
+	Kind                     string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Version                  string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	AffirmAuthorityAndAccept bool                   `protobuf:"varint,4,opt,name=affirm_authority_and_accept,json=affirmAuthorityAndAccept,proto3" json:"affirm_authority_and_accept,omitempty"`
+	AcceptanceText           string                 `protobuf:"bytes,5,opt,name=acceptance_text,json=acceptanceText,proto3" json:"acceptance_text,omitempty"` // Exact statement displayed to the representative.
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *AcceptOrganizationPolicyRequest) Reset() {
+	*x = AcceptOrganizationPolicyRequest{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[118]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptOrganizationPolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptOrganizationPolicyRequest) ProtoMessage() {}
+
+func (x *AcceptOrganizationPolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[118]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptOrganizationPolicyRequest.ProtoReflect.Descriptor instead.
+func (*AcceptOrganizationPolicyRequest) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{118}
+}
+
+func (x *AcceptOrganizationPolicyRequest) GetOrganization() string {
+	if x != nil {
+		return x.Organization
+	}
+	return ""
+}
+
+func (x *AcceptOrganizationPolicyRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *AcceptOrganizationPolicyRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *AcceptOrganizationPolicyRequest) GetAffirmAuthorityAndAccept() bool {
+	if x != nil {
+		return x.AffirmAuthorityAndAccept
+	}
+	return false
+}
+
+func (x *AcceptOrganizationPolicyRequest) GetAcceptanceText() string {
+	if x != nil {
+		return x.AcceptanceText
+	}
+	return ""
+}
+
+type AcceptOrganizationPolicyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptOrganizationPolicyResponse) Reset() {
+	*x = AcceptOrganizationPolicyResponse{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[119]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptOrganizationPolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptOrganizationPolicyResponse) ProtoMessage() {}
+
+func (x *AcceptOrganizationPolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[119]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptOrganizationPolicyResponse.ProtoReflect.Descriptor instead.
+func (*AcceptOrganizationPolicyResponse) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{119}
+}
+
+type GetSignupStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSignupStatusRequest) Reset() {
+	*x = GetSignupStatusRequest{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[120]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSignupStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSignupStatusRequest) ProtoMessage() {}
+
+func (x *GetSignupStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[120]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSignupStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetSignupStatusRequest) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{120}
+}
+
+type GetSignupStatusResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	EmailSignupEnabled bool                   `protobuf:"varint,1,opt,name=email_signup_enabled,json=emailSignupEnabled,proto3" json:"email_signup_enabled,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GetSignupStatusResponse) Reset() {
+	*x = GetSignupStatusResponse{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[121]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSignupStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSignupStatusResponse) ProtoMessage() {}
+
+func (x *GetSignupStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[121]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSignupStatusResponse.ProtoReflect.Descriptor instead.
+func (*GetSignupStatusResponse) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{121}
+}
+
+func (x *GetSignupStatusResponse) GetEmailSignupEnabled() bool {
+	if x != nil {
+		return x.EmailSignupEnabled
+	}
+	return false
+}
+
 var File_aes_iam_v1_iam_proto protoreflect.FileDescriptor
 
 const file_aes_iam_v1_iam_proto_rawDesc = "" +
@@ -6264,12 +6937,13 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	"\roidc_audience\x18\x03 \x01(\tR\foidcAudience\x12#\n" +
 	"\rsupports_oidc\x18\x04 \x01(\bR\fsupportsOidc\x12#\n" +
 	"\rsupports_rbac\x18\x05 \x01(\bR\fsupportsRbac\"\x1a\n" +
-	"\x18GetCallerIdentityRequest\"\xc2\x01\n" +
+	"\x18GetCallerIdentityRequest\"\xef\x01\n" +
 	"\x19GetCallerIdentityResponse\x12\x1c\n" +
 	"\tprincipal\x18\x01 \x01(\tR\tprincipal\x12'\n" +
 	"\x0fdefault_project\x18\x02 \x01(\tR\x0edefaultProject\x12#\n" +
 	"\rscope_project\x18\x03 \x01(\tR\fscopeProject\x129\n" +
-	"\x18accessible_organizations\x18\x04 \x03(\tR\x17accessibleOrganizations\"{\n" +
+	"\x18accessible_organizations\x18\x04 \x03(\tR\x17accessibleOrganizations\x12+\n" +
+	"\x11staff_permissions\x18\x05 \x03(\tR\x10staffPermissions\"{\n" +
 	"\x16CheckPermissionRequest\x12\x1c\n" +
 	"\tprincipal\x18\x01 \x01(\tR\tprincipal\x12\x1e\n" +
 	"\n" +
@@ -6315,7 +6989,7 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\")\n" +
 	"\x13RevokeApiKeyRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x16\n" +
-	"\x14RevokeApiKeyResponse\"\x9d\x02\n" +
+	"\x14RevokeApiKeyResponse\"\xe4\x02\n" +
 	"\rSignUpRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1a\n" +
@@ -6323,7 +6997,8 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	"\tfull_name\x18\x04 \x01(\tR\bfullName\x12?\n" +
 	"\vattribution\x18\x05 \x01(\v2\x1d.aes.iam.v1.SignupAttributionR\vattribution\x12'\n" +
 	"\x0fturnstile_token\x18\x06 \x01(\tR\x0eturnstileToken\x120\n" +
-	"\x06survey\x18\a \x01(\v2\x18.aes.iam.v1.SignupSurveyR\x06survey\"g\n" +
+	"\x06survey\x18\a \x01(\v2\x18.aes.iam.v1.SignupSurveyR\x06survey\x12E\n" +
+	"\x1faccepted_platform_terms_version\x18\b \x01(\tR\x1cacceptedPlatformTermsVersion\"g\n" +
 	"\fSignupSurvey\x120\n" +
 	"\x06intent\x18\x01 \x01(\x0e2\x18.aes.iam.v1.SignupIntentR\x06intent\x12%\n" +
 	"\x0esomething_else\x18\x02 \x01(\tR\rsomethingElse\"\xcd\x02\n" +
@@ -6614,7 +7289,7 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\x12\x1f\n" +
 	"\vunread_only\x18\x04 \x01(\bR\n" +
-	"unreadOnly\"\xea\x01\n" +
+	"unreadOnly\"\xac\x02\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0etimestamp_unix\x18\x02 \x01(\x03R\rtimestampUnix\x12\x14\n" +
@@ -6624,7 +7299,11 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	"\aoutcome\x18\x06 \x01(\tR\aoutcome\x12\x12\n" +
 	"\x04read\x18\a \x01(\bR\x04read\x12 \n" +
 	"\fread_at_unix\x18\b \x01(\x03R\n" +
-	"readAtUnix\"\xa6\x01\n" +
+	"readAtUnix\x12\x18\n" +
+	"\asubject\x18\t \x01(\tR\asubject\x12\x12\n" +
+	"\x04body\x18\n" +
+	" \x01(\tR\x04body\x12\x12\n" +
+	"\x04kind\x18\v \x01(\tR\x04kind\"\xa6\x01\n" +
 	"\x19ListNotificationsResponse\x12>\n" +
 	"\rnotifications\x18\x01 \x03(\v2\x18.aes.iam.v1.NotificationR\rnotifications\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12!\n" +
@@ -6638,21 +7317,63 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	"\x1eRegenerateRecoveryCodesRequest\x12\x1b\n" +
 	"\ttotp_code\x18\x01 \x01(\tR\btotpCode\"H\n" +
 	"\x1fRegenerateRecoveryCodesResponse\x12%\n" +
-	"\x0erecovery_codes\x18\x01 \x03(\tR\rrecoveryCodes*\xdc\x01\n" +
+	"\x0erecovery_codes\x18\x01 \x03(\tR\rrecoveryCodes\"\x19\n" +
+	"\x17GetPlatformTermsRequest\"Y\n" +
+	"\x18GetPlatformTermsResponse\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12#\n" +
+	"\rdocument_text\x18\x02 \x01(\tR\fdocumentText\"\x1f\n" +
+	"\x1dGetPlatformTermsStatusRequest\"K\n" +
+	"\x1eGetPlatformTermsStatusResponse\x12)\n" +
+	"\x10required_version\x18\x01 \x01(\tR\x0frequiredVersion\"6\n" +
+	"\x1aAcceptPlatformTermsRequest\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\"\x1d\n" +
+	"\x1bAcceptPlatformTermsResponse\"D\n" +
+	"\x1eGetOrganizationPoliciesRequest\x12\"\n" +
+	"\forganization\x18\x01 \x01(\tR\forganization\"|\n" +
+	"\x1fGetOrganizationPoliciesResponse\x12\x1d\n" +
+	"\n" +
+	"can_accept\x18\x01 \x01(\bR\tcanAccept\x12:\n" +
+	"\bpolicies\x18\x02 \x03(\v2\x1e.aes.iam.v1.OrganizationPolicyR\bpolicies\"\xf5\x01\n" +
+	"\x12OrganizationPolicy\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12#\n" +
+	"\rdocument_text\x18\x03 \x01(\tR\fdocumentText\x12'\n" +
+	"\x0facceptance_text\x18\x04 \x01(\tR\x0eacceptanceText\x12\x1f\n" +
+	"\vaccepted_by\x18\x05 \x01(\tR\n" +
+	"acceptedBy\x12\x1f\n" +
+	"\vaccepted_at\x18\x06 \x01(\tR\n" +
+	"acceptedAt\x12!\n" +
+	"\fsigner_email\x18\a \x01(\tR\vsignerEmail\"\xdb\x01\n" +
+	"\x1fAcceptOrganizationPolicyRequest\x12\"\n" +
+	"\forganization\x18\x01 \x01(\tR\forganization\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x12=\n" +
+	"\x1baffirm_authority_and_accept\x18\x04 \x01(\bR\x18affirmAuthorityAndAccept\x12'\n" +
+	"\x0facceptance_text\x18\x05 \x01(\tR\x0eacceptanceText\"\"\n" +
+	" AcceptOrganizationPolicyResponse\"\x18\n" +
+	"\x16GetSignupStatusRequest\"K\n" +
+	"\x17GetSignupStatusResponse\x120\n" +
+	"\x14email_signup_enabled\x18\x01 \x01(\bR\x12emailSignupEnabled*\xdc\x01\n" +
 	"\fSignupIntent\x12\x1d\n" +
 	"\x19SIGNUP_INTENT_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSIGNUP_INTENT_MOVING_WORKLOAD\x10\x01\x12\x1e\n" +
 	"\x1aSIGNUP_INTENT_STARTING_NEW\x10\x02\x12!\n" +
 	"\x1dSIGNUP_INTENT_ADDING_CAPACITY\x10\x03\x12%\n" +
 	"!SIGNUP_INTENT_COMPARING_PROVIDERS\x10\x04\x12 \n" +
-	"\x1cSIGNUP_INTENT_SOMETHING_ELSE\x10\x052\xbb\x1e\n" +
+	"\x1cSIGNUP_INTENT_SOMETHING_ELSE\x10\x052\xba#\n" +
 	"\n" +
 	"IamService\x12`\n" +
 	"\x11GetCallerIdentity\x12$.aes.iam.v1.GetCallerIdentityRequest\x1a%.aes.iam.v1.GetCallerIdentityResponse\x12Q\n" +
 	"\fCreateApiKey\x12\x1f.aes.iam.v1.CreateApiKeyRequest\x1a .aes.iam.v1.CreateApiKeyResponse\x12N\n" +
 	"\vListApiKeys\x12\x1e.aes.iam.v1.ListApiKeysRequest\x1a\x1f.aes.iam.v1.ListApiKeysResponse\x12Q\n" +
 	"\fRevokeApiKey\x12\x1f.aes.iam.v1.RevokeApiKeyRequest\x1a .aes.iam.v1.RevokeApiKeyResponse\x12?\n" +
-	"\x06SignUp\x12\x19.aes.iam.v1.SignUpRequest\x1a\x1a.aes.iam.v1.SignUpResponse\x12N\n" +
+	"\x06SignUp\x12\x19.aes.iam.v1.SignUpRequest\x1a\x1a.aes.iam.v1.SignUpResponse\x12Z\n" +
+	"\x0fGetSignupStatus\x12\".aes.iam.v1.GetSignupStatusRequest\x1a#.aes.iam.v1.GetSignupStatusResponse\x12]\n" +
+	"\x10GetPlatformTerms\x12#.aes.iam.v1.GetPlatformTermsRequest\x1a$.aes.iam.v1.GetPlatformTermsResponse\x12o\n" +
+	"\x16GetPlatformTermsStatus\x12).aes.iam.v1.GetPlatformTermsStatusRequest\x1a*.aes.iam.v1.GetPlatformTermsStatusResponse\x12f\n" +
+	"\x13AcceptPlatformTerms\x12&.aes.iam.v1.AcceptPlatformTermsRequest\x1a'.aes.iam.v1.AcceptPlatformTermsResponse\x12r\n" +
+	"\x17GetOrganizationPolicies\x12*.aes.iam.v1.GetOrganizationPoliciesRequest\x1a+.aes.iam.v1.GetOrganizationPoliciesResponse\x12u\n" +
+	"\x18AcceptOrganizationPolicy\x12+.aes.iam.v1.AcceptOrganizationPolicyRequest\x1a,.aes.iam.v1.AcceptOrganizationPolicyResponse\x12N\n" +
 	"\vVerifyEmail\x12\x1e.aes.iam.v1.VerifyEmailRequest\x1a\x1f.aes.iam.v1.VerifyEmailResponse\x12<\n" +
 	"\x05Login\x12\x18.aes.iam.v1.LoginRequest\x1a\x19.aes.iam.v1.LoginResponse\x12c\n" +
 	"\x12SubmitMFAChallenge\x12%.aes.iam.v1.SubmitMFAChallengeRequest\x1a&.aes.iam.v1.SubmitMFAChallengeResponse\x12]\n" +
@@ -6709,7 +7430,7 @@ func file_aes_iam_v1_iam_proto_rawDescGZIP() []byte {
 }
 
 var file_aes_iam_v1_iam_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_aes_iam_v1_iam_proto_msgTypes = make([]protoimpl.MessageInfo, 110)
+var file_aes_iam_v1_iam_proto_msgTypes = make([]protoimpl.MessageInfo, 123)
 var file_aes_iam_v1_iam_proto_goTypes = []any{
 	(SignupIntent)(0),                        // 0: aes.iam.v1.SignupIntent
 	(*ValidateApiKeyRequest)(nil),            // 1: aes.iam.v1.ValidateApiKeyRequest
@@ -6821,10 +7542,23 @@ var file_aes_iam_v1_iam_proto_goTypes = []any{
 	(*MarkNotificationsReadResponse)(nil),    // 107: aes.iam.v1.MarkNotificationsReadResponse
 	(*RegenerateRecoveryCodesRequest)(nil),   // 108: aes.iam.v1.RegenerateRecoveryCodesRequest
 	(*RegenerateRecoveryCodesResponse)(nil),  // 109: aes.iam.v1.RegenerateRecoveryCodesResponse
-	nil,                                      // 110: aes.iam.v1.ValidateOidcTokenResponse.ClaimsEntry
+	(*GetPlatformTermsRequest)(nil),          // 110: aes.iam.v1.GetPlatformTermsRequest
+	(*GetPlatformTermsResponse)(nil),         // 111: aes.iam.v1.GetPlatformTermsResponse
+	(*GetPlatformTermsStatusRequest)(nil),    // 112: aes.iam.v1.GetPlatformTermsStatusRequest
+	(*GetPlatformTermsStatusResponse)(nil),   // 113: aes.iam.v1.GetPlatformTermsStatusResponse
+	(*AcceptPlatformTermsRequest)(nil),       // 114: aes.iam.v1.AcceptPlatformTermsRequest
+	(*AcceptPlatformTermsResponse)(nil),      // 115: aes.iam.v1.AcceptPlatformTermsResponse
+	(*GetOrganizationPoliciesRequest)(nil),   // 116: aes.iam.v1.GetOrganizationPoliciesRequest
+	(*GetOrganizationPoliciesResponse)(nil),  // 117: aes.iam.v1.GetOrganizationPoliciesResponse
+	(*OrganizationPolicy)(nil),               // 118: aes.iam.v1.OrganizationPolicy
+	(*AcceptOrganizationPolicyRequest)(nil),  // 119: aes.iam.v1.AcceptOrganizationPolicyRequest
+	(*AcceptOrganizationPolicyResponse)(nil), // 120: aes.iam.v1.AcceptOrganizationPolicyResponse
+	(*GetSignupStatusRequest)(nil),           // 121: aes.iam.v1.GetSignupStatusRequest
+	(*GetSignupStatusResponse)(nil),          // 122: aes.iam.v1.GetSignupStatusResponse
+	nil,                                      // 123: aes.iam.v1.ValidateOidcTokenResponse.ClaimsEntry
 }
 var file_aes_iam_v1_iam_proto_depIdxs = []int32{
-	110, // 0: aes.iam.v1.ValidateOidcTokenResponse.claims:type_name -> aes.iam.v1.ValidateOidcTokenResponse.ClaimsEntry
+	123, // 0: aes.iam.v1.ValidateOidcTokenResponse.claims:type_name -> aes.iam.v1.ValidateOidcTokenResponse.ClaimsEntry
 	11,  // 1: aes.iam.v1.CreateApiKeyResponse.api_key:type_name -> aes.iam.v1.ApiKey
 	11,  // 2: aes.iam.v1.ListApiKeysResponse.api_keys:type_name -> aes.iam.v1.ApiKey
 	20,  // 3: aes.iam.v1.SignUpRequest.attribution:type_name -> aes.iam.v1.SignupAttribution
@@ -6852,97 +7586,110 @@ var file_aes_iam_v1_iam_proto_depIdxs = []int32{
 	82,  // 25: aes.iam.v1.UpdateUserResponse.user:type_name -> aes.iam.v1.User
 	37,  // 26: aes.iam.v1.GetOrgMemberResponse.member:type_name -> aes.iam.v1.OrgMember
 	104, // 27: aes.iam.v1.ListNotificationsResponse.notifications:type_name -> aes.iam.v1.Notification
-	5,   // 28: aes.iam.v1.IamService.GetCallerIdentity:input_type -> aes.iam.v1.GetCallerIdentityRequest
-	12,  // 29: aes.iam.v1.IamService.CreateApiKey:input_type -> aes.iam.v1.CreateApiKeyRequest
-	14,  // 30: aes.iam.v1.IamService.ListApiKeys:input_type -> aes.iam.v1.ListApiKeysRequest
-	16,  // 31: aes.iam.v1.IamService.RevokeApiKey:input_type -> aes.iam.v1.RevokeApiKeyRequest
-	18,  // 32: aes.iam.v1.IamService.SignUp:input_type -> aes.iam.v1.SignUpRequest
-	22,  // 33: aes.iam.v1.IamService.VerifyEmail:input_type -> aes.iam.v1.VerifyEmailRequest
-	24,  // 34: aes.iam.v1.IamService.Login:input_type -> aes.iam.v1.LoginRequest
-	26,  // 35: aes.iam.v1.IamService.SubmitMFAChallenge:input_type -> aes.iam.v1.SubmitMFAChallengeRequest
-	28,  // 36: aes.iam.v1.IamService.LinkOidcProvider:input_type -> aes.iam.v1.LinkOidcProviderRequest
-	30,  // 37: aes.iam.v1.IamService.InviteOrgMember:input_type -> aes.iam.v1.InviteOrgMemberRequest
-	32,  // 38: aes.iam.v1.IamService.AcceptInvite:input_type -> aes.iam.v1.AcceptInviteRequest
-	33,  // 39: aes.iam.v1.IamService.SetInitialPassword:input_type -> aes.iam.v1.SetInitialPasswordRequest
-	36,  // 40: aes.iam.v1.IamService.ListOrgMembers:input_type -> aes.iam.v1.ListOrgMembersRequest
-	39,  // 41: aes.iam.v1.IamService.RemoveOrgMember:input_type -> aes.iam.v1.RemoveOrgMemberRequest
-	41,  // 42: aes.iam.v1.IamService.UpdateOrgMemberRole:input_type -> aes.iam.v1.UpdateOrgMemberRoleRequest
-	44,  // 43: aes.iam.v1.IamService.ListPendingInvites:input_type -> aes.iam.v1.ListPendingInvitesRequest
-	56,  // 44: aes.iam.v1.IamService.RevokeInvite:input_type -> aes.iam.v1.RevokeInviteRequest
-	46,  // 45: aes.iam.v1.IamService.ListMyOrganizations:input_type -> aes.iam.v1.ListMyOrganizationsRequest
-	49,  // 46: aes.iam.v1.IamService.ListMyInvites:input_type -> aes.iam.v1.ListMyInvitesRequest
-	52,  // 47: aes.iam.v1.IamService.AcceptMyInvite:input_type -> aes.iam.v1.AcceptMyInviteRequest
-	54,  // 48: aes.iam.v1.IamService.DeclineMyInvite:input_type -> aes.iam.v1.DeclineMyInviteRequest
-	58,  // 49: aes.iam.v1.IamService.RotateApiKey:input_type -> aes.iam.v1.RotateApiKeyRequest
-	60,  // 50: aes.iam.v1.IamService.StartOidcLogin:input_type -> aes.iam.v1.StartOidcLoginRequest
-	62,  // 51: aes.iam.v1.IamService.CompleteOidcLogin:input_type -> aes.iam.v1.CompleteOidcLoginRequest
-	64,  // 52: aes.iam.v1.IamService.CreateWorkspace:input_type -> aes.iam.v1.CreateWorkspaceRequest
-	67,  // 53: aes.iam.v1.IamService.EnrollMFA:input_type -> aes.iam.v1.EnrollMFARequest
-	69,  // 54: aes.iam.v1.IamService.VerifyMFAEnrollment:input_type -> aes.iam.v1.VerifyMFAEnrollmentRequest
-	71,  // 55: aes.iam.v1.IamService.ListMFADevices:input_type -> aes.iam.v1.ListMFADevicesRequest
-	73,  // 56: aes.iam.v1.IamService.RevokeMFADevice:input_type -> aes.iam.v1.RevokeMFADeviceRequest
-	108, // 57: aes.iam.v1.IamService.RegenerateRecoveryCodes:input_type -> aes.iam.v1.RegenerateRecoveryCodesRequest
-	76,  // 58: aes.iam.v1.IamService.ListSessions:input_type -> aes.iam.v1.ListSessionsRequest
-	78,  // 59: aes.iam.v1.IamService.RevokeSession:input_type -> aes.iam.v1.RevokeSessionRequest
-	80,  // 60: aes.iam.v1.IamService.RevokeAllOtherSessions:input_type -> aes.iam.v1.RevokeAllOtherSessionsRequest
-	95,  // 61: aes.iam.v1.IamService.Logout:input_type -> aes.iam.v1.LogoutRequest
-	83,  // 62: aes.iam.v1.IamService.RequestPasswordReset:input_type -> aes.iam.v1.RequestPasswordResetRequest
-	85,  // 63: aes.iam.v1.IamService.ResetPassword:input_type -> aes.iam.v1.ResetPasswordRequest
-	87,  // 64: aes.iam.v1.IamService.GetUser:input_type -> aes.iam.v1.GetUserRequest
-	89,  // 65: aes.iam.v1.IamService.UpdateUser:input_type -> aes.iam.v1.UpdateUserRequest
-	91,  // 66: aes.iam.v1.IamService.ChangePassword:input_type -> aes.iam.v1.ChangePasswordRequest
-	93,  // 67: aes.iam.v1.IamService.RequestEmailChange:input_type -> aes.iam.v1.RequestEmailChangeRequest
-	99,  // 68: aes.iam.v1.IamService.ImportGitHubSshKeys:input_type -> aes.iam.v1.ImportGitHubSshKeysRequest
-	103, // 69: aes.iam.v1.IamService.ListNotifications:input_type -> aes.iam.v1.ListNotificationsRequest
-	106, // 70: aes.iam.v1.IamService.MarkNotificationsRead:input_type -> aes.iam.v1.MarkNotificationsReadRequest
-	6,   // 71: aes.iam.v1.IamService.GetCallerIdentity:output_type -> aes.iam.v1.GetCallerIdentityResponse
-	13,  // 72: aes.iam.v1.IamService.CreateApiKey:output_type -> aes.iam.v1.CreateApiKeyResponse
-	15,  // 73: aes.iam.v1.IamService.ListApiKeys:output_type -> aes.iam.v1.ListApiKeysResponse
-	17,  // 74: aes.iam.v1.IamService.RevokeApiKey:output_type -> aes.iam.v1.RevokeApiKeyResponse
-	21,  // 75: aes.iam.v1.IamService.SignUp:output_type -> aes.iam.v1.SignUpResponse
-	23,  // 76: aes.iam.v1.IamService.VerifyEmail:output_type -> aes.iam.v1.VerifyEmailResponse
-	25,  // 77: aes.iam.v1.IamService.Login:output_type -> aes.iam.v1.LoginResponse
-	27,  // 78: aes.iam.v1.IamService.SubmitMFAChallenge:output_type -> aes.iam.v1.SubmitMFAChallengeResponse
-	29,  // 79: aes.iam.v1.IamService.LinkOidcProvider:output_type -> aes.iam.v1.LinkOidcProviderResponse
-	31,  // 80: aes.iam.v1.IamService.InviteOrgMember:output_type -> aes.iam.v1.InviteOrgMemberResponse
-	35,  // 81: aes.iam.v1.IamService.AcceptInvite:output_type -> aes.iam.v1.AcceptInviteResponse
-	34,  // 82: aes.iam.v1.IamService.SetInitialPassword:output_type -> aes.iam.v1.SetInitialPasswordResponse
-	38,  // 83: aes.iam.v1.IamService.ListOrgMembers:output_type -> aes.iam.v1.ListOrgMembersResponse
-	40,  // 84: aes.iam.v1.IamService.RemoveOrgMember:output_type -> aes.iam.v1.RemoveOrgMemberResponse
-	42,  // 85: aes.iam.v1.IamService.UpdateOrgMemberRole:output_type -> aes.iam.v1.UpdateOrgMemberRoleResponse
-	45,  // 86: aes.iam.v1.IamService.ListPendingInvites:output_type -> aes.iam.v1.ListPendingInvitesResponse
-	57,  // 87: aes.iam.v1.IamService.RevokeInvite:output_type -> aes.iam.v1.RevokeInviteResponse
-	48,  // 88: aes.iam.v1.IamService.ListMyOrganizations:output_type -> aes.iam.v1.ListMyOrganizationsResponse
-	51,  // 89: aes.iam.v1.IamService.ListMyInvites:output_type -> aes.iam.v1.ListMyInvitesResponse
-	53,  // 90: aes.iam.v1.IamService.AcceptMyInvite:output_type -> aes.iam.v1.AcceptMyInviteResponse
-	55,  // 91: aes.iam.v1.IamService.DeclineMyInvite:output_type -> aes.iam.v1.DeclineMyInviteResponse
-	59,  // 92: aes.iam.v1.IamService.RotateApiKey:output_type -> aes.iam.v1.RotateApiKeyResponse
-	61,  // 93: aes.iam.v1.IamService.StartOidcLogin:output_type -> aes.iam.v1.StartOidcLoginResponse
-	63,  // 94: aes.iam.v1.IamService.CompleteOidcLogin:output_type -> aes.iam.v1.CompleteOidcLoginResponse
-	65,  // 95: aes.iam.v1.IamService.CreateWorkspace:output_type -> aes.iam.v1.CreateWorkspaceResponse
-	68,  // 96: aes.iam.v1.IamService.EnrollMFA:output_type -> aes.iam.v1.EnrollMFAResponse
-	70,  // 97: aes.iam.v1.IamService.VerifyMFAEnrollment:output_type -> aes.iam.v1.VerifyMFAEnrollmentResponse
-	72,  // 98: aes.iam.v1.IamService.ListMFADevices:output_type -> aes.iam.v1.ListMFADevicesResponse
-	74,  // 99: aes.iam.v1.IamService.RevokeMFADevice:output_type -> aes.iam.v1.RevokeMFADeviceResponse
-	109, // 100: aes.iam.v1.IamService.RegenerateRecoveryCodes:output_type -> aes.iam.v1.RegenerateRecoveryCodesResponse
-	77,  // 101: aes.iam.v1.IamService.ListSessions:output_type -> aes.iam.v1.ListSessionsResponse
-	79,  // 102: aes.iam.v1.IamService.RevokeSession:output_type -> aes.iam.v1.RevokeSessionResponse
-	81,  // 103: aes.iam.v1.IamService.RevokeAllOtherSessions:output_type -> aes.iam.v1.RevokeAllOtherSessionsResponse
-	96,  // 104: aes.iam.v1.IamService.Logout:output_type -> aes.iam.v1.LogoutResponse
-	84,  // 105: aes.iam.v1.IamService.RequestPasswordReset:output_type -> aes.iam.v1.RequestPasswordResetResponse
-	86,  // 106: aes.iam.v1.IamService.ResetPassword:output_type -> aes.iam.v1.ResetPasswordResponse
-	88,  // 107: aes.iam.v1.IamService.GetUser:output_type -> aes.iam.v1.GetUserResponse
-	90,  // 108: aes.iam.v1.IamService.UpdateUser:output_type -> aes.iam.v1.UpdateUserResponse
-	92,  // 109: aes.iam.v1.IamService.ChangePassword:output_type -> aes.iam.v1.ChangePasswordResponse
-	94,  // 110: aes.iam.v1.IamService.RequestEmailChange:output_type -> aes.iam.v1.RequestEmailChangeResponse
-	100, // 111: aes.iam.v1.IamService.ImportGitHubSshKeys:output_type -> aes.iam.v1.ImportGitHubSshKeysResponse
-	105, // 112: aes.iam.v1.IamService.ListNotifications:output_type -> aes.iam.v1.ListNotificationsResponse
-	107, // 113: aes.iam.v1.IamService.MarkNotificationsRead:output_type -> aes.iam.v1.MarkNotificationsReadResponse
-	71,  // [71:114] is the sub-list for method output_type
-	28,  // [28:71] is the sub-list for method input_type
-	28,  // [28:28] is the sub-list for extension type_name
-	28,  // [28:28] is the sub-list for extension extendee
-	0,   // [0:28] is the sub-list for field type_name
+	118, // 28: aes.iam.v1.GetOrganizationPoliciesResponse.policies:type_name -> aes.iam.v1.OrganizationPolicy
+	5,   // 29: aes.iam.v1.IamService.GetCallerIdentity:input_type -> aes.iam.v1.GetCallerIdentityRequest
+	12,  // 30: aes.iam.v1.IamService.CreateApiKey:input_type -> aes.iam.v1.CreateApiKeyRequest
+	14,  // 31: aes.iam.v1.IamService.ListApiKeys:input_type -> aes.iam.v1.ListApiKeysRequest
+	16,  // 32: aes.iam.v1.IamService.RevokeApiKey:input_type -> aes.iam.v1.RevokeApiKeyRequest
+	18,  // 33: aes.iam.v1.IamService.SignUp:input_type -> aes.iam.v1.SignUpRequest
+	121, // 34: aes.iam.v1.IamService.GetSignupStatus:input_type -> aes.iam.v1.GetSignupStatusRequest
+	110, // 35: aes.iam.v1.IamService.GetPlatformTerms:input_type -> aes.iam.v1.GetPlatformTermsRequest
+	112, // 36: aes.iam.v1.IamService.GetPlatformTermsStatus:input_type -> aes.iam.v1.GetPlatformTermsStatusRequest
+	114, // 37: aes.iam.v1.IamService.AcceptPlatformTerms:input_type -> aes.iam.v1.AcceptPlatformTermsRequest
+	116, // 38: aes.iam.v1.IamService.GetOrganizationPolicies:input_type -> aes.iam.v1.GetOrganizationPoliciesRequest
+	119, // 39: aes.iam.v1.IamService.AcceptOrganizationPolicy:input_type -> aes.iam.v1.AcceptOrganizationPolicyRequest
+	22,  // 40: aes.iam.v1.IamService.VerifyEmail:input_type -> aes.iam.v1.VerifyEmailRequest
+	24,  // 41: aes.iam.v1.IamService.Login:input_type -> aes.iam.v1.LoginRequest
+	26,  // 42: aes.iam.v1.IamService.SubmitMFAChallenge:input_type -> aes.iam.v1.SubmitMFAChallengeRequest
+	28,  // 43: aes.iam.v1.IamService.LinkOidcProvider:input_type -> aes.iam.v1.LinkOidcProviderRequest
+	30,  // 44: aes.iam.v1.IamService.InviteOrgMember:input_type -> aes.iam.v1.InviteOrgMemberRequest
+	32,  // 45: aes.iam.v1.IamService.AcceptInvite:input_type -> aes.iam.v1.AcceptInviteRequest
+	33,  // 46: aes.iam.v1.IamService.SetInitialPassword:input_type -> aes.iam.v1.SetInitialPasswordRequest
+	36,  // 47: aes.iam.v1.IamService.ListOrgMembers:input_type -> aes.iam.v1.ListOrgMembersRequest
+	39,  // 48: aes.iam.v1.IamService.RemoveOrgMember:input_type -> aes.iam.v1.RemoveOrgMemberRequest
+	41,  // 49: aes.iam.v1.IamService.UpdateOrgMemberRole:input_type -> aes.iam.v1.UpdateOrgMemberRoleRequest
+	44,  // 50: aes.iam.v1.IamService.ListPendingInvites:input_type -> aes.iam.v1.ListPendingInvitesRequest
+	56,  // 51: aes.iam.v1.IamService.RevokeInvite:input_type -> aes.iam.v1.RevokeInviteRequest
+	46,  // 52: aes.iam.v1.IamService.ListMyOrganizations:input_type -> aes.iam.v1.ListMyOrganizationsRequest
+	49,  // 53: aes.iam.v1.IamService.ListMyInvites:input_type -> aes.iam.v1.ListMyInvitesRequest
+	52,  // 54: aes.iam.v1.IamService.AcceptMyInvite:input_type -> aes.iam.v1.AcceptMyInviteRequest
+	54,  // 55: aes.iam.v1.IamService.DeclineMyInvite:input_type -> aes.iam.v1.DeclineMyInviteRequest
+	58,  // 56: aes.iam.v1.IamService.RotateApiKey:input_type -> aes.iam.v1.RotateApiKeyRequest
+	60,  // 57: aes.iam.v1.IamService.StartOidcLogin:input_type -> aes.iam.v1.StartOidcLoginRequest
+	62,  // 58: aes.iam.v1.IamService.CompleteOidcLogin:input_type -> aes.iam.v1.CompleteOidcLoginRequest
+	64,  // 59: aes.iam.v1.IamService.CreateWorkspace:input_type -> aes.iam.v1.CreateWorkspaceRequest
+	67,  // 60: aes.iam.v1.IamService.EnrollMFA:input_type -> aes.iam.v1.EnrollMFARequest
+	69,  // 61: aes.iam.v1.IamService.VerifyMFAEnrollment:input_type -> aes.iam.v1.VerifyMFAEnrollmentRequest
+	71,  // 62: aes.iam.v1.IamService.ListMFADevices:input_type -> aes.iam.v1.ListMFADevicesRequest
+	73,  // 63: aes.iam.v1.IamService.RevokeMFADevice:input_type -> aes.iam.v1.RevokeMFADeviceRequest
+	108, // 64: aes.iam.v1.IamService.RegenerateRecoveryCodes:input_type -> aes.iam.v1.RegenerateRecoveryCodesRequest
+	76,  // 65: aes.iam.v1.IamService.ListSessions:input_type -> aes.iam.v1.ListSessionsRequest
+	78,  // 66: aes.iam.v1.IamService.RevokeSession:input_type -> aes.iam.v1.RevokeSessionRequest
+	80,  // 67: aes.iam.v1.IamService.RevokeAllOtherSessions:input_type -> aes.iam.v1.RevokeAllOtherSessionsRequest
+	95,  // 68: aes.iam.v1.IamService.Logout:input_type -> aes.iam.v1.LogoutRequest
+	83,  // 69: aes.iam.v1.IamService.RequestPasswordReset:input_type -> aes.iam.v1.RequestPasswordResetRequest
+	85,  // 70: aes.iam.v1.IamService.ResetPassword:input_type -> aes.iam.v1.ResetPasswordRequest
+	87,  // 71: aes.iam.v1.IamService.GetUser:input_type -> aes.iam.v1.GetUserRequest
+	89,  // 72: aes.iam.v1.IamService.UpdateUser:input_type -> aes.iam.v1.UpdateUserRequest
+	91,  // 73: aes.iam.v1.IamService.ChangePassword:input_type -> aes.iam.v1.ChangePasswordRequest
+	93,  // 74: aes.iam.v1.IamService.RequestEmailChange:input_type -> aes.iam.v1.RequestEmailChangeRequest
+	99,  // 75: aes.iam.v1.IamService.ImportGitHubSshKeys:input_type -> aes.iam.v1.ImportGitHubSshKeysRequest
+	103, // 76: aes.iam.v1.IamService.ListNotifications:input_type -> aes.iam.v1.ListNotificationsRequest
+	106, // 77: aes.iam.v1.IamService.MarkNotificationsRead:input_type -> aes.iam.v1.MarkNotificationsReadRequest
+	6,   // 78: aes.iam.v1.IamService.GetCallerIdentity:output_type -> aes.iam.v1.GetCallerIdentityResponse
+	13,  // 79: aes.iam.v1.IamService.CreateApiKey:output_type -> aes.iam.v1.CreateApiKeyResponse
+	15,  // 80: aes.iam.v1.IamService.ListApiKeys:output_type -> aes.iam.v1.ListApiKeysResponse
+	17,  // 81: aes.iam.v1.IamService.RevokeApiKey:output_type -> aes.iam.v1.RevokeApiKeyResponse
+	21,  // 82: aes.iam.v1.IamService.SignUp:output_type -> aes.iam.v1.SignUpResponse
+	122, // 83: aes.iam.v1.IamService.GetSignupStatus:output_type -> aes.iam.v1.GetSignupStatusResponse
+	111, // 84: aes.iam.v1.IamService.GetPlatformTerms:output_type -> aes.iam.v1.GetPlatformTermsResponse
+	113, // 85: aes.iam.v1.IamService.GetPlatformTermsStatus:output_type -> aes.iam.v1.GetPlatformTermsStatusResponse
+	115, // 86: aes.iam.v1.IamService.AcceptPlatformTerms:output_type -> aes.iam.v1.AcceptPlatformTermsResponse
+	117, // 87: aes.iam.v1.IamService.GetOrganizationPolicies:output_type -> aes.iam.v1.GetOrganizationPoliciesResponse
+	120, // 88: aes.iam.v1.IamService.AcceptOrganizationPolicy:output_type -> aes.iam.v1.AcceptOrganizationPolicyResponse
+	23,  // 89: aes.iam.v1.IamService.VerifyEmail:output_type -> aes.iam.v1.VerifyEmailResponse
+	25,  // 90: aes.iam.v1.IamService.Login:output_type -> aes.iam.v1.LoginResponse
+	27,  // 91: aes.iam.v1.IamService.SubmitMFAChallenge:output_type -> aes.iam.v1.SubmitMFAChallengeResponse
+	29,  // 92: aes.iam.v1.IamService.LinkOidcProvider:output_type -> aes.iam.v1.LinkOidcProviderResponse
+	31,  // 93: aes.iam.v1.IamService.InviteOrgMember:output_type -> aes.iam.v1.InviteOrgMemberResponse
+	35,  // 94: aes.iam.v1.IamService.AcceptInvite:output_type -> aes.iam.v1.AcceptInviteResponse
+	34,  // 95: aes.iam.v1.IamService.SetInitialPassword:output_type -> aes.iam.v1.SetInitialPasswordResponse
+	38,  // 96: aes.iam.v1.IamService.ListOrgMembers:output_type -> aes.iam.v1.ListOrgMembersResponse
+	40,  // 97: aes.iam.v1.IamService.RemoveOrgMember:output_type -> aes.iam.v1.RemoveOrgMemberResponse
+	42,  // 98: aes.iam.v1.IamService.UpdateOrgMemberRole:output_type -> aes.iam.v1.UpdateOrgMemberRoleResponse
+	45,  // 99: aes.iam.v1.IamService.ListPendingInvites:output_type -> aes.iam.v1.ListPendingInvitesResponse
+	57,  // 100: aes.iam.v1.IamService.RevokeInvite:output_type -> aes.iam.v1.RevokeInviteResponse
+	48,  // 101: aes.iam.v1.IamService.ListMyOrganizations:output_type -> aes.iam.v1.ListMyOrganizationsResponse
+	51,  // 102: aes.iam.v1.IamService.ListMyInvites:output_type -> aes.iam.v1.ListMyInvitesResponse
+	53,  // 103: aes.iam.v1.IamService.AcceptMyInvite:output_type -> aes.iam.v1.AcceptMyInviteResponse
+	55,  // 104: aes.iam.v1.IamService.DeclineMyInvite:output_type -> aes.iam.v1.DeclineMyInviteResponse
+	59,  // 105: aes.iam.v1.IamService.RotateApiKey:output_type -> aes.iam.v1.RotateApiKeyResponse
+	61,  // 106: aes.iam.v1.IamService.StartOidcLogin:output_type -> aes.iam.v1.StartOidcLoginResponse
+	63,  // 107: aes.iam.v1.IamService.CompleteOidcLogin:output_type -> aes.iam.v1.CompleteOidcLoginResponse
+	65,  // 108: aes.iam.v1.IamService.CreateWorkspace:output_type -> aes.iam.v1.CreateWorkspaceResponse
+	68,  // 109: aes.iam.v1.IamService.EnrollMFA:output_type -> aes.iam.v1.EnrollMFAResponse
+	70,  // 110: aes.iam.v1.IamService.VerifyMFAEnrollment:output_type -> aes.iam.v1.VerifyMFAEnrollmentResponse
+	72,  // 111: aes.iam.v1.IamService.ListMFADevices:output_type -> aes.iam.v1.ListMFADevicesResponse
+	74,  // 112: aes.iam.v1.IamService.RevokeMFADevice:output_type -> aes.iam.v1.RevokeMFADeviceResponse
+	109, // 113: aes.iam.v1.IamService.RegenerateRecoveryCodes:output_type -> aes.iam.v1.RegenerateRecoveryCodesResponse
+	77,  // 114: aes.iam.v1.IamService.ListSessions:output_type -> aes.iam.v1.ListSessionsResponse
+	79,  // 115: aes.iam.v1.IamService.RevokeSession:output_type -> aes.iam.v1.RevokeSessionResponse
+	81,  // 116: aes.iam.v1.IamService.RevokeAllOtherSessions:output_type -> aes.iam.v1.RevokeAllOtherSessionsResponse
+	96,  // 117: aes.iam.v1.IamService.Logout:output_type -> aes.iam.v1.LogoutResponse
+	84,  // 118: aes.iam.v1.IamService.RequestPasswordReset:output_type -> aes.iam.v1.RequestPasswordResetResponse
+	86,  // 119: aes.iam.v1.IamService.ResetPassword:output_type -> aes.iam.v1.ResetPasswordResponse
+	88,  // 120: aes.iam.v1.IamService.GetUser:output_type -> aes.iam.v1.GetUserResponse
+	90,  // 121: aes.iam.v1.IamService.UpdateUser:output_type -> aes.iam.v1.UpdateUserResponse
+	92,  // 122: aes.iam.v1.IamService.ChangePassword:output_type -> aes.iam.v1.ChangePasswordResponse
+	94,  // 123: aes.iam.v1.IamService.RequestEmailChange:output_type -> aes.iam.v1.RequestEmailChangeResponse
+	100, // 124: aes.iam.v1.IamService.ImportGitHubSshKeys:output_type -> aes.iam.v1.ImportGitHubSshKeysResponse
+	105, // 125: aes.iam.v1.IamService.ListNotifications:output_type -> aes.iam.v1.ListNotificationsResponse
+	107, // 126: aes.iam.v1.IamService.MarkNotificationsRead:output_type -> aes.iam.v1.MarkNotificationsReadResponse
+	78,  // [78:127] is the sub-list for method output_type
+	29,  // [29:78] is the sub-list for method input_type
+	29,  // [29:29] is the sub-list for extension type_name
+	29,  // [29:29] is the sub-list for extension extendee
+	0,   // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_aes_iam_v1_iam_proto_init() }
@@ -6957,7 +7704,7 @@ func file_aes_iam_v1_iam_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_iam_v1_iam_proto_rawDesc), len(file_aes_iam_v1_iam_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   110,
+			NumMessages:   123,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

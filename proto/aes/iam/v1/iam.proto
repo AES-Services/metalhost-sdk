@@ -23,9 +23,21 @@ service IamService {
   rpc RevokeApiKey(RevokeApiKeyRequest) returns (RevokeApiKeyResponse);
   // SignUp self-provisions a new tenant: creates an organization, a default project, an IAM
   // binding marking the caller as admin of their org, and a fresh API key. Public (no auth) —
-  // see docs/SIGNUP_PRODUCTION_HARDENING.md for the invite-gate / email-verification / OIDC
-  // path that has to land before exposing this through a public gateway.
+  // an invite gate, email verification and an OIDC path have to land before exposing this
+  // through a public gateway.
   rpc SignUp(SignUpRequest) returns (SignUpResponse);
+  // Public availability of email/password self-registration on this deployment.
+  rpc GetSignupStatus(GetSignupStatusRequest) returns (GetSignupStatusResponse);
+
+  // Public copy of the effective platform-wide Terms, empty until a version takes effect.
+  rpc GetPlatformTerms(GetPlatformTermsRequest) returns (GetPlatformTermsResponse);
+  // Returns the version the authenticated user still needs to accept.
+  rpc GetPlatformTermsStatus(GetPlatformTermsStatusRequest) returns (GetPlatformTermsStatusResponse);
+  rpc AcceptPlatformTerms(AcceptPlatformTermsRequest) returns (AcceptPlatformTermsResponse);
+
+  // Organization agreements are accepted separately from personal platform Terms.
+  rpc GetOrganizationPolicies(GetOrganizationPoliciesRequest) returns (GetOrganizationPoliciesResponse);
+  rpc AcceptOrganizationPolicy(AcceptOrganizationPolicyRequest) returns (AcceptOrganizationPolicyResponse);
 
   // VerifyEmail consumes the token sent in the verification email + creates the user, org,
   // default project, and initial API key. Returns the API key the CLI / web stores for
@@ -36,14 +48,14 @@ service IamService {
   // (no password set), Login fails with FailedPrecondition; the caller should use the OIDC
   // flow instead. When the user's org has require_mfa=TRUE AND the user has an ACTIVE TOTP
   // device, the response contains only an mfa_challenge_token; the caller must finish via
-  // SubmitMFAChallenge (P0-4).
+  // SubmitMFAChallenge.
   rpc Login(LoginRequest) returns (LoginResponse);
 
   // SubmitMFAChallenge completes a two-leg login by validating a TOTP code (or single-use
   // recovery code) against the principal's enrolled MFA devices. Consumes the challenge token
   // returned by Login or CompleteOidcLogin and mints the session API key. 5-minute TTL,
   // single-use on success, max 5 wrong attempts before the challenge is invalidated and the
-  // caller must restart from Login (P0-4).
+  // caller must restart from Login.
   rpc SubmitMFAChallenge(SubmitMFAChallengeRequest) returns (SubmitMFAChallengeResponse);
 
   // LinkOidcProvider attaches an OIDC identity (Google / GitHub / etc.) to the calling user.
@@ -218,6 +230,9 @@ message GetCallerIdentityResponse {
   // the onboarding wizard. Empty list means the user has no org access at all (orphan
   // account; very rare).
   repeated string accessible_organizations = 4;
+  // The caller's explicit platform staff grants, for workspace selection only.
+  // Every RPC independently checks authorization. Empty on scoped keys.
+  repeated string staff_permissions = 5;
 }
 
 message CheckPermissionRequest {
@@ -342,6 +357,8 @@ message SignUpRequest {
   // account at creation; never updated afterwards. Rides email_verifications until
   // VerifyEmail materializes the user (same path as attribution).
   SignupSurvey survey = 7;
+  // Version explicitly accepted during signup.
+  string accepted_platform_terms_version = 8;
 }
 
 // Why the customer is signing up. Captured on the website; values match the sign-up form copy.
@@ -426,7 +443,7 @@ message LoginResponse {
   string principal = 1;
   ApiKey api_key = 2;
   string secret = 3;
-  // P0-4: when the principal's org has require_mfa=TRUE AND the principal has at least one
+  // When the principal's org has require_mfa=TRUE AND the principal has at least one
   // ACTIVE mfa_credentials row, the server returns ONLY this challenge token (api_key + secret
   // empty) and the SPA/CLI must call SubmitMFAChallenge with the token + TOTP code (or
   // recovery_code) to finish the login. 5-minute TTL, single-use, max 5 wrong attempts.
@@ -675,7 +692,7 @@ message CompleteOidcLoginResponse {
   string principal = 1;
   ApiKey api_key = 2;
   string secret = 3;
-  // P0-4: same semantics as LoginResponse.mfa_challenge_token — when set, api_key + secret are
+  // Same semantics as LoginResponse.mfa_challenge_token — when set, api_key + secret are
   // empty and the caller must finish via SubmitMFAChallenge.
   string mfa_challenge_token = 4;
 }
@@ -945,6 +962,10 @@ message Notification {
   bool read = 7;
   // When `read=true`, the unix timestamp the user marked it.
   int64 read_at_unix = 8;
+  // First-class customer message content; empty on legacy activity notifications.
+  string subject = 9;
+  string body = 10;
+  string kind = 11;
 }
 
 message ListNotificationsResponse {
@@ -977,4 +998,52 @@ message RegenerateRecoveryCodesRequest {
 message RegenerateRecoveryCodesResponse {
   // Fresh single-use recovery codes; the previous set is invalidated.
   repeated string recovery_codes = 1;
+}
+
+message GetPlatformTermsRequest {}
+message GetPlatformTermsResponse {
+  string version = 1;
+  string document_text = 2;
+}
+message GetPlatformTermsStatusRequest {}
+message GetPlatformTermsStatusResponse {
+  string required_version = 1;
+}
+message AcceptPlatformTermsRequest {
+  string version = 1;
+}
+message AcceptPlatformTermsResponse {}
+
+message GetOrganizationPoliciesRequest {
+  string organization = 1;
+}
+
+message GetOrganizationPoliciesResponse {
+  bool can_accept = 1;
+  repeated OrganizationPolicy policies = 2;
+}
+
+message OrganizationPolicy {
+  // Stable publication kind: sla or dpa.
+  string kind = 1;
+  string version = 2;
+  string document_text = 3;
+  string acceptance_text = 4;
+  string accepted_by = 5;
+  string accepted_at = 6; // RFC 3339 UTC, empty until accepted.
+  string signer_email = 7; // Snapshot at acceptance.
+}
+
+message AcceptOrganizationPolicyRequest {
+  string organization = 1;
+  string kind = 2;
+  string version = 3;
+  bool affirm_authority_and_accept = 4;
+  string acceptance_text = 5; // Exact statement displayed to the representative.
+}
+message AcceptOrganizationPolicyResponse {}
+
+message GetSignupStatusRequest {}
+message GetSignupStatusResponse {
+  bool email_signup_enabled = 1;
 }

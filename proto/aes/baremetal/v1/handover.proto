@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package aes.baremetal.v1;
+
+import "aes/baremetal/v1/sales_types.proto";
+
+// BareMetalHandoverService hands a new server over: test results, the ready notice, acceptance,
+// problem reports.
+service BareMetalHandoverService {
+  rpc GetBareMetalHandover(GetBareMetalHandoverRequest) returns (GetBareMetalHandoverResponse);
+  // Accepts the server (orders signed with an order form). The contract term and billing start
+  // today.
+  rpc AcceptBareMetalServer(AcceptBareMetalServerRequest) returns (AcceptBareMetalServerResponse);
+  // Reports that the server is not as ordered. For an order signed with an order form the acceptance
+  // clock stops until Metalhost resolves it; otherwise Metalhost fixes it or credits you.
+  rpc ReportBareMetalHandoverProblem(ReportBareMetalHandoverProblemRequest) returns (ReportBareMetalHandoverProblemResponse);
+  // Returns a short-lived address to download the test report.
+  rpc GetBareMetalBurnInReportUrl(GetBareMetalBurnInReportUrlRequest) returns (GetBareMetalBurnInReportUrlResponse);
+}
+
+message GetBareMetalHandoverRequest {
+  // bare-metal-instances/{slug}
+  string lease_name = 1;
+}
+
+message GetBareMetalHandoverResponse {
+  BareMetalHandover handover = 1;
+}
+
+message AcceptBareMetalServerRequest {
+  string lease_name = 1;
+  // The ready_notice_count the customer saw. Refused when a newer ready notice was issued.
+  int32 expected_ready_notice_count = 2;
+}
+
+message AcceptBareMetalServerResponse {
+  BareMetalHandover handover = 1;
+}
+
+message ReportBareMetalHandoverProblemRequest {
+  string lease_name = 1;
+  HandoverProblemCategory category = 2;
+  // 1 to 4000 characters.
+  string description = 3;
+}
+
+message ReportBareMetalHandoverProblemResponse {
+  BareMetalHandover handover = 1;
+}
+
+message GetBareMetalBurnInReportUrlRequest {
+  string lease_name = 1;
+}
+
+message GetBareMetalBurnInReportUrlResponse {
+  string url = 1;
+  int64 expires_at_unix = 2;
+}

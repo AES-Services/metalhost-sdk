@@ -200,7 +200,10 @@ type NetworkServiceClient interface {
 	CreateNetwork(context.Context, *connect.Request[v1.CreateNetworkRequest]) (*connect.Response[v1.CreateNetworkResponse], error)
 	ListNetworks(context.Context, *connect.Request[v1.ListNetworksRequest]) (*connect.Response[v1.ListNetworksResponse], error)
 	// CreateFirewallRule saves inbound/outbound Internet policy or explicit IPv4
-	// port forwarding. VM Internet switches remain separate from firewall rules.
+	// port forwarding. VM Internet switches remain separate from firewall rules:
+	// IPv6 Internet traffic a rule allows also needs the VM's
+	// allow_ipv6_internet (UpdateVmInternetPolicy), which starts on unless the
+	// VM was created private_only.
 	CreateFirewallRule(context.Context, *connect.Request[v1.CreateFirewallRuleRequest]) (*connect.Response[v1.CreateFirewallRuleResponse], error)
 	ListFirewallRules(context.Context, *connect.Request[v1.ListFirewallRulesRequest]) (*connect.Response[v1.ListFirewallRulesResponse], error)
 	DeleteFirewallRule(context.Context, *connect.Request[v1.DeleteFirewallRuleRequest]) (*connect.Response[v1.DeleteFirewallRuleResponse], error)
@@ -866,7 +869,10 @@ type NetworkServiceHandler interface {
 	CreateNetwork(context.Context, *connect.Request[v1.CreateNetworkRequest]) (*connect.Response[v1.CreateNetworkResponse], error)
 	ListNetworks(context.Context, *connect.Request[v1.ListNetworksRequest]) (*connect.Response[v1.ListNetworksResponse], error)
 	// CreateFirewallRule saves inbound/outbound Internet policy or explicit IPv4
-	// port forwarding. VM Internet switches remain separate from firewall rules.
+	// port forwarding. VM Internet switches remain separate from firewall rules:
+	// IPv6 Internet traffic a rule allows also needs the VM's
+	// allow_ipv6_internet (UpdateVmInternetPolicy), which starts on unless the
+	// VM was created private_only.
 	CreateFirewallRule(context.Context, *connect.Request[v1.CreateFirewallRuleRequest]) (*connect.Response[v1.CreateFirewallRuleResponse], error)
 	ListFirewallRules(context.Context, *connect.Request[v1.ListFirewallRulesRequest]) (*connect.Response[v1.ListFirewallRulesResponse], error)
 	DeleteFirewallRule(context.Context, *connect.Request[v1.DeleteFirewallRuleRequest]) (*connect.Response[v1.DeleteFirewallRuleResponse], error)

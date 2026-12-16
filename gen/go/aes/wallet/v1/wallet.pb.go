@@ -21,6 +21,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type PaymentMethodType int32
+
+const (
+	PaymentMethodType_PAYMENT_METHOD_TYPE_UNSPECIFIED     PaymentMethodType = 0
+	PaymentMethodType_PAYMENT_METHOD_TYPE_CARD            PaymentMethodType = 1
+	PaymentMethodType_PAYMENT_METHOD_TYPE_US_BANK_ACCOUNT PaymentMethodType = 2
+)
+
+// Enum value maps for PaymentMethodType.
+var (
+	PaymentMethodType_name = map[int32]string{
+		0: "PAYMENT_METHOD_TYPE_UNSPECIFIED",
+		1: "PAYMENT_METHOD_TYPE_CARD",
+		2: "PAYMENT_METHOD_TYPE_US_BANK_ACCOUNT",
+	}
+	PaymentMethodType_value = map[string]int32{
+		"PAYMENT_METHOD_TYPE_UNSPECIFIED":     0,
+		"PAYMENT_METHOD_TYPE_CARD":            1,
+		"PAYMENT_METHOD_TYPE_US_BANK_ACCOUNT": 2,
+	}
+)
+
+func (x PaymentMethodType) Enum() *PaymentMethodType {
+	p := new(PaymentMethodType)
+	*p = x
+	return p
+}
+
+func (x PaymentMethodType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PaymentMethodType) Descriptor() protoreflect.EnumDescriptor {
+	return file_aes_wallet_v1_wallet_proto_enumTypes[0].Descriptor()
+}
+
+func (PaymentMethodType) Type() protoreflect.EnumType {
+	return &file_aes_wallet_v1_wallet_proto_enumTypes[0]
+}
+
+func (x PaymentMethodType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PaymentMethodType.Descriptor instead.
+func (PaymentMethodType) EnumDescriptor() ([]byte, []int) {
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{0}
+}
+
 type PostingDirection int32
 
 const (
@@ -54,11 +103,11 @@ func (x PostingDirection) String() string {
 }
 
 func (PostingDirection) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_wallet_v1_wallet_proto_enumTypes[0].Descriptor()
+	return file_aes_wallet_v1_wallet_proto_enumTypes[1].Descriptor()
 }
 
 func (PostingDirection) Type() protoreflect.EnumType {
-	return &file_aes_wallet_v1_wallet_proto_enumTypes[0]
+	return &file_aes_wallet_v1_wallet_proto_enumTypes[1]
 }
 
 func (x PostingDirection) Number() protoreflect.EnumNumber {
@@ -67,7 +116,7 @@ func (x PostingDirection) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PostingDirection.Descriptor instead.
 func (PostingDirection) EnumDescriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{0}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{1}
 }
 
 // ActivePromotion is the customer-facing view of a live promotion on an org's billing
@@ -376,16 +425,18 @@ func (x *GetActivePromotionResponse) GetPromotion() *ActivePromotion {
 type PaymentMethod struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Resource name `payment-methods/{slug}`.
-	Name               string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	BillingAccountName string `protobuf:"bytes,2,opt,name=billing_account_name,json=billingAccountName,proto3" json:"billing_account_name,omitempty"`
-	Brand              string `protobuf:"bytes,3,opt,name=brand,proto3" json:"brand,omitempty"`
-	Last4              string `protobuf:"bytes,4,opt,name=last4,proto3" json:"last4,omitempty"`
-	ExpMonth           int32  `protobuf:"varint,5,opt,name=exp_month,json=expMonth,proto3" json:"exp_month,omitempty"`
-	ExpYear            int32  `protobuf:"varint,6,opt,name=exp_year,json=expYear,proto3" json:"exp_year,omitempty"`
-	IsDefault          bool   `protobuf:"varint,7,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
-	CreateTimeUnix     int64  `protobuf:"varint,8,opt,name=create_time_unix,json=createTimeUnix,proto3" json:"create_time_unix,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	Name                 string            `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	BillingAccountName   string            `protobuf:"bytes,2,opt,name=billing_account_name,json=billingAccountName,proto3" json:"billing_account_name,omitempty"`
+	Brand                string            `protobuf:"bytes,3,opt,name=brand,proto3" json:"brand,omitempty"`
+	Last4                string            `protobuf:"bytes,4,opt,name=last4,proto3" json:"last4,omitempty"`
+	ExpMonth             int32             `protobuf:"varint,5,opt,name=exp_month,json=expMonth,proto3" json:"exp_month,omitempty"`
+	ExpYear              int32             `protobuf:"varint,6,opt,name=exp_year,json=expYear,proto3" json:"exp_year,omitempty"`
+	IsDefault            bool              `protobuf:"varint,7,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	CreateTimeUnix       int64             `protobuf:"varint,8,opt,name=create_time_unix,json=createTimeUnix,proto3" json:"create_time_unix,omitempty"`
+	Type                 PaymentMethodType `protobuf:"varint,9,opt,name=type,proto3,enum=aes.wallet.v1.PaymentMethodType" json:"type,omitempty"`
+	OffSessionAuthorized bool              `protobuf:"varint,10,opt,name=off_session_authorized,json=offSessionAuthorized,proto3" json:"off_session_authorized,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *PaymentMethod) Reset() {
@@ -474,6 +525,20 @@ func (x *PaymentMethod) GetCreateTimeUnix() int64 {
 	return 0
 }
 
+func (x *PaymentMethod) GetType() PaymentMethodType {
+	if x != nil {
+		return x.Type
+	}
+	return PaymentMethodType_PAYMENT_METHOD_TYPE_UNSPECIFIED
+}
+
+func (x *PaymentMethod) GetOffSessionAuthorized() bool {
+	if x != nil {
+		return x.OffSessionAuthorized
+	}
+	return false
+}
+
 type AttachPaymentMethodRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Name               string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -481,9 +546,11 @@ type AttachPaymentMethodRequest struct {
 	// Stripe payment method ID obtained from the customer's Stripe.js / Elements flow.
 	StripePaymentMethodId string `protobuf:"bytes,3,opt,name=stripe_payment_method_id,json=stripePaymentMethodId,proto3" json:"stripe_payment_method_id,omitempty"`
 	// When true, this method becomes the default for auto-charge.
-	MakeDefault   bool `protobuf:"varint,4,opt,name=make_default,json=makeDefault,proto3" json:"make_default,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MakeDefault bool `protobuf:"varint,4,opt,name=make_default,json=makeDefault,proto3" json:"make_default,omitempty"`
+	// Required for bank accounts. The successful setup must authorize this exact Stripe method.
+	StripeSetupIntentId string `protobuf:"bytes,5,opt,name=stripe_setup_intent_id,json=stripeSetupIntentId,proto3" json:"stripe_setup_intent_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *AttachPaymentMethodRequest) Reset() {
@@ -542,6 +609,13 @@ func (x *AttachPaymentMethodRequest) GetMakeDefault() bool {
 		return x.MakeDefault
 	}
 	return false
+}
+
+func (x *AttachPaymentMethodRequest) GetStripeSetupIntentId() string {
+	if x != nil {
+		return x.StripeSetupIntentId
+	}
+	return ""
 }
 
 type AttachPaymentMethodResponse struct {
@@ -881,8 +955,14 @@ type Invoice struct {
 	FinalizeTimeUnix   int64                  `protobuf:"varint,9,opt,name=finalize_time_unix,json=finalizeTimeUnix,proto3" json:"finalize_time_unix,omitempty"`
 	PayTimeUnix        int64                  `protobuf:"varint,10,opt,name=pay_time_unix,json=payTimeUnix,proto3" json:"pay_time_unix,omitempty"`
 	LineItems          []*InvoiceLineItem     `protobuf:"bytes,11,rep,name=line_items,json=lineItems,proto3" json:"line_items,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	SubtotalMinor      int64                  `protobuf:"varint,12,opt,name=subtotal_minor,json=subtotalMinor,proto3" json:"subtotal_minor,omitempty"`
+	TaxMinor           int64                  `protobuf:"varint,13,opt,name=tax_minor,json=taxMinor,proto3" json:"tax_minor,omitempty"`
+	AmountPaidMinor    int64                  `protobuf:"varint,14,opt,name=amount_paid_minor,json=amountPaidMinor,proto3" json:"amount_paid_minor,omitempty"`
+	AmountDueMinor     int64                  `protobuf:"varint,15,opt,name=amount_due_minor,json=amountDueMinor,proto3" json:"amount_due_minor,omitempty"`
+	// Supplemental settlement data written when the usage period was closed.
+	StatementSettlement *UsageStatementSettlement `protobuf:"bytes,16,opt,name=statement_settlement,json=statementSettlement,proto3" json:"statement_settlement,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Invoice) Reset() {
@@ -992,6 +1072,152 @@ func (x *Invoice) GetLineItems() []*InvoiceLineItem {
 	return nil
 }
 
+func (x *Invoice) GetSubtotalMinor() int64 {
+	if x != nil {
+		return x.SubtotalMinor
+	}
+	return 0
+}
+
+func (x *Invoice) GetTaxMinor() int64 {
+	if x != nil {
+		return x.TaxMinor
+	}
+	return 0
+}
+
+func (x *Invoice) GetAmountPaidMinor() int64 {
+	if x != nil {
+		return x.AmountPaidMinor
+	}
+	return 0
+}
+
+func (x *Invoice) GetAmountDueMinor() int64 {
+	if x != nil {
+		return x.AmountDueMinor
+	}
+	return 0
+}
+
+func (x *Invoice) GetStatementSettlement() *UsageStatementSettlement {
+	if x != nil {
+		return x.StatementSettlement
+	}
+	return nil
+}
+
+type UsageStatementSettlement struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Exclusive statement period end. Entries posted at or after this instant are excluded.
+	AsOfUnix                   int64 `protobuf:"varint,1,opt,name=as_of_unix,json=asOfUnix,proto3" json:"as_of_unix,omitempty"`
+	WalletFundingMinor         int64 `protobuf:"varint,2,opt,name=wallet_funding_minor,json=walletFundingMinor,proto3" json:"wallet_funding_minor,omitempty"`
+	WalletFundingRefundsMinor  int64 `protobuf:"varint,3,opt,name=wallet_funding_refunds_minor,json=walletFundingRefundsMinor,proto3" json:"wallet_funding_refunds_minor,omitempty"`
+	WalletInvoicePaymentsMinor int64 `protobuf:"varint,4,opt,name=wallet_invoice_payments_minor,json=walletInvoicePaymentsMinor,proto3" json:"wallet_invoice_payments_minor,omitempty"`
+	WalletCreditsMinor         int64 `protobuf:"varint,5,opt,name=wallet_credits_minor,json=walletCreditsMinor,proto3" json:"wallet_credits_minor,omitempty"`
+	// Signed net wallet adjustments. Negative values reduced the wallet balance.
+	WalletAdjustmentsMinor            int64 `protobuf:"varint,6,opt,name=wallet_adjustments_minor,json=walletAdjustmentsMinor,proto3" json:"wallet_adjustments_minor,omitempty"`
+	OtherInvoicePaymentsMinor         int64 `protobuf:"varint,7,opt,name=other_invoice_payments_minor,json=otherInvoicePaymentsMinor,proto3" json:"other_invoice_payments_minor,omitempty"`
+	OtherInvoicePaymentReversalsMinor int64 `protobuf:"varint,8,opt,name=other_invoice_payment_reversals_minor,json=otherInvoicePaymentReversalsMinor,proto3" json:"other_invoice_payment_reversals_minor,omitempty"`
+	// Remaining receivables from separately issued invoices at the cutoff.
+	OtherInvoiceAmountDueMinor int64 `protobuf:"varint,9,opt,name=other_invoice_amount_due_minor,json=otherInvoiceAmountDueMinor,proto3" json:"other_invoice_amount_due_minor,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
+}
+
+func (x *UsageStatementSettlement) Reset() {
+	*x = UsageStatementSettlement{}
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageStatementSettlement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageStatementSettlement) ProtoMessage() {}
+
+func (x *UsageStatementSettlement) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageStatementSettlement.ProtoReflect.Descriptor instead.
+func (*UsageStatementSettlement) Descriptor() ([]byte, []int) {
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *UsageStatementSettlement) GetAsOfUnix() int64 {
+	if x != nil {
+		return x.AsOfUnix
+	}
+	return 0
+}
+
+func (x *UsageStatementSettlement) GetWalletFundingMinor() int64 {
+	if x != nil {
+		return x.WalletFundingMinor
+	}
+	return 0
+}
+
+func (x *UsageStatementSettlement) GetWalletFundingRefundsMinor() int64 {
+	if x != nil {
+		return x.WalletFundingRefundsMinor
+	}
+	return 0
+}
+
+func (x *UsageStatementSettlement) GetWalletInvoicePaymentsMinor() int64 {
+	if x != nil {
+		return x.WalletInvoicePaymentsMinor
+	}
+	return 0
+}
+
+func (x *UsageStatementSettlement) GetWalletCreditsMinor() int64 {
+	if x != nil {
+		return x.WalletCreditsMinor
+	}
+	return 0
+}
+
+func (x *UsageStatementSettlement) GetWalletAdjustmentsMinor() int64 {
+	if x != nil {
+		return x.WalletAdjustmentsMinor
+	}
+	return 0
+}
+
+func (x *UsageStatementSettlement) GetOtherInvoicePaymentsMinor() int64 {
+	if x != nil {
+		return x.OtherInvoicePaymentsMinor
+	}
+	return 0
+}
+
+func (x *UsageStatementSettlement) GetOtherInvoicePaymentReversalsMinor() int64 {
+	if x != nil {
+		return x.OtherInvoicePaymentReversalsMinor
+	}
+	return 0
+}
+
+func (x *UsageStatementSettlement) GetOtherInvoiceAmountDueMinor() int64 {
+	if x != nil {
+		return x.OtherInvoiceAmountDueMinor
+	}
+	return 0
+}
+
 type InvoiceLineItem struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Meter          string                 `protobuf:"bytes,1,opt,name=meter,proto3" json:"meter,omitempty"`
@@ -1001,14 +1227,18 @@ type InvoiceLineItem struct {
 	AmountMinor    int64                  `protobuf:"varint,5,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
 	// Exact unit price as NUMERIC text (1.0 = 1 cent, sub-cent precision). amount_minor stays
 	// BIGINT because the line total is always whole cents.
-	UnitPriceMinorDecimal string `protobuf:"bytes,6,opt,name=unit_price_minor_decimal,json=unitPriceMinorDecimal,proto3" json:"unit_price_minor_decimal,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	UnitPriceMinorDecimal        string `protobuf:"bytes,6,opt,name=unit_price_minor_decimal,json=unitPriceMinorDecimal,proto3" json:"unit_price_minor_decimal,omitempty"`
+	TaxMinor                     int64  `protobuf:"varint,7,opt,name=tax_minor,json=taxMinor,proto3" json:"tax_minor,omitempty"`
+	ProjectName                  string `protobuf:"bytes,8,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	Product                      string `protobuf:"bytes,9,opt,name=product,proto3" json:"product,omitempty"`
+	AdjustmentForPeriodStartDate string `protobuf:"bytes,10,opt,name=adjustment_for_period_start_date,json=adjustmentForPeriodStartDate,proto3" json:"adjustment_for_period_start_date,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *InvoiceLineItem) Reset() {
 	*x = InvoiceLineItem{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[15]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1020,7 +1250,7 @@ func (x *InvoiceLineItem) String() string {
 func (*InvoiceLineItem) ProtoMessage() {}
 
 func (x *InvoiceLineItem) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[15]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1033,7 +1263,7 @@ func (x *InvoiceLineItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvoiceLineItem.ProtoReflect.Descriptor instead.
 func (*InvoiceLineItem) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{15}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *InvoiceLineItem) GetMeter() string {
@@ -1078,6 +1308,34 @@ func (x *InvoiceLineItem) GetUnitPriceMinorDecimal() string {
 	return ""
 }
 
+func (x *InvoiceLineItem) GetTaxMinor() int64 {
+	if x != nil {
+		return x.TaxMinor
+	}
+	return 0
+}
+
+func (x *InvoiceLineItem) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
+}
+
+func (x *InvoiceLineItem) GetProduct() string {
+	if x != nil {
+		return x.Product
+	}
+	return ""
+}
+
+func (x *InvoiceLineItem) GetAdjustmentForPeriodStartDate() string {
+	if x != nil {
+		return x.AdjustmentForPeriodStartDate
+	}
+	return ""
+}
+
 type ListInvoicesRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	BillingAccountName string                 `protobuf:"bytes,1,opt,name=billing_account_name,json=billingAccountName,proto3" json:"billing_account_name,omitempty"`
@@ -1089,7 +1347,7 @@ type ListInvoicesRequest struct {
 
 func (x *ListInvoicesRequest) Reset() {
 	*x = ListInvoicesRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[16]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1359,7 @@ func (x *ListInvoicesRequest) String() string {
 func (*ListInvoicesRequest) ProtoMessage() {}
 
 func (x *ListInvoicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[16]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1372,7 @@ func (x *ListInvoicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvoicesRequest.ProtoReflect.Descriptor instead.
 func (*ListInvoicesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{16}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListInvoicesRequest) GetBillingAccountName() string {
@@ -1148,7 +1406,7 @@ type ListInvoicesResponse struct {
 
 func (x *ListInvoicesResponse) Reset() {
 	*x = ListInvoicesResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[17]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1160,7 +1418,7 @@ func (x *ListInvoicesResponse) String() string {
 func (*ListInvoicesResponse) ProtoMessage() {}
 
 func (x *ListInvoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[17]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1173,7 +1431,7 @@ func (x *ListInvoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvoicesResponse.ProtoReflect.Descriptor instead.
 func (*ListInvoicesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{17}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListInvoicesResponse) GetInvoices() []*Invoice {
@@ -1199,7 +1457,7 @@ type GetInvoiceRequest struct {
 
 func (x *GetInvoiceRequest) Reset() {
 	*x = GetInvoiceRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[18]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1469,7 @@ func (x *GetInvoiceRequest) String() string {
 func (*GetInvoiceRequest) ProtoMessage() {}
 
 func (x *GetInvoiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[18]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1482,7 @@ func (x *GetInvoiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInvoiceRequest.ProtoReflect.Descriptor instead.
 func (*GetInvoiceRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{18}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetInvoiceRequest) GetName() string {
@@ -1243,7 +1501,7 @@ type GetInvoiceResponse struct {
 
 func (x *GetInvoiceResponse) Reset() {
 	*x = GetInvoiceResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[19]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1255,7 +1513,7 @@ func (x *GetInvoiceResponse) String() string {
 func (*GetInvoiceResponse) ProtoMessage() {}
 
 func (x *GetInvoiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[19]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1268,7 +1526,7 @@ func (x *GetInvoiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInvoiceResponse.ProtoReflect.Descriptor instead.
 func (*GetInvoiceResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{19}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetInvoiceResponse) GetInvoice() *Invoice {
@@ -1287,7 +1545,7 @@ type DownloadInvoicePDFRequest struct {
 
 func (x *DownloadInvoicePDFRequest) Reset() {
 	*x = DownloadInvoicePDFRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[20]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1299,7 +1557,7 @@ func (x *DownloadInvoicePDFRequest) String() string {
 func (*DownloadInvoicePDFRequest) ProtoMessage() {}
 
 func (x *DownloadInvoicePDFRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[20]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1312,7 +1570,7 @@ func (x *DownloadInvoicePDFRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadInvoicePDFRequest.ProtoReflect.Descriptor instead.
 func (*DownloadInvoicePDFRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{20}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DownloadInvoicePDFRequest) GetName() string {
@@ -1333,7 +1591,7 @@ type DownloadInvoicePDFResponse struct {
 
 func (x *DownloadInvoicePDFResponse) Reset() {
 	*x = DownloadInvoicePDFResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[21]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1345,7 +1603,7 @@ func (x *DownloadInvoicePDFResponse) String() string {
 func (*DownloadInvoicePDFResponse) ProtoMessage() {}
 
 func (x *DownloadInvoicePDFResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[21]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1358,7 +1616,7 @@ func (x *DownloadInvoicePDFResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadInvoicePDFResponse.ProtoReflect.Descriptor instead.
 func (*DownloadInvoicePDFResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{21}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DownloadInvoicePDFResponse) GetDownloadUrl() string {
@@ -1394,7 +1652,7 @@ type WalletAlertConfig struct {
 
 func (x *WalletAlertConfig) Reset() {
 	*x = WalletAlertConfig{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[22]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1406,7 +1664,7 @@ func (x *WalletAlertConfig) String() string {
 func (*WalletAlertConfig) ProtoMessage() {}
 
 func (x *WalletAlertConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[22]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1419,7 +1677,7 @@ func (x *WalletAlertConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WalletAlertConfig.ProtoReflect.Descriptor instead.
 func (*WalletAlertConfig) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{22}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *WalletAlertConfig) GetWalletName() string {
@@ -1476,7 +1734,7 @@ type ConfigureWalletAlertsRequest struct {
 
 func (x *ConfigureWalletAlertsRequest) Reset() {
 	*x = ConfigureWalletAlertsRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[23]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1488,7 +1746,7 @@ func (x *ConfigureWalletAlertsRequest) String() string {
 func (*ConfigureWalletAlertsRequest) ProtoMessage() {}
 
 func (x *ConfigureWalletAlertsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[23]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1501,7 +1759,7 @@ func (x *ConfigureWalletAlertsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureWalletAlertsRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureWalletAlertsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{23}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ConfigureWalletAlertsRequest) GetWalletName() string {
@@ -1534,7 +1792,7 @@ type ConfigureWalletAlertsResponse struct {
 
 func (x *ConfigureWalletAlertsResponse) Reset() {
 	*x = ConfigureWalletAlertsResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[24]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1804,7 @@ func (x *ConfigureWalletAlertsResponse) String() string {
 func (*ConfigureWalletAlertsResponse) ProtoMessage() {}
 
 func (x *ConfigureWalletAlertsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[24]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1817,7 @@ func (x *ConfigureWalletAlertsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureWalletAlertsResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureWalletAlertsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{24}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ConfigureWalletAlertsResponse) GetConfig() *WalletAlertConfig {
@@ -1578,7 +1836,7 @@ type GetWalletAlertsRequest struct {
 
 func (x *GetWalletAlertsRequest) Reset() {
 	*x = GetWalletAlertsRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[25]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1590,7 +1848,7 @@ func (x *GetWalletAlertsRequest) String() string {
 func (*GetWalletAlertsRequest) ProtoMessage() {}
 
 func (x *GetWalletAlertsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[25]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1603,7 +1861,7 @@ func (x *GetWalletAlertsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletAlertsRequest.ProtoReflect.Descriptor instead.
 func (*GetWalletAlertsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{25}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetWalletAlertsRequest) GetWalletName() string {
@@ -1622,7 +1880,7 @@ type GetWalletAlertsResponse struct {
 
 func (x *GetWalletAlertsResponse) Reset() {
 	*x = GetWalletAlertsResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[26]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1634,7 +1892,7 @@ func (x *GetWalletAlertsResponse) String() string {
 func (*GetWalletAlertsResponse) ProtoMessage() {}
 
 func (x *GetWalletAlertsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[26]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1647,7 +1905,7 @@ func (x *GetWalletAlertsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletAlertsResponse.ProtoReflect.Descriptor instead.
 func (*GetWalletAlertsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{26}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetWalletAlertsResponse) GetConfig() *WalletAlertConfig {
@@ -1677,7 +1935,7 @@ type AutoRechargeConfig struct {
 
 func (x *AutoRechargeConfig) Reset() {
 	*x = AutoRechargeConfig{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[27]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1689,7 +1947,7 @@ func (x *AutoRechargeConfig) String() string {
 func (*AutoRechargeConfig) ProtoMessage() {}
 
 func (x *AutoRechargeConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[27]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1702,7 +1960,7 @@ func (x *AutoRechargeConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoRechargeConfig.ProtoReflect.Descriptor instead.
 func (*AutoRechargeConfig) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{27}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *AutoRechargeConfig) GetWalletName() string {
@@ -1769,7 +2027,7 @@ type ConfigureAutoRechargeRequest struct {
 
 func (x *ConfigureAutoRechargeRequest) Reset() {
 	*x = ConfigureAutoRechargeRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[28]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1781,7 +2039,7 @@ func (x *ConfigureAutoRechargeRequest) String() string {
 func (*ConfigureAutoRechargeRequest) ProtoMessage() {}
 
 func (x *ConfigureAutoRechargeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[28]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1794,7 +2052,7 @@ func (x *ConfigureAutoRechargeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureAutoRechargeRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureAutoRechargeRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{28}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ConfigureAutoRechargeRequest) GetWalletName() string {
@@ -1841,7 +2099,7 @@ type ConfigureAutoRechargeResponse struct {
 
 func (x *ConfigureAutoRechargeResponse) Reset() {
 	*x = ConfigureAutoRechargeResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[29]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1853,7 +2111,7 @@ func (x *ConfigureAutoRechargeResponse) String() string {
 func (*ConfigureAutoRechargeResponse) ProtoMessage() {}
 
 func (x *ConfigureAutoRechargeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[29]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1866,7 +2124,7 @@ func (x *ConfigureAutoRechargeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureAutoRechargeResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureAutoRechargeResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{29}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ConfigureAutoRechargeResponse) GetConfig() *AutoRechargeConfig {
@@ -1885,7 +2143,7 @@ type GetAutoRechargeConfigRequest struct {
 
 func (x *GetAutoRechargeConfigRequest) Reset() {
 	*x = GetAutoRechargeConfigRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[30]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1897,7 +2155,7 @@ func (x *GetAutoRechargeConfigRequest) String() string {
 func (*GetAutoRechargeConfigRequest) ProtoMessage() {}
 
 func (x *GetAutoRechargeConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[30]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1910,7 +2168,7 @@ func (x *GetAutoRechargeConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAutoRechargeConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetAutoRechargeConfigRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{30}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetAutoRechargeConfigRequest) GetWalletName() string {
@@ -1929,7 +2187,7 @@ type GetAutoRechargeConfigResponse struct {
 
 func (x *GetAutoRechargeConfigResponse) Reset() {
 	*x = GetAutoRechargeConfigResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[31]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1941,7 +2199,7 @@ func (x *GetAutoRechargeConfigResponse) String() string {
 func (*GetAutoRechargeConfigResponse) ProtoMessage() {}
 
 func (x *GetAutoRechargeConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[31]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1954,7 +2212,7 @@ func (x *GetAutoRechargeConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAutoRechargeConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetAutoRechargeConfigResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{31}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetAutoRechargeConfigResponse) GetConfig() *AutoRechargeConfig {
@@ -1981,7 +2239,7 @@ type PublicMeterRate struct {
 
 func (x *PublicMeterRate) Reset() {
 	*x = PublicMeterRate{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[32]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +2251,7 @@ func (x *PublicMeterRate) String() string {
 func (*PublicMeterRate) ProtoMessage() {}
 
 func (x *PublicMeterRate) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[32]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +2264,7 @@ func (x *PublicMeterRate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicMeterRate.ProtoReflect.Descriptor instead.
 func (*PublicMeterRate) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{32}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *PublicMeterRate) GetMeter() string {
@@ -2064,7 +2322,7 @@ type ListPublicMeterRatesRequest struct {
 
 func (x *ListPublicMeterRatesRequest) Reset() {
 	*x = ListPublicMeterRatesRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[33]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2076,7 +2334,7 @@ func (x *ListPublicMeterRatesRequest) String() string {
 func (*ListPublicMeterRatesRequest) ProtoMessage() {}
 
 func (x *ListPublicMeterRatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[33]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2089,7 +2347,7 @@ func (x *ListPublicMeterRatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPublicMeterRatesRequest.ProtoReflect.Descriptor instead.
 func (*ListPublicMeterRatesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{33}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListPublicMeterRatesRequest) GetMeterPrefix() string {
@@ -2130,7 +2388,7 @@ type ListPublicMeterRatesResponse struct {
 
 func (x *ListPublicMeterRatesResponse) Reset() {
 	*x = ListPublicMeterRatesResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[34]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2142,7 +2400,7 @@ func (x *ListPublicMeterRatesResponse) String() string {
 func (*ListPublicMeterRatesResponse) ProtoMessage() {}
 
 func (x *ListPublicMeterRatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[34]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2155,7 +2413,7 @@ func (x *ListPublicMeterRatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPublicMeterRatesResponse.ProtoReflect.Descriptor instead.
 func (*ListPublicMeterRatesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{34}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListPublicMeterRatesResponse) GetPublicMeterRates() []*PublicMeterRate {
@@ -2187,7 +2445,7 @@ type BillingAccount struct {
 
 func (x *BillingAccount) Reset() {
 	*x = BillingAccount{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[35]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2199,7 +2457,7 @@ func (x *BillingAccount) String() string {
 func (*BillingAccount) ProtoMessage() {}
 
 func (x *BillingAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[35]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2212,7 +2470,7 @@ func (x *BillingAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingAccount.ProtoReflect.Descriptor instead.
 func (*BillingAccount) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{35}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *BillingAccount) GetName() string {
@@ -2269,7 +2527,7 @@ type Wallet struct {
 
 func (x *Wallet) Reset() {
 	*x = Wallet{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[36]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2281,7 +2539,7 @@ func (x *Wallet) String() string {
 func (*Wallet) ProtoMessage() {}
 
 func (x *Wallet) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[36]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2294,7 +2552,7 @@ func (x *Wallet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Wallet.ProtoReflect.Descriptor instead.
 func (*Wallet) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{36}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *Wallet) GetName() string {
@@ -2337,7 +2595,7 @@ type LedgerPosting struct {
 
 func (x *LedgerPosting) Reset() {
 	*x = LedgerPosting{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[37]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2349,7 +2607,7 @@ func (x *LedgerPosting) String() string {
 func (*LedgerPosting) ProtoMessage() {}
 
 func (x *LedgerPosting) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[37]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2362,7 +2620,7 @@ func (x *LedgerPosting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LedgerPosting.ProtoReflect.Descriptor instead.
 func (*LedgerPosting) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{37}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *LedgerPosting) GetAccountCode() string {
@@ -2403,7 +2661,7 @@ type ListBillingAccountsRequest struct {
 
 func (x *ListBillingAccountsRequest) Reset() {
 	*x = ListBillingAccountsRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[38]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2415,7 +2673,7 @@ func (x *ListBillingAccountsRequest) String() string {
 func (*ListBillingAccountsRequest) ProtoMessage() {}
 
 func (x *ListBillingAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[38]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2428,7 +2686,7 @@ func (x *ListBillingAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBillingAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListBillingAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{38}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListBillingAccountsRequest) GetPageSize() int32 {
@@ -2455,7 +2713,7 @@ type ListBillingAccountsResponse struct {
 
 func (x *ListBillingAccountsResponse) Reset() {
 	*x = ListBillingAccountsResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[39]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2467,7 +2725,7 @@ func (x *ListBillingAccountsResponse) String() string {
 func (*ListBillingAccountsResponse) ProtoMessage() {}
 
 func (x *ListBillingAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[39]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2480,7 +2738,7 @@ func (x *ListBillingAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBillingAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListBillingAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{39}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListBillingAccountsResponse) GetBillingAccounts() []*BillingAccount {
@@ -2506,7 +2764,7 @@ type GetBillingAccountRequest struct {
 
 func (x *GetBillingAccountRequest) Reset() {
 	*x = GetBillingAccountRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[40]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2518,7 +2776,7 @@ func (x *GetBillingAccountRequest) String() string {
 func (*GetBillingAccountRequest) ProtoMessage() {}
 
 func (x *GetBillingAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[40]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2531,7 +2789,7 @@ func (x *GetBillingAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingAccountRequest.ProtoReflect.Descriptor instead.
 func (*GetBillingAccountRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{40}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetBillingAccountRequest) GetName() string {
@@ -2550,7 +2808,7 @@ type GetBillingAccountResponse struct {
 
 func (x *GetBillingAccountResponse) Reset() {
 	*x = GetBillingAccountResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[41]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2562,7 +2820,7 @@ func (x *GetBillingAccountResponse) String() string {
 func (*GetBillingAccountResponse) ProtoMessage() {}
 
 func (x *GetBillingAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[41]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2575,7 +2833,7 @@ func (x *GetBillingAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingAccountResponse.ProtoReflect.Descriptor instead.
 func (*GetBillingAccountResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{41}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetBillingAccountResponse) GetBillingAccount() *BillingAccount {
@@ -2594,7 +2852,7 @@ type GetWalletRequest struct {
 
 func (x *GetWalletRequest) Reset() {
 	*x = GetWalletRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[42]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2606,7 +2864,7 @@ func (x *GetWalletRequest) String() string {
 func (*GetWalletRequest) ProtoMessage() {}
 
 func (x *GetWalletRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[42]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2619,7 +2877,7 @@ func (x *GetWalletRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletRequest.ProtoReflect.Descriptor instead.
 func (*GetWalletRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{42}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetWalletRequest) GetName() string {
@@ -2638,7 +2896,7 @@ type GetWalletResponse struct {
 
 func (x *GetWalletResponse) Reset() {
 	*x = GetWalletResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[43]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2650,7 +2908,7 @@ func (x *GetWalletResponse) String() string {
 func (*GetWalletResponse) ProtoMessage() {}
 
 func (x *GetWalletResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[43]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2663,7 +2921,7 @@ func (x *GetWalletResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletResponse.ProtoReflect.Descriptor instead.
 func (*GetWalletResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{43}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetWalletResponse) GetWallet() *Wallet {
@@ -2682,7 +2940,7 @@ type GetWalletBalanceRequest struct {
 
 func (x *GetWalletBalanceRequest) Reset() {
 	*x = GetWalletBalanceRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[44]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2694,7 +2952,7 @@ func (x *GetWalletBalanceRequest) String() string {
 func (*GetWalletBalanceRequest) ProtoMessage() {}
 
 func (x *GetWalletBalanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[44]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2707,7 +2965,7 @@ func (x *GetWalletBalanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletBalanceRequest.ProtoReflect.Descriptor instead.
 func (*GetWalletBalanceRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{44}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetWalletBalanceRequest) GetName() string {
@@ -2727,13 +2985,15 @@ type GetWalletBalanceResponse struct {
 	// Timestamp of the latest journal entry on this wallet; UI uses this to show "updated 2m ago"
 	// and decide whether a hard reload after a Stripe top-up is needed.
 	LastJournalUnix int64 `protobuf:"varint,4,opt,name=last_journal_unix,json=lastJournalUnix,proto3" json:"last_journal_unix,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Estimated taxes held for accrued usage. Included in the available balance above.
+	EstimatedUnpostedTaxMinor int64 `protobuf:"varint,5,opt,name=estimated_unposted_tax_minor,json=estimatedUnpostedTaxMinor,proto3" json:"estimated_unposted_tax_minor,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *GetWalletBalanceResponse) Reset() {
 	*x = GetWalletBalanceResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[45]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2745,7 +3005,7 @@ func (x *GetWalletBalanceResponse) String() string {
 func (*GetWalletBalanceResponse) ProtoMessage() {}
 
 func (x *GetWalletBalanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[45]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2758,7 +3018,7 @@ func (x *GetWalletBalanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletBalanceResponse.ProtoReflect.Descriptor instead.
 func (*GetWalletBalanceResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{45}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetWalletBalanceResponse) GetWalletName() string {
@@ -2789,6 +3049,13 @@ func (x *GetWalletBalanceResponse) GetLastJournalUnix() int64 {
 	return 0
 }
 
+func (x *GetWalletBalanceResponse) GetEstimatedUnpostedTaxMinor() int64 {
+	if x != nil {
+		return x.EstimatedUnpostedTaxMinor
+	}
+	return 0
+}
+
 type RecordJournalEntryRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	WalletName     string                 `protobuf:"bytes,1,opt,name=wallet_name,json=walletName,proto3" json:"wallet_name,omitempty"`
@@ -2801,7 +3068,7 @@ type RecordJournalEntryRequest struct {
 
 func (x *RecordJournalEntryRequest) Reset() {
 	*x = RecordJournalEntryRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[46]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2813,7 +3080,7 @@ func (x *RecordJournalEntryRequest) String() string {
 func (*RecordJournalEntryRequest) ProtoMessage() {}
 
 func (x *RecordJournalEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[46]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2826,7 +3093,7 @@ func (x *RecordJournalEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordJournalEntryRequest.ProtoReflect.Descriptor instead.
 func (*RecordJournalEntryRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{46}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RecordJournalEntryRequest) GetWalletName() string {
@@ -2866,7 +3133,7 @@ type RecordJournalEntryResponse struct {
 
 func (x *RecordJournalEntryResponse) Reset() {
 	*x = RecordJournalEntryResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[47]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2878,7 +3145,7 @@ func (x *RecordJournalEntryResponse) String() string {
 func (*RecordJournalEntryResponse) ProtoMessage() {}
 
 func (x *RecordJournalEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[47]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2891,7 +3158,7 @@ func (x *RecordJournalEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordJournalEntryResponse.ProtoReflect.Descriptor instead.
 func (*RecordJournalEntryResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{47}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RecordJournalEntryResponse) GetJournalEntryId() string {
@@ -2920,7 +3187,7 @@ type RecordUsageEventRequest struct {
 
 func (x *RecordUsageEventRequest) Reset() {
 	*x = RecordUsageEventRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[48]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +3199,7 @@ func (x *RecordUsageEventRequest) String() string {
 func (*RecordUsageEventRequest) ProtoMessage() {}
 
 func (x *RecordUsageEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[48]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +3212,7 @@ func (x *RecordUsageEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordUsageEventRequest.ProtoReflect.Descriptor instead.
 func (*RecordUsageEventRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{48}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *RecordUsageEventRequest) GetProjectName() string {
@@ -3013,7 +3280,7 @@ type RecordUsageEventResponse struct {
 
 func (x *RecordUsageEventResponse) Reset() {
 	*x = RecordUsageEventResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[49]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3025,7 +3292,7 @@ func (x *RecordUsageEventResponse) String() string {
 func (*RecordUsageEventResponse) ProtoMessage() {}
 
 func (x *RecordUsageEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[49]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3038,7 +3305,7 @@ func (x *RecordUsageEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordUsageEventResponse.ProtoReflect.Descriptor instead.
 func (*RecordUsageEventResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{49}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *RecordUsageEventResponse) GetUsageEventId() string {
@@ -3069,7 +3336,7 @@ type SettleUsageToLedgerRequest struct {
 
 func (x *SettleUsageToLedgerRequest) Reset() {
 	*x = SettleUsageToLedgerRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[50]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3081,7 +3348,7 @@ func (x *SettleUsageToLedgerRequest) String() string {
 func (*SettleUsageToLedgerRequest) ProtoMessage() {}
 
 func (x *SettleUsageToLedgerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[50]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3094,7 +3361,7 @@ func (x *SettleUsageToLedgerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettleUsageToLedgerRequest.ProtoReflect.Descriptor instead.
 func (*SettleUsageToLedgerRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{50}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SettleUsageToLedgerRequest) GetUsageEventId() string {
@@ -3157,7 +3424,7 @@ type SettleUsageToLedgerResponse struct {
 
 func (x *SettleUsageToLedgerResponse) Reset() {
 	*x = SettleUsageToLedgerResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[51]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3169,7 +3436,7 @@ func (x *SettleUsageToLedgerResponse) String() string {
 func (*SettleUsageToLedgerResponse) ProtoMessage() {}
 
 func (x *SettleUsageToLedgerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[51]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3182,7 +3449,7 @@ func (x *SettleUsageToLedgerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettleUsageToLedgerResponse.ProtoReflect.Descriptor instead.
 func (*SettleUsageToLedgerResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{51}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SettleUsageToLedgerResponse) GetJournalEntryId() string {
@@ -3214,7 +3481,7 @@ type CreateWalletRequest struct {
 
 func (x *CreateWalletRequest) Reset() {
 	*x = CreateWalletRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[52]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3226,7 +3493,7 @@ func (x *CreateWalletRequest) String() string {
 func (*CreateWalletRequest) ProtoMessage() {}
 
 func (x *CreateWalletRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[52]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3239,7 +3506,7 @@ func (x *CreateWalletRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWalletRequest.ProtoReflect.Descriptor instead.
 func (*CreateWalletRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{52}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CreateWalletRequest) GetName() string {
@@ -3279,7 +3546,7 @@ type CreateWalletResponse struct {
 
 func (x *CreateWalletResponse) Reset() {
 	*x = CreateWalletResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[53]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3291,7 +3558,7 @@ func (x *CreateWalletResponse) String() string {
 func (*CreateWalletResponse) ProtoMessage() {}
 
 func (x *CreateWalletResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[53]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3304,7 +3571,7 @@ func (x *CreateWalletResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWalletResponse.ProtoReflect.Descriptor instead.
 func (*CreateWalletResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{53}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CreateWalletResponse) GetWallet() *Wallet {
@@ -3323,7 +3590,7 @@ type DeleteWalletRequest struct {
 
 func (x *DeleteWalletRequest) Reset() {
 	*x = DeleteWalletRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[54]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3335,7 +3602,7 @@ func (x *DeleteWalletRequest) String() string {
 func (*DeleteWalletRequest) ProtoMessage() {}
 
 func (x *DeleteWalletRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[54]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3348,7 +3615,7 @@ func (x *DeleteWalletRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWalletRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWalletRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{54}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *DeleteWalletRequest) GetName() string {
@@ -3366,7 +3633,7 @@ type DeleteWalletResponse struct {
 
 func (x *DeleteWalletResponse) Reset() {
 	*x = DeleteWalletResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[55]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3378,7 +3645,7 @@ func (x *DeleteWalletResponse) String() string {
 func (*DeleteWalletResponse) ProtoMessage() {}
 
 func (x *DeleteWalletResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[55]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3391,7 +3658,7 @@ func (x *DeleteWalletResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWalletResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWalletResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{55}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{56}
 }
 
 type GetCostForecastRequest struct {
@@ -3407,7 +3674,7 @@ type GetCostForecastRequest struct {
 
 func (x *GetCostForecastRequest) Reset() {
 	*x = GetCostForecastRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[56]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3419,7 +3686,7 @@ func (x *GetCostForecastRequest) String() string {
 func (*GetCostForecastRequest) ProtoMessage() {}
 
 func (x *GetCostForecastRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[56]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3432,7 +3699,7 @@ func (x *GetCostForecastRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCostForecastRequest.ProtoReflect.Descriptor instead.
 func (*GetCostForecastRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{56}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *GetCostForecastRequest) GetBillingAccountName() string {
@@ -3469,7 +3736,7 @@ type GetCostForecastResponse struct {
 
 func (x *GetCostForecastResponse) Reset() {
 	*x = GetCostForecastResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[57]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3481,7 +3748,7 @@ func (x *GetCostForecastResponse) String() string {
 func (*GetCostForecastResponse) ProtoMessage() {}
 
 func (x *GetCostForecastResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[57]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3494,7 +3761,7 @@ func (x *GetCostForecastResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCostForecastResponse.ProtoReflect.Descriptor instead.
 func (*GetCostForecastResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{57}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *GetCostForecastResponse) GetCurrency() string {
@@ -3576,7 +3843,7 @@ type TopUp struct {
 
 func (x *TopUp) Reset() {
 	*x = TopUp{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[58]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3588,7 +3855,7 @@ func (x *TopUp) String() string {
 func (*TopUp) ProtoMessage() {}
 
 func (x *TopUp) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[58]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3601,7 +3868,7 @@ func (x *TopUp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopUp.ProtoReflect.Descriptor instead.
 func (*TopUp) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{58}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *TopUp) GetName() string {
@@ -3689,7 +3956,7 @@ type CreateStripeTopUpIntentRequest struct {
 
 func (x *CreateStripeTopUpIntentRequest) Reset() {
 	*x = CreateStripeTopUpIntentRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[59]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3701,7 +3968,7 @@ func (x *CreateStripeTopUpIntentRequest) String() string {
 func (*CreateStripeTopUpIntentRequest) ProtoMessage() {}
 
 func (x *CreateStripeTopUpIntentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[59]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3714,7 +3981,7 @@ func (x *CreateStripeTopUpIntentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateStripeTopUpIntentRequest.ProtoReflect.Descriptor instead.
 func (*CreateStripeTopUpIntentRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{59}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CreateStripeTopUpIntentRequest) GetWalletName() string {
@@ -3764,7 +4031,7 @@ type CreateStripeTopUpIntentResponse struct {
 
 func (x *CreateStripeTopUpIntentResponse) Reset() {
 	*x = CreateStripeTopUpIntentResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[60]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3776,7 +4043,7 @@ func (x *CreateStripeTopUpIntentResponse) String() string {
 func (*CreateStripeTopUpIntentResponse) ProtoMessage() {}
 
 func (x *CreateStripeTopUpIntentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[60]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3789,7 +4056,7 @@ func (x *CreateStripeTopUpIntentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateStripeTopUpIntentResponse.ProtoReflect.Descriptor instead.
 func (*CreateStripeTopUpIntentResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{60}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *CreateStripeTopUpIntentResponse) GetTopUp() *TopUp {
@@ -3824,7 +4091,7 @@ type CreateCardSetupIntentRequest struct {
 
 func (x *CreateCardSetupIntentRequest) Reset() {
 	*x = CreateCardSetupIntentRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[61]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3836,7 +4103,7 @@ func (x *CreateCardSetupIntentRequest) String() string {
 func (*CreateCardSetupIntentRequest) ProtoMessage() {}
 
 func (x *CreateCardSetupIntentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[61]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3849,7 +4116,7 @@ func (x *CreateCardSetupIntentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCardSetupIntentRequest.ProtoReflect.Descriptor instead.
 func (*CreateCardSetupIntentRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{61}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *CreateCardSetupIntentRequest) GetBillingAccountName() string {
@@ -3876,7 +4143,7 @@ type CreateCardSetupIntentResponse struct {
 
 func (x *CreateCardSetupIntentResponse) Reset() {
 	*x = CreateCardSetupIntentResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[62]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3888,7 +4155,7 @@ func (x *CreateCardSetupIntentResponse) String() string {
 func (*CreateCardSetupIntentResponse) ProtoMessage() {}
 
 func (x *CreateCardSetupIntentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[62]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3901,10 +4168,210 @@ func (x *CreateCardSetupIntentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCardSetupIntentResponse.ProtoReflect.Descriptor instead.
 func (*CreateCardSetupIntentResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{62}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *CreateCardSetupIntentResponse) GetClientSecret() string {
+	if x != nil {
+		return x.ClientSecret
+	}
+	return ""
+}
+
+type CreateBankAccountSetupIntentRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	BillingAccountName string                 `protobuf:"bytes,1,opt,name=billing_account_name,json=billingAccountName,proto3" json:"billing_account_name,omitempty"`
+	IdempotencyKey     string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *CreateBankAccountSetupIntentRequest) Reset() {
+	*x = CreateBankAccountSetupIntentRequest{}
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateBankAccountSetupIntentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateBankAccountSetupIntentRequest) ProtoMessage() {}
+
+func (x *CreateBankAccountSetupIntentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateBankAccountSetupIntentRequest.ProtoReflect.Descriptor instead.
+func (*CreateBankAccountSetupIntentRequest) Descriptor() ([]byte, []int) {
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *CreateBankAccountSetupIntentRequest) GetBillingAccountName() string {
+	if x != nil {
+		return x.BillingAccountName
+	}
+	return ""
+}
+
+func (x *CreateBankAccountSetupIntentRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+type CreateBankAccountSetupIntentResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ClientSecret        string                 `protobuf:"bytes,1,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
+	StripeSetupIntentId string                 `protobuf:"bytes,2,opt,name=stripe_setup_intent_id,json=stripeSetupIntentId,proto3" json:"stripe_setup_intent_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *CreateBankAccountSetupIntentResponse) Reset() {
+	*x = CreateBankAccountSetupIntentResponse{}
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateBankAccountSetupIntentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateBankAccountSetupIntentResponse) ProtoMessage() {}
+
+func (x *CreateBankAccountSetupIntentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateBankAccountSetupIntentResponse.ProtoReflect.Descriptor instead.
+func (*CreateBankAccountSetupIntentResponse) Descriptor() ([]byte, []int) {
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *CreateBankAccountSetupIntentResponse) GetClientSecret() string {
+	if x != nil {
+		return x.ClientSecret
+	}
+	return ""
+}
+
+func (x *CreateBankAccountSetupIntentResponse) GetStripeSetupIntentId() string {
+	if x != nil {
+		return x.StripeSetupIntentId
+	}
+	return ""
+}
+
+type GetBankAccountSetupIntentRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	BillingAccountName  string                 `protobuf:"bytes,1,opt,name=billing_account_name,json=billingAccountName,proto3" json:"billing_account_name,omitempty"`
+	StripeSetupIntentId string                 `protobuf:"bytes,2,opt,name=stripe_setup_intent_id,json=stripeSetupIntentId,proto3" json:"stripe_setup_intent_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *GetBankAccountSetupIntentRequest) Reset() {
+	*x = GetBankAccountSetupIntentRequest{}
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBankAccountSetupIntentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBankAccountSetupIntentRequest) ProtoMessage() {}
+
+func (x *GetBankAccountSetupIntentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBankAccountSetupIntentRequest.ProtoReflect.Descriptor instead.
+func (*GetBankAccountSetupIntentRequest) Descriptor() ([]byte, []int) {
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *GetBankAccountSetupIntentRequest) GetBillingAccountName() string {
+	if x != nil {
+		return x.BillingAccountName
+	}
+	return ""
+}
+
+func (x *GetBankAccountSetupIntentRequest) GetStripeSetupIntentId() string {
+	if x != nil {
+		return x.StripeSetupIntentId
+	}
+	return ""
+}
+
+type GetBankAccountSetupIntentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClientSecret  string                 `protobuf:"bytes,1,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBankAccountSetupIntentResponse) Reset() {
+	*x = GetBankAccountSetupIntentResponse{}
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBankAccountSetupIntentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBankAccountSetupIntentResponse) ProtoMessage() {}
+
+func (x *GetBankAccountSetupIntentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBankAccountSetupIntentResponse.ProtoReflect.Descriptor instead.
+func (*GetBankAccountSetupIntentResponse) Descriptor() ([]byte, []int) {
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *GetBankAccountSetupIntentResponse) GetClientSecret() string {
 	if x != nil {
 		return x.ClientSecret
 	}
@@ -3923,7 +4390,7 @@ type CreateCoinbaseTopUpCheckoutRequest struct {
 
 func (x *CreateCoinbaseTopUpCheckoutRequest) Reset() {
 	*x = CreateCoinbaseTopUpCheckoutRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[63]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3935,7 +4402,7 @@ func (x *CreateCoinbaseTopUpCheckoutRequest) String() string {
 func (*CreateCoinbaseTopUpCheckoutRequest) ProtoMessage() {}
 
 func (x *CreateCoinbaseTopUpCheckoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[63]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3948,7 +4415,7 @@ func (x *CreateCoinbaseTopUpCheckoutRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use CreateCoinbaseTopUpCheckoutRequest.ProtoReflect.Descriptor instead.
 func (*CreateCoinbaseTopUpCheckoutRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{63}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *CreateCoinbaseTopUpCheckoutRequest) GetWalletName() string {
@@ -3990,7 +4457,7 @@ type CreateCoinbaseTopUpCheckoutResponse struct {
 
 func (x *CreateCoinbaseTopUpCheckoutResponse) Reset() {
 	*x = CreateCoinbaseTopUpCheckoutResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[64]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4002,7 +4469,7 @@ func (x *CreateCoinbaseTopUpCheckoutResponse) String() string {
 func (*CreateCoinbaseTopUpCheckoutResponse) ProtoMessage() {}
 
 func (x *CreateCoinbaseTopUpCheckoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[64]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4015,7 +4482,7 @@ func (x *CreateCoinbaseTopUpCheckoutResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use CreateCoinbaseTopUpCheckoutResponse.ProtoReflect.Descriptor instead.
 func (*CreateCoinbaseTopUpCheckoutResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{64}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *CreateCoinbaseTopUpCheckoutResponse) GetTopUp() *TopUp {
@@ -4045,7 +4512,7 @@ type ListTopUpsRequest struct {
 
 func (x *ListTopUpsRequest) Reset() {
 	*x = ListTopUpsRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[65]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4057,7 +4524,7 @@ func (x *ListTopUpsRequest) String() string {
 func (*ListTopUpsRequest) ProtoMessage() {}
 
 func (x *ListTopUpsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[65]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4070,7 +4537,7 @@ func (x *ListTopUpsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopUpsRequest.ProtoReflect.Descriptor instead.
 func (*ListTopUpsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{65}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ListTopUpsRequest) GetWalletName() string {
@@ -4111,7 +4578,7 @@ type ListTopUpsResponse struct {
 
 func (x *ListTopUpsResponse) Reset() {
 	*x = ListTopUpsResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[66]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4123,7 +4590,7 @@ func (x *ListTopUpsResponse) String() string {
 func (*ListTopUpsResponse) ProtoMessage() {}
 
 func (x *ListTopUpsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[66]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4136,7 +4603,7 @@ func (x *ListTopUpsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopUpsResponse.ProtoReflect.Descriptor instead.
 func (*ListTopUpsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{66}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ListTopUpsResponse) GetTopUps() []*TopUp {
@@ -4162,7 +4629,7 @@ type GetTopUpRequest struct {
 
 func (x *GetTopUpRequest) Reset() {
 	*x = GetTopUpRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[67]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4174,7 +4641,7 @@ func (x *GetTopUpRequest) String() string {
 func (*GetTopUpRequest) ProtoMessage() {}
 
 func (x *GetTopUpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[67]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4187,7 +4654,7 @@ func (x *GetTopUpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopUpRequest.ProtoReflect.Descriptor instead.
 func (*GetTopUpRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{67}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *GetTopUpRequest) GetName() string {
@@ -4206,7 +4673,7 @@ type GetTopUpResponse struct {
 
 func (x *GetTopUpResponse) Reset() {
 	*x = GetTopUpResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[68]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4218,7 +4685,7 @@ func (x *GetTopUpResponse) String() string {
 func (*GetTopUpResponse) ProtoMessage() {}
 
 func (x *GetTopUpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[68]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4231,7 +4698,7 @@ func (x *GetTopUpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopUpResponse.ProtoReflect.Descriptor instead.
 func (*GetTopUpResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{68}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *GetTopUpResponse) GetTopUp() *TopUp {
@@ -4263,7 +4730,7 @@ type QueryUsageRequest struct {
 
 func (x *QueryUsageRequest) Reset() {
 	*x = QueryUsageRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[69]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4275,7 +4742,7 @@ func (x *QueryUsageRequest) String() string {
 func (*QueryUsageRequest) ProtoMessage() {}
 
 func (x *QueryUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[69]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4288,7 +4755,7 @@ func (x *QueryUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryUsageRequest.ProtoReflect.Descriptor instead.
 func (*QueryUsageRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{69}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *QueryUsageRequest) GetProjectName() string {
@@ -4378,7 +4845,7 @@ type UsageRow struct {
 
 func (x *UsageRow) Reset() {
 	*x = UsageRow{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[70]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4390,7 +4857,7 @@ func (x *UsageRow) String() string {
 func (*UsageRow) ProtoMessage() {}
 
 func (x *UsageRow) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[70]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4403,7 +4870,7 @@ func (x *UsageRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageRow.ProtoReflect.Descriptor instead.
 func (*UsageRow) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{70}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *UsageRow) GetBucketStartUnix() int64 {
@@ -4490,7 +4957,7 @@ type QueryUsageResponse struct {
 
 func (x *QueryUsageResponse) Reset() {
 	*x = QueryUsageResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[71]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4502,7 +4969,7 @@ func (x *QueryUsageResponse) String() string {
 func (*QueryUsageResponse) ProtoMessage() {}
 
 func (x *QueryUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[71]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4515,7 +4982,7 @@ func (x *QueryUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryUsageResponse.ProtoReflect.Descriptor instead.
 func (*QueryUsageResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{71}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *QueryUsageResponse) GetRows() []*UsageRow {
@@ -4556,7 +5023,7 @@ type ExportUsageRequest struct {
 
 func (x *ExportUsageRequest) Reset() {
 	*x = ExportUsageRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[72]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4568,7 +5035,7 @@ func (x *ExportUsageRequest) String() string {
 func (*ExportUsageRequest) ProtoMessage() {}
 
 func (x *ExportUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[72]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4581,7 +5048,7 @@ func (x *ExportUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportUsageRequest.ProtoReflect.Descriptor instead.
 func (*ExportUsageRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{72}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ExportUsageRequest) GetProjectName() string {
@@ -4645,7 +5112,7 @@ type ExportUsageResponse struct {
 
 func (x *ExportUsageResponse) Reset() {
 	*x = ExportUsageResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[73]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4657,7 +5124,7 @@ func (x *ExportUsageResponse) String() string {
 func (*ExportUsageResponse) ProtoMessage() {}
 
 func (x *ExportUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[73]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4670,7 +5137,7 @@ func (x *ExportUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportUsageResponse.ProtoReflect.Descriptor instead.
 func (*ExportUsageResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{73}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ExportUsageResponse) GetDownloadUrl() string {
@@ -4713,7 +5180,7 @@ type GetProjectSpendBreakdownRequest struct {
 
 func (x *GetProjectSpendBreakdownRequest) Reset() {
 	*x = GetProjectSpendBreakdownRequest{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[74]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4725,7 +5192,7 @@ func (x *GetProjectSpendBreakdownRequest) String() string {
 func (*GetProjectSpendBreakdownRequest) ProtoMessage() {}
 
 func (x *GetProjectSpendBreakdownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[74]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4738,7 +5205,7 @@ func (x *GetProjectSpendBreakdownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProjectSpendBreakdownRequest.ProtoReflect.Descriptor instead.
 func (*GetProjectSpendBreakdownRequest) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{74}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *GetProjectSpendBreakdownRequest) GetBillingAccountName() string {
@@ -4766,7 +5233,7 @@ type ProjectSpend struct {
 
 func (x *ProjectSpend) Reset() {
 	*x = ProjectSpend{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[75]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4778,7 +5245,7 @@ func (x *ProjectSpend) String() string {
 func (*ProjectSpend) ProtoMessage() {}
 
 func (x *ProjectSpend) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[75]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4791,7 +5258,7 @@ func (x *ProjectSpend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectSpend.ProtoReflect.Descriptor instead.
 func (*ProjectSpend) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{75}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *ProjectSpend) GetProjectName() string {
@@ -4828,7 +5295,7 @@ type GetProjectSpendBreakdownResponse struct {
 
 func (x *GetProjectSpendBreakdownResponse) Reset() {
 	*x = GetProjectSpendBreakdownResponse{}
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[76]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4840,7 +5307,7 @@ func (x *GetProjectSpendBreakdownResponse) String() string {
 func (*GetProjectSpendBreakdownResponse) ProtoMessage() {}
 
 func (x *GetProjectSpendBreakdownResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[76]
+	mi := &file_aes_wallet_v1_wallet_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4853,7 +5320,7 @@ func (x *GetProjectSpendBreakdownResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProjectSpendBreakdownResponse.ProtoReflect.Descriptor instead.
 func (*GetProjectSpendBreakdownResponse) Descriptor() ([]byte, []int) {
-	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{76}
+	return file_aes_wallet_v1_wallet_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *GetProjectSpendBreakdownResponse) GetProjects() []*ProjectSpend {
@@ -4914,7 +5381,7 @@ const file_aes_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x19GetActivePromotionRequest\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\"Z\n" +
 	"\x1aGetActivePromotionResponse\x12<\n" +
-	"\tpromotion\x18\x01 \x01(\v2\x1e.aes.wallet.v1.ActivePromotionR\tpromotion\"\x82\x02\n" +
+	"\tpromotion\x18\x01 \x01(\v2\x1e.aes.wallet.v1.ActivePromotionR\tpromotion\"\xee\x02\n" +
 	"\rPaymentMethod\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x120\n" +
 	"\x14billing_account_name\x18\x02 \x01(\tR\x12billingAccountName\x12\x14\n" +
@@ -4924,12 +5391,16 @@ const file_aes_wallet_v1_wallet_proto_rawDesc = "" +
 	"\bexp_year\x18\x06 \x01(\x05R\aexpYear\x12\x1d\n" +
 	"\n" +
 	"is_default\x18\a \x01(\bR\tisDefault\x12(\n" +
-	"\x10create_time_unix\x18\b \x01(\x03R\x0ecreateTimeUnix\"\xbe\x01\n" +
+	"\x10create_time_unix\x18\b \x01(\x03R\x0ecreateTimeUnix\x124\n" +
+	"\x04type\x18\t \x01(\x0e2 .aes.wallet.v1.PaymentMethodTypeR\x04type\x124\n" +
+	"\x16off_session_authorized\x18\n" +
+	" \x01(\bR\x14offSessionAuthorized\"\xf3\x01\n" +
 	"\x1aAttachPaymentMethodRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x120\n" +
 	"\x14billing_account_name\x18\x02 \x01(\tR\x12billingAccountName\x127\n" +
 	"\x18stripe_payment_method_id\x18\x03 \x01(\tR\x15stripePaymentMethodId\x12!\n" +
-	"\fmake_default\x18\x04 \x01(\bR\vmakeDefault\"b\n" +
+	"\fmake_default\x18\x04 \x01(\bR\vmakeDefault\x123\n" +
+	"\x16stripe_setup_intent_id\x18\x05 \x01(\tR\x13stripeSetupIntentId\"b\n" +
 	"\x1bAttachPaymentMethodResponse\x12C\n" +
 	"\x0epayment_method\x18\x01 \x01(\v2\x1c.aes.wallet.v1.PaymentMethodR\rpaymentMethod\"\x89\x01\n" +
 	"\x19ListPaymentMethodsRequest\x120\n" +
@@ -4946,7 +5417,7 @@ const file_aes_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x1eSetDefaultPaymentMethodRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"f\n" +
 	"\x1fSetDefaultPaymentMethodResponse\x12C\n" +
-	"\x0epayment_method\x18\x01 \x01(\v2\x1c.aes.wallet.v1.PaymentMethodR\rpaymentMethod\"\xb5\x03\n" +
+	"\x0epayment_method\x18\x01 \x01(\v2\x1c.aes.wallet.v1.PaymentMethodR\rpaymentMethod\"\xab\x05\n" +
 	"\aInvoice\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x120\n" +
 	"\x14billing_account_name\x18\x02 \x01(\tR\x12billingAccountName\x12*\n" +
@@ -4960,14 +5431,35 @@ const file_aes_wallet_v1_wallet_proto_rawDesc = "" +
 	"\rpay_time_unix\x18\n" +
 	" \x01(\x03R\vpayTimeUnix\x12=\n" +
 	"\n" +
-	"line_items\x18\v \x03(\v2\x1e.aes.wallet.v1.InvoiceLineItemR\tlineItems\"\xec\x01\n" +
+	"line_items\x18\v \x03(\v2\x1e.aes.wallet.v1.InvoiceLineItemR\tlineItems\x12%\n" +
+	"\x0esubtotal_minor\x18\f \x01(\x03R\rsubtotalMinor\x12\x1b\n" +
+	"\ttax_minor\x18\r \x01(\x03R\btaxMinor\x12*\n" +
+	"\x11amount_paid_minor\x18\x0e \x01(\x03R\x0famountPaidMinor\x12(\n" +
+	"\x10amount_due_minor\x18\x0f \x01(\x03R\x0eamountDueMinor\x12Z\n" +
+	"\x14statement_settlement\x18\x10 \x01(\v2'.aes.wallet.v1.UsageStatementSettlementR\x13statementSettlement\"\xb1\x04\n" +
+	"\x18UsageStatementSettlement\x12\x1c\n" +
+	"\n" +
+	"as_of_unix\x18\x01 \x01(\x03R\basOfUnix\x120\n" +
+	"\x14wallet_funding_minor\x18\x02 \x01(\x03R\x12walletFundingMinor\x12?\n" +
+	"\x1cwallet_funding_refunds_minor\x18\x03 \x01(\x03R\x19walletFundingRefundsMinor\x12A\n" +
+	"\x1dwallet_invoice_payments_minor\x18\x04 \x01(\x03R\x1awalletInvoicePaymentsMinor\x120\n" +
+	"\x14wallet_credits_minor\x18\x05 \x01(\x03R\x12walletCreditsMinor\x128\n" +
+	"\x18wallet_adjustments_minor\x18\x06 \x01(\x03R\x16walletAdjustmentsMinor\x12?\n" +
+	"\x1cother_invoice_payments_minor\x18\a \x01(\x03R\x19otherInvoicePaymentsMinor\x12P\n" +
+	"%other_invoice_payment_reversals_minor\x18\b \x01(\x03R!otherInvoicePaymentReversalsMinor\x12B\n" +
+	"\x1eother_invoice_amount_due_minor\x18\t \x01(\x03R\x1aotherInvoiceAmountDueMinor\"\x8e\x03\n" +
 	"\x0fInvoiceLineItem\x12\x14\n" +
 	"\x05meter\x18\x01 \x01(\tR\x05meter\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1a\n" +
 	"\bquantity\x18\x03 \x01(\x01R\bquantity\x12(\n" +
 	"\x10unit_price_minor\x18\x04 \x01(\x03R\x0eunitPriceMinor\x12!\n" +
 	"\famount_minor\x18\x05 \x01(\x03R\vamountMinor\x127\n" +
-	"\x18unit_price_minor_decimal\x18\x06 \x01(\tR\x15unitPriceMinorDecimal\"\x83\x01\n" +
+	"\x18unit_price_minor_decimal\x18\x06 \x01(\tR\x15unitPriceMinorDecimal\x12\x1b\n" +
+	"\ttax_minor\x18\a \x01(\x03R\btaxMinor\x12!\n" +
+	"\fproject_name\x18\b \x01(\tR\vprojectName\x12\x18\n" +
+	"\aproduct\x18\t \x01(\tR\aproduct\x12F\n" +
+	" adjustment_for_period_start_date\x18\n" +
+	" \x01(\tR\x1cadjustmentForPeriodStartDate\"\x83\x01\n" +
 	"\x13ListInvoicesRequest\x120\n" +
 	"\x14billing_account_name\x18\x01 \x01(\tR\x12billingAccountName\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
@@ -5079,13 +5571,14 @@ const file_aes_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x11GetWalletResponse\x12-\n" +
 	"\x06wallet\x18\x01 \x01(\v2\x15.aes.wallet.v1.WalletR\x06wallet\"-\n" +
 	"\x17GetWalletBalanceRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\xa8\x01\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"\xe9\x01\n" +
 	"\x18GetWalletBalanceResponse\x12\x1f\n" +
 	"\vwallet_name\x18\x01 \x01(\tR\n" +
 	"walletName\x12#\n" +
 	"\rbalance_minor\x18\x02 \x01(\x03R\fbalanceMinor\x12\x1a\n" +
 	"\bcurrency\x18\x03 \x01(\tR\bcurrency\x12*\n" +
-	"\x11last_journal_unix\x18\x04 \x01(\x03R\x0flastJournalUnix\"\xc1\x01\n" +
+	"\x11last_journal_unix\x18\x04 \x01(\x03R\x0flastJournalUnix\x12?\n" +
+	"\x1cestimated_unposted_tax_minor\x18\x05 \x01(\x03R\x19estimatedUnpostedTaxMinor\"\xc1\x01\n" +
 	"\x19RecordJournalEntryRequest\x12\x1f\n" +
 	"\vwallet_name\x18\x01 \x01(\tR\n" +
 	"walletName\x12'\n" +
@@ -5170,6 +5663,17 @@ const file_aes_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x14billing_account_name\x18\x01 \x01(\tR\x12billingAccountName\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"D\n" +
 	"\x1dCreateCardSetupIntentResponse\x12#\n" +
+	"\rclient_secret\x18\x01 \x01(\tR\fclientSecret\"\x80\x01\n" +
+	"#CreateBankAccountSetupIntentRequest\x120\n" +
+	"\x14billing_account_name\x18\x01 \x01(\tR\x12billingAccountName\x12'\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"\x80\x01\n" +
+	"$CreateBankAccountSetupIntentResponse\x12#\n" +
+	"\rclient_secret\x18\x01 \x01(\tR\fclientSecret\x123\n" +
+	"\x16stripe_setup_intent_id\x18\x02 \x01(\tR\x13stripeSetupIntentId\"\x89\x01\n" +
+	" GetBankAccountSetupIntentRequest\x120\n" +
+	"\x14billing_account_name\x18\x01 \x01(\tR\x12billingAccountName\x123\n" +
+	"\x16stripe_setup_intent_id\x18\x02 \x01(\tR\x13stripeSetupIntentId\"H\n" +
+	"!GetBankAccountSetupIntentResponse\x12#\n" +
 	"\rclient_secret\x18\x01 \x01(\tR\fclientSecret\"\xad\x01\n" +
 	"\"CreateCoinbaseTopUpCheckoutRequest\x12\x1f\n" +
 	"\vwallet_name\x18\x01 \x01(\tR\n" +
@@ -5251,11 +5755,15 @@ const file_aes_wallet_v1_wallet_proto_rawDesc = "" +
 	"\vtotal_minor\x18\x03 \x01(\x03R\n" +
 	"totalMinor\x12*\n" +
 	"\x11period_start_unix\x18\x04 \x01(\x03R\x0fperiodStartUnix\x12&\n" +
-	"\x0fperiod_end_unix\x18\x05 \x01(\x03R\rperiodEndUnix*p\n" +
+	"\x0fperiod_end_unix\x18\x05 \x01(\x03R\rperiodEndUnix*\x7f\n" +
+	"\x11PaymentMethodType\x12#\n" +
+	"\x1fPAYMENT_METHOD_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18PAYMENT_METHOD_TYPE_CARD\x10\x01\x12'\n" +
+	"#PAYMENT_METHOD_TYPE_US_BANK_ACCOUNT\x10\x02*p\n" +
 	"\x10PostingDirection\x12!\n" +
 	"\x1dPOSTING_DIRECTION_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17POSTING_DIRECTION_DEBIT\x10\x01\x12\x1c\n" +
-	"\x18POSTING_DIRECTION_CREDIT\x10\x022\x97\x16\n" +
+	"\x18POSTING_DIRECTION_CREDIT\x10\x022\xa1\x18\n" +
 	"\rWalletService\x12l\n" +
 	"\x13ListBillingAccounts\x12).aes.wallet.v1.ListBillingAccountsRequest\x1a*.aes.wallet.v1.ListBillingAccountsResponse\x12f\n" +
 	"\x11GetBillingAccount\x12'.aes.wallet.v1.GetBillingAccountRequest\x1a(.aes.wallet.v1.GetBillingAccountResponse\x12N\n" +
@@ -5277,7 +5785,9 @@ const file_aes_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x15ConfigureWalletAlerts\x12+.aes.wallet.v1.ConfigureWalletAlertsRequest\x1a,.aes.wallet.v1.ConfigureWalletAlertsResponse\x12`\n" +
 	"\x0fGetWalletAlerts\x12%.aes.wallet.v1.GetWalletAlertsRequest\x1a&.aes.wallet.v1.GetWalletAlertsResponse\x12x\n" +
 	"\x17CreateStripeTopUpIntent\x12-.aes.wallet.v1.CreateStripeTopUpIntentRequest\x1a..aes.wallet.v1.CreateStripeTopUpIntentResponse\x12r\n" +
-	"\x15CreateCardSetupIntent\x12+.aes.wallet.v1.CreateCardSetupIntentRequest\x1a,.aes.wallet.v1.CreateCardSetupIntentResponse\x12\x84\x01\n" +
+	"\x15CreateCardSetupIntent\x12+.aes.wallet.v1.CreateCardSetupIntentRequest\x1a,.aes.wallet.v1.CreateCardSetupIntentResponse\x12\x87\x01\n" +
+	"\x1cCreateBankAccountSetupIntent\x122.aes.wallet.v1.CreateBankAccountSetupIntentRequest\x1a3.aes.wallet.v1.CreateBankAccountSetupIntentResponse\x12~\n" +
+	"\x19GetBankAccountSetupIntent\x12/.aes.wallet.v1.GetBankAccountSetupIntentRequest\x1a0.aes.wallet.v1.GetBankAccountSetupIntentResponse\x12\x84\x01\n" +
 	"\x1bCreateCoinbaseTopUpCheckout\x121.aes.wallet.v1.CreateCoinbaseTopUpCheckoutRequest\x1a2.aes.wallet.v1.CreateCoinbaseTopUpCheckoutResponse\x12Q\n" +
 	"\n" +
 	"ListTopUps\x12 .aes.wallet.v1.ListTopUpsRequest\x1a!.aes.wallet.v1.ListTopUpsResponse\x12K\n" +
@@ -5301,175 +5811,187 @@ func file_aes_wallet_v1_wallet_proto_rawDescGZIP() []byte {
 	return file_aes_wallet_v1_wallet_proto_rawDescData
 }
 
-var file_aes_wallet_v1_wallet_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_aes_wallet_v1_wallet_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
+var file_aes_wallet_v1_wallet_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_aes_wallet_v1_wallet_proto_msgTypes = make([]protoimpl.MessageInfo, 83)
 var file_aes_wallet_v1_wallet_proto_goTypes = []any{
-	(PostingDirection)(0),                       // 0: aes.wallet.v1.PostingDirection
-	(*ActivePromotion)(nil),                     // 1: aes.wallet.v1.ActivePromotion
-	(*RedeemPromotionCodeRequest)(nil),          // 2: aes.wallet.v1.RedeemPromotionCodeRequest
-	(*RedeemPromotionCodeResponse)(nil),         // 3: aes.wallet.v1.RedeemPromotionCodeResponse
-	(*GetActivePromotionRequest)(nil),           // 4: aes.wallet.v1.GetActivePromotionRequest
-	(*GetActivePromotionResponse)(nil),          // 5: aes.wallet.v1.GetActivePromotionResponse
-	(*PaymentMethod)(nil),                       // 6: aes.wallet.v1.PaymentMethod
-	(*AttachPaymentMethodRequest)(nil),          // 7: aes.wallet.v1.AttachPaymentMethodRequest
-	(*AttachPaymentMethodResponse)(nil),         // 8: aes.wallet.v1.AttachPaymentMethodResponse
-	(*ListPaymentMethodsRequest)(nil),           // 9: aes.wallet.v1.ListPaymentMethodsRequest
-	(*ListPaymentMethodsResponse)(nil),          // 10: aes.wallet.v1.ListPaymentMethodsResponse
-	(*DetachPaymentMethodRequest)(nil),          // 11: aes.wallet.v1.DetachPaymentMethodRequest
-	(*DetachPaymentMethodResponse)(nil),         // 12: aes.wallet.v1.DetachPaymentMethodResponse
-	(*SetDefaultPaymentMethodRequest)(nil),      // 13: aes.wallet.v1.SetDefaultPaymentMethodRequest
-	(*SetDefaultPaymentMethodResponse)(nil),     // 14: aes.wallet.v1.SetDefaultPaymentMethodResponse
-	(*Invoice)(nil),                             // 15: aes.wallet.v1.Invoice
-	(*InvoiceLineItem)(nil),                     // 16: aes.wallet.v1.InvoiceLineItem
-	(*ListInvoicesRequest)(nil),                 // 17: aes.wallet.v1.ListInvoicesRequest
-	(*ListInvoicesResponse)(nil),                // 18: aes.wallet.v1.ListInvoicesResponse
-	(*GetInvoiceRequest)(nil),                   // 19: aes.wallet.v1.GetInvoiceRequest
-	(*GetInvoiceResponse)(nil),                  // 20: aes.wallet.v1.GetInvoiceResponse
-	(*DownloadInvoicePDFRequest)(nil),           // 21: aes.wallet.v1.DownloadInvoicePDFRequest
-	(*DownloadInvoicePDFResponse)(nil),          // 22: aes.wallet.v1.DownloadInvoicePDFResponse
-	(*WalletAlertConfig)(nil),                   // 23: aes.wallet.v1.WalletAlertConfig
-	(*ConfigureWalletAlertsRequest)(nil),        // 24: aes.wallet.v1.ConfigureWalletAlertsRequest
-	(*ConfigureWalletAlertsResponse)(nil),       // 25: aes.wallet.v1.ConfigureWalletAlertsResponse
-	(*GetWalletAlertsRequest)(nil),              // 26: aes.wallet.v1.GetWalletAlertsRequest
-	(*GetWalletAlertsResponse)(nil),             // 27: aes.wallet.v1.GetWalletAlertsResponse
-	(*AutoRechargeConfig)(nil),                  // 28: aes.wallet.v1.AutoRechargeConfig
-	(*ConfigureAutoRechargeRequest)(nil),        // 29: aes.wallet.v1.ConfigureAutoRechargeRequest
-	(*ConfigureAutoRechargeResponse)(nil),       // 30: aes.wallet.v1.ConfigureAutoRechargeResponse
-	(*GetAutoRechargeConfigRequest)(nil),        // 31: aes.wallet.v1.GetAutoRechargeConfigRequest
-	(*GetAutoRechargeConfigResponse)(nil),       // 32: aes.wallet.v1.GetAutoRechargeConfigResponse
-	(*PublicMeterRate)(nil),                     // 33: aes.wallet.v1.PublicMeterRate
-	(*ListPublicMeterRatesRequest)(nil),         // 34: aes.wallet.v1.ListPublicMeterRatesRequest
-	(*ListPublicMeterRatesResponse)(nil),        // 35: aes.wallet.v1.ListPublicMeterRatesResponse
-	(*BillingAccount)(nil),                      // 36: aes.wallet.v1.BillingAccount
-	(*Wallet)(nil),                              // 37: aes.wallet.v1.Wallet
-	(*LedgerPosting)(nil),                       // 38: aes.wallet.v1.LedgerPosting
-	(*ListBillingAccountsRequest)(nil),          // 39: aes.wallet.v1.ListBillingAccountsRequest
-	(*ListBillingAccountsResponse)(nil),         // 40: aes.wallet.v1.ListBillingAccountsResponse
-	(*GetBillingAccountRequest)(nil),            // 41: aes.wallet.v1.GetBillingAccountRequest
-	(*GetBillingAccountResponse)(nil),           // 42: aes.wallet.v1.GetBillingAccountResponse
-	(*GetWalletRequest)(nil),                    // 43: aes.wallet.v1.GetWalletRequest
-	(*GetWalletResponse)(nil),                   // 44: aes.wallet.v1.GetWalletResponse
-	(*GetWalletBalanceRequest)(nil),             // 45: aes.wallet.v1.GetWalletBalanceRequest
-	(*GetWalletBalanceResponse)(nil),            // 46: aes.wallet.v1.GetWalletBalanceResponse
-	(*RecordJournalEntryRequest)(nil),           // 47: aes.wallet.v1.RecordJournalEntryRequest
-	(*RecordJournalEntryResponse)(nil),          // 48: aes.wallet.v1.RecordJournalEntryResponse
-	(*RecordUsageEventRequest)(nil),             // 49: aes.wallet.v1.RecordUsageEventRequest
-	(*RecordUsageEventResponse)(nil),            // 50: aes.wallet.v1.RecordUsageEventResponse
-	(*SettleUsageToLedgerRequest)(nil),          // 51: aes.wallet.v1.SettleUsageToLedgerRequest
-	(*SettleUsageToLedgerResponse)(nil),         // 52: aes.wallet.v1.SettleUsageToLedgerResponse
-	(*CreateWalletRequest)(nil),                 // 53: aes.wallet.v1.CreateWalletRequest
-	(*CreateWalletResponse)(nil),                // 54: aes.wallet.v1.CreateWalletResponse
-	(*DeleteWalletRequest)(nil),                 // 55: aes.wallet.v1.DeleteWalletRequest
-	(*DeleteWalletResponse)(nil),                // 56: aes.wallet.v1.DeleteWalletResponse
-	(*GetCostForecastRequest)(nil),              // 57: aes.wallet.v1.GetCostForecastRequest
-	(*GetCostForecastResponse)(nil),             // 58: aes.wallet.v1.GetCostForecastResponse
-	(*TopUp)(nil),                               // 59: aes.wallet.v1.TopUp
-	(*CreateStripeTopUpIntentRequest)(nil),      // 60: aes.wallet.v1.CreateStripeTopUpIntentRequest
-	(*CreateStripeTopUpIntentResponse)(nil),     // 61: aes.wallet.v1.CreateStripeTopUpIntentResponse
-	(*CreateCardSetupIntentRequest)(nil),        // 62: aes.wallet.v1.CreateCardSetupIntentRequest
-	(*CreateCardSetupIntentResponse)(nil),       // 63: aes.wallet.v1.CreateCardSetupIntentResponse
-	(*CreateCoinbaseTopUpCheckoutRequest)(nil),  // 64: aes.wallet.v1.CreateCoinbaseTopUpCheckoutRequest
-	(*CreateCoinbaseTopUpCheckoutResponse)(nil), // 65: aes.wallet.v1.CreateCoinbaseTopUpCheckoutResponse
-	(*ListTopUpsRequest)(nil),                   // 66: aes.wallet.v1.ListTopUpsRequest
-	(*ListTopUpsResponse)(nil),                  // 67: aes.wallet.v1.ListTopUpsResponse
-	(*GetTopUpRequest)(nil),                     // 68: aes.wallet.v1.GetTopUpRequest
-	(*GetTopUpResponse)(nil),                    // 69: aes.wallet.v1.GetTopUpResponse
-	(*QueryUsageRequest)(nil),                   // 70: aes.wallet.v1.QueryUsageRequest
-	(*UsageRow)(nil),                            // 71: aes.wallet.v1.UsageRow
-	(*QueryUsageResponse)(nil),                  // 72: aes.wallet.v1.QueryUsageResponse
-	(*ExportUsageRequest)(nil),                  // 73: aes.wallet.v1.ExportUsageRequest
-	(*ExportUsageResponse)(nil),                 // 74: aes.wallet.v1.ExportUsageResponse
-	(*GetProjectSpendBreakdownRequest)(nil),     // 75: aes.wallet.v1.GetProjectSpendBreakdownRequest
-	(*ProjectSpend)(nil),                        // 76: aes.wallet.v1.ProjectSpend
-	(*GetProjectSpendBreakdownResponse)(nil),    // 77: aes.wallet.v1.GetProjectSpendBreakdownResponse
-	nil,                                         // 78: aes.wallet.v1.RecordUsageEventRequest.MetadataEntry
+	(PaymentMethodType)(0),                       // 0: aes.wallet.v1.PaymentMethodType
+	(PostingDirection)(0),                        // 1: aes.wallet.v1.PostingDirection
+	(*ActivePromotion)(nil),                      // 2: aes.wallet.v1.ActivePromotion
+	(*RedeemPromotionCodeRequest)(nil),           // 3: aes.wallet.v1.RedeemPromotionCodeRequest
+	(*RedeemPromotionCodeResponse)(nil),          // 4: aes.wallet.v1.RedeemPromotionCodeResponse
+	(*GetActivePromotionRequest)(nil),            // 5: aes.wallet.v1.GetActivePromotionRequest
+	(*GetActivePromotionResponse)(nil),           // 6: aes.wallet.v1.GetActivePromotionResponse
+	(*PaymentMethod)(nil),                        // 7: aes.wallet.v1.PaymentMethod
+	(*AttachPaymentMethodRequest)(nil),           // 8: aes.wallet.v1.AttachPaymentMethodRequest
+	(*AttachPaymentMethodResponse)(nil),          // 9: aes.wallet.v1.AttachPaymentMethodResponse
+	(*ListPaymentMethodsRequest)(nil),            // 10: aes.wallet.v1.ListPaymentMethodsRequest
+	(*ListPaymentMethodsResponse)(nil),           // 11: aes.wallet.v1.ListPaymentMethodsResponse
+	(*DetachPaymentMethodRequest)(nil),           // 12: aes.wallet.v1.DetachPaymentMethodRequest
+	(*DetachPaymentMethodResponse)(nil),          // 13: aes.wallet.v1.DetachPaymentMethodResponse
+	(*SetDefaultPaymentMethodRequest)(nil),       // 14: aes.wallet.v1.SetDefaultPaymentMethodRequest
+	(*SetDefaultPaymentMethodResponse)(nil),      // 15: aes.wallet.v1.SetDefaultPaymentMethodResponse
+	(*Invoice)(nil),                              // 16: aes.wallet.v1.Invoice
+	(*UsageStatementSettlement)(nil),             // 17: aes.wallet.v1.UsageStatementSettlement
+	(*InvoiceLineItem)(nil),                      // 18: aes.wallet.v1.InvoiceLineItem
+	(*ListInvoicesRequest)(nil),                  // 19: aes.wallet.v1.ListInvoicesRequest
+	(*ListInvoicesResponse)(nil),                 // 20: aes.wallet.v1.ListInvoicesResponse
+	(*GetInvoiceRequest)(nil),                    // 21: aes.wallet.v1.GetInvoiceRequest
+	(*GetInvoiceResponse)(nil),                   // 22: aes.wallet.v1.GetInvoiceResponse
+	(*DownloadInvoicePDFRequest)(nil),            // 23: aes.wallet.v1.DownloadInvoicePDFRequest
+	(*DownloadInvoicePDFResponse)(nil),           // 24: aes.wallet.v1.DownloadInvoicePDFResponse
+	(*WalletAlertConfig)(nil),                    // 25: aes.wallet.v1.WalletAlertConfig
+	(*ConfigureWalletAlertsRequest)(nil),         // 26: aes.wallet.v1.ConfigureWalletAlertsRequest
+	(*ConfigureWalletAlertsResponse)(nil),        // 27: aes.wallet.v1.ConfigureWalletAlertsResponse
+	(*GetWalletAlertsRequest)(nil),               // 28: aes.wallet.v1.GetWalletAlertsRequest
+	(*GetWalletAlertsResponse)(nil),              // 29: aes.wallet.v1.GetWalletAlertsResponse
+	(*AutoRechargeConfig)(nil),                   // 30: aes.wallet.v1.AutoRechargeConfig
+	(*ConfigureAutoRechargeRequest)(nil),         // 31: aes.wallet.v1.ConfigureAutoRechargeRequest
+	(*ConfigureAutoRechargeResponse)(nil),        // 32: aes.wallet.v1.ConfigureAutoRechargeResponse
+	(*GetAutoRechargeConfigRequest)(nil),         // 33: aes.wallet.v1.GetAutoRechargeConfigRequest
+	(*GetAutoRechargeConfigResponse)(nil),        // 34: aes.wallet.v1.GetAutoRechargeConfigResponse
+	(*PublicMeterRate)(nil),                      // 35: aes.wallet.v1.PublicMeterRate
+	(*ListPublicMeterRatesRequest)(nil),          // 36: aes.wallet.v1.ListPublicMeterRatesRequest
+	(*ListPublicMeterRatesResponse)(nil),         // 37: aes.wallet.v1.ListPublicMeterRatesResponse
+	(*BillingAccount)(nil),                       // 38: aes.wallet.v1.BillingAccount
+	(*Wallet)(nil),                               // 39: aes.wallet.v1.Wallet
+	(*LedgerPosting)(nil),                        // 40: aes.wallet.v1.LedgerPosting
+	(*ListBillingAccountsRequest)(nil),           // 41: aes.wallet.v1.ListBillingAccountsRequest
+	(*ListBillingAccountsResponse)(nil),          // 42: aes.wallet.v1.ListBillingAccountsResponse
+	(*GetBillingAccountRequest)(nil),             // 43: aes.wallet.v1.GetBillingAccountRequest
+	(*GetBillingAccountResponse)(nil),            // 44: aes.wallet.v1.GetBillingAccountResponse
+	(*GetWalletRequest)(nil),                     // 45: aes.wallet.v1.GetWalletRequest
+	(*GetWalletResponse)(nil),                    // 46: aes.wallet.v1.GetWalletResponse
+	(*GetWalletBalanceRequest)(nil),              // 47: aes.wallet.v1.GetWalletBalanceRequest
+	(*GetWalletBalanceResponse)(nil),             // 48: aes.wallet.v1.GetWalletBalanceResponse
+	(*RecordJournalEntryRequest)(nil),            // 49: aes.wallet.v1.RecordJournalEntryRequest
+	(*RecordJournalEntryResponse)(nil),           // 50: aes.wallet.v1.RecordJournalEntryResponse
+	(*RecordUsageEventRequest)(nil),              // 51: aes.wallet.v1.RecordUsageEventRequest
+	(*RecordUsageEventResponse)(nil),             // 52: aes.wallet.v1.RecordUsageEventResponse
+	(*SettleUsageToLedgerRequest)(nil),           // 53: aes.wallet.v1.SettleUsageToLedgerRequest
+	(*SettleUsageToLedgerResponse)(nil),          // 54: aes.wallet.v1.SettleUsageToLedgerResponse
+	(*CreateWalletRequest)(nil),                  // 55: aes.wallet.v1.CreateWalletRequest
+	(*CreateWalletResponse)(nil),                 // 56: aes.wallet.v1.CreateWalletResponse
+	(*DeleteWalletRequest)(nil),                  // 57: aes.wallet.v1.DeleteWalletRequest
+	(*DeleteWalletResponse)(nil),                 // 58: aes.wallet.v1.DeleteWalletResponse
+	(*GetCostForecastRequest)(nil),               // 59: aes.wallet.v1.GetCostForecastRequest
+	(*GetCostForecastResponse)(nil),              // 60: aes.wallet.v1.GetCostForecastResponse
+	(*TopUp)(nil),                                // 61: aes.wallet.v1.TopUp
+	(*CreateStripeTopUpIntentRequest)(nil),       // 62: aes.wallet.v1.CreateStripeTopUpIntentRequest
+	(*CreateStripeTopUpIntentResponse)(nil),      // 63: aes.wallet.v1.CreateStripeTopUpIntentResponse
+	(*CreateCardSetupIntentRequest)(nil),         // 64: aes.wallet.v1.CreateCardSetupIntentRequest
+	(*CreateCardSetupIntentResponse)(nil),        // 65: aes.wallet.v1.CreateCardSetupIntentResponse
+	(*CreateBankAccountSetupIntentRequest)(nil),  // 66: aes.wallet.v1.CreateBankAccountSetupIntentRequest
+	(*CreateBankAccountSetupIntentResponse)(nil), // 67: aes.wallet.v1.CreateBankAccountSetupIntentResponse
+	(*GetBankAccountSetupIntentRequest)(nil),     // 68: aes.wallet.v1.GetBankAccountSetupIntentRequest
+	(*GetBankAccountSetupIntentResponse)(nil),    // 69: aes.wallet.v1.GetBankAccountSetupIntentResponse
+	(*CreateCoinbaseTopUpCheckoutRequest)(nil),   // 70: aes.wallet.v1.CreateCoinbaseTopUpCheckoutRequest
+	(*CreateCoinbaseTopUpCheckoutResponse)(nil),  // 71: aes.wallet.v1.CreateCoinbaseTopUpCheckoutResponse
+	(*ListTopUpsRequest)(nil),                    // 72: aes.wallet.v1.ListTopUpsRequest
+	(*ListTopUpsResponse)(nil),                   // 73: aes.wallet.v1.ListTopUpsResponse
+	(*GetTopUpRequest)(nil),                      // 74: aes.wallet.v1.GetTopUpRequest
+	(*GetTopUpResponse)(nil),                     // 75: aes.wallet.v1.GetTopUpResponse
+	(*QueryUsageRequest)(nil),                    // 76: aes.wallet.v1.QueryUsageRequest
+	(*UsageRow)(nil),                             // 77: aes.wallet.v1.UsageRow
+	(*QueryUsageResponse)(nil),                   // 78: aes.wallet.v1.QueryUsageResponse
+	(*ExportUsageRequest)(nil),                   // 79: aes.wallet.v1.ExportUsageRequest
+	(*ExportUsageResponse)(nil),                  // 80: aes.wallet.v1.ExportUsageResponse
+	(*GetProjectSpendBreakdownRequest)(nil),      // 81: aes.wallet.v1.GetProjectSpendBreakdownRequest
+	(*ProjectSpend)(nil),                         // 82: aes.wallet.v1.ProjectSpend
+	(*GetProjectSpendBreakdownResponse)(nil),     // 83: aes.wallet.v1.GetProjectSpendBreakdownResponse
+	nil,                                          // 84: aes.wallet.v1.RecordUsageEventRequest.MetadataEntry
 }
 var file_aes_wallet_v1_wallet_proto_depIdxs = []int32{
-	1,  // 0: aes.wallet.v1.RedeemPromotionCodeResponse.promotion:type_name -> aes.wallet.v1.ActivePromotion
-	1,  // 1: aes.wallet.v1.GetActivePromotionResponse.promotion:type_name -> aes.wallet.v1.ActivePromotion
-	6,  // 2: aes.wallet.v1.AttachPaymentMethodResponse.payment_method:type_name -> aes.wallet.v1.PaymentMethod
-	6,  // 3: aes.wallet.v1.ListPaymentMethodsResponse.payment_methods:type_name -> aes.wallet.v1.PaymentMethod
-	6,  // 4: aes.wallet.v1.SetDefaultPaymentMethodResponse.payment_method:type_name -> aes.wallet.v1.PaymentMethod
-	16, // 5: aes.wallet.v1.Invoice.line_items:type_name -> aes.wallet.v1.InvoiceLineItem
-	15, // 6: aes.wallet.v1.ListInvoicesResponse.invoices:type_name -> aes.wallet.v1.Invoice
-	15, // 7: aes.wallet.v1.GetInvoiceResponse.invoice:type_name -> aes.wallet.v1.Invoice
-	23, // 8: aes.wallet.v1.ConfigureWalletAlertsResponse.config:type_name -> aes.wallet.v1.WalletAlertConfig
-	23, // 9: aes.wallet.v1.GetWalletAlertsResponse.config:type_name -> aes.wallet.v1.WalletAlertConfig
-	28, // 10: aes.wallet.v1.ConfigureAutoRechargeResponse.config:type_name -> aes.wallet.v1.AutoRechargeConfig
-	28, // 11: aes.wallet.v1.GetAutoRechargeConfigResponse.config:type_name -> aes.wallet.v1.AutoRechargeConfig
-	33, // 12: aes.wallet.v1.ListPublicMeterRatesResponse.public_meter_rates:type_name -> aes.wallet.v1.PublicMeterRate
-	0,  // 13: aes.wallet.v1.LedgerPosting.direction:type_name -> aes.wallet.v1.PostingDirection
-	36, // 14: aes.wallet.v1.ListBillingAccountsResponse.billing_accounts:type_name -> aes.wallet.v1.BillingAccount
-	36, // 15: aes.wallet.v1.GetBillingAccountResponse.billing_account:type_name -> aes.wallet.v1.BillingAccount
-	37, // 16: aes.wallet.v1.GetWalletResponse.wallet:type_name -> aes.wallet.v1.Wallet
-	38, // 17: aes.wallet.v1.RecordJournalEntryRequest.postings:type_name -> aes.wallet.v1.LedgerPosting
-	78, // 18: aes.wallet.v1.RecordUsageEventRequest.metadata:type_name -> aes.wallet.v1.RecordUsageEventRequest.MetadataEntry
-	37, // 19: aes.wallet.v1.CreateWalletResponse.wallet:type_name -> aes.wallet.v1.Wallet
-	59, // 20: aes.wallet.v1.CreateStripeTopUpIntentResponse.top_up:type_name -> aes.wallet.v1.TopUp
-	59, // 21: aes.wallet.v1.CreateCoinbaseTopUpCheckoutResponse.top_up:type_name -> aes.wallet.v1.TopUp
-	59, // 22: aes.wallet.v1.ListTopUpsResponse.top_ups:type_name -> aes.wallet.v1.TopUp
-	59, // 23: aes.wallet.v1.GetTopUpResponse.top_up:type_name -> aes.wallet.v1.TopUp
-	71, // 24: aes.wallet.v1.QueryUsageResponse.rows:type_name -> aes.wallet.v1.UsageRow
-	76, // 25: aes.wallet.v1.GetProjectSpendBreakdownResponse.projects:type_name -> aes.wallet.v1.ProjectSpend
-	39, // 26: aes.wallet.v1.WalletService.ListBillingAccounts:input_type -> aes.wallet.v1.ListBillingAccountsRequest
-	41, // 27: aes.wallet.v1.WalletService.GetBillingAccount:input_type -> aes.wallet.v1.GetBillingAccountRequest
-	43, // 28: aes.wallet.v1.WalletService.GetWallet:input_type -> aes.wallet.v1.GetWalletRequest
-	45, // 29: aes.wallet.v1.WalletService.GetWalletBalance:input_type -> aes.wallet.v1.GetWalletBalanceRequest
-	34, // 30: aes.wallet.v1.WalletService.ListPublicMeterRates:input_type -> aes.wallet.v1.ListPublicMeterRatesRequest
-	7,  // 31: aes.wallet.v1.WalletService.AttachPaymentMethod:input_type -> aes.wallet.v1.AttachPaymentMethodRequest
-	9,  // 32: aes.wallet.v1.WalletService.ListPaymentMethods:input_type -> aes.wallet.v1.ListPaymentMethodsRequest
-	11, // 33: aes.wallet.v1.WalletService.DetachPaymentMethod:input_type -> aes.wallet.v1.DetachPaymentMethodRequest
-	13, // 34: aes.wallet.v1.WalletService.SetDefaultPaymentMethod:input_type -> aes.wallet.v1.SetDefaultPaymentMethodRequest
-	17, // 35: aes.wallet.v1.WalletService.ListInvoices:input_type -> aes.wallet.v1.ListInvoicesRequest
-	19, // 36: aes.wallet.v1.WalletService.GetInvoice:input_type -> aes.wallet.v1.GetInvoiceRequest
-	21, // 37: aes.wallet.v1.WalletService.DownloadInvoicePDF:input_type -> aes.wallet.v1.DownloadInvoicePDFRequest
-	29, // 38: aes.wallet.v1.WalletService.ConfigureAutoRecharge:input_type -> aes.wallet.v1.ConfigureAutoRechargeRequest
-	31, // 39: aes.wallet.v1.WalletService.GetAutoRechargeConfig:input_type -> aes.wallet.v1.GetAutoRechargeConfigRequest
-	57, // 40: aes.wallet.v1.WalletService.GetCostForecast:input_type -> aes.wallet.v1.GetCostForecastRequest
-	75, // 41: aes.wallet.v1.WalletService.GetProjectSpendBreakdown:input_type -> aes.wallet.v1.GetProjectSpendBreakdownRequest
-	24, // 42: aes.wallet.v1.WalletService.ConfigureWalletAlerts:input_type -> aes.wallet.v1.ConfigureWalletAlertsRequest
-	26, // 43: aes.wallet.v1.WalletService.GetWalletAlerts:input_type -> aes.wallet.v1.GetWalletAlertsRequest
-	60, // 44: aes.wallet.v1.WalletService.CreateStripeTopUpIntent:input_type -> aes.wallet.v1.CreateStripeTopUpIntentRequest
-	62, // 45: aes.wallet.v1.WalletService.CreateCardSetupIntent:input_type -> aes.wallet.v1.CreateCardSetupIntentRequest
-	64, // 46: aes.wallet.v1.WalletService.CreateCoinbaseTopUpCheckout:input_type -> aes.wallet.v1.CreateCoinbaseTopUpCheckoutRequest
-	66, // 47: aes.wallet.v1.WalletService.ListTopUps:input_type -> aes.wallet.v1.ListTopUpsRequest
-	68, // 48: aes.wallet.v1.WalletService.GetTopUp:input_type -> aes.wallet.v1.GetTopUpRequest
-	70, // 49: aes.wallet.v1.WalletService.QueryUsage:input_type -> aes.wallet.v1.QueryUsageRequest
-	73, // 50: aes.wallet.v1.WalletService.ExportUsage:input_type -> aes.wallet.v1.ExportUsageRequest
-	2,  // 51: aes.wallet.v1.WalletService.RedeemPromotionCode:input_type -> aes.wallet.v1.RedeemPromotionCodeRequest
-	4,  // 52: aes.wallet.v1.WalletService.GetActivePromotion:input_type -> aes.wallet.v1.GetActivePromotionRequest
-	40, // 53: aes.wallet.v1.WalletService.ListBillingAccounts:output_type -> aes.wallet.v1.ListBillingAccountsResponse
-	42, // 54: aes.wallet.v1.WalletService.GetBillingAccount:output_type -> aes.wallet.v1.GetBillingAccountResponse
-	44, // 55: aes.wallet.v1.WalletService.GetWallet:output_type -> aes.wallet.v1.GetWalletResponse
-	46, // 56: aes.wallet.v1.WalletService.GetWalletBalance:output_type -> aes.wallet.v1.GetWalletBalanceResponse
-	35, // 57: aes.wallet.v1.WalletService.ListPublicMeterRates:output_type -> aes.wallet.v1.ListPublicMeterRatesResponse
-	8,  // 58: aes.wallet.v1.WalletService.AttachPaymentMethod:output_type -> aes.wallet.v1.AttachPaymentMethodResponse
-	10, // 59: aes.wallet.v1.WalletService.ListPaymentMethods:output_type -> aes.wallet.v1.ListPaymentMethodsResponse
-	12, // 60: aes.wallet.v1.WalletService.DetachPaymentMethod:output_type -> aes.wallet.v1.DetachPaymentMethodResponse
-	14, // 61: aes.wallet.v1.WalletService.SetDefaultPaymentMethod:output_type -> aes.wallet.v1.SetDefaultPaymentMethodResponse
-	18, // 62: aes.wallet.v1.WalletService.ListInvoices:output_type -> aes.wallet.v1.ListInvoicesResponse
-	20, // 63: aes.wallet.v1.WalletService.GetInvoice:output_type -> aes.wallet.v1.GetInvoiceResponse
-	22, // 64: aes.wallet.v1.WalletService.DownloadInvoicePDF:output_type -> aes.wallet.v1.DownloadInvoicePDFResponse
-	30, // 65: aes.wallet.v1.WalletService.ConfigureAutoRecharge:output_type -> aes.wallet.v1.ConfigureAutoRechargeResponse
-	32, // 66: aes.wallet.v1.WalletService.GetAutoRechargeConfig:output_type -> aes.wallet.v1.GetAutoRechargeConfigResponse
-	58, // 67: aes.wallet.v1.WalletService.GetCostForecast:output_type -> aes.wallet.v1.GetCostForecastResponse
-	77, // 68: aes.wallet.v1.WalletService.GetProjectSpendBreakdown:output_type -> aes.wallet.v1.GetProjectSpendBreakdownResponse
-	25, // 69: aes.wallet.v1.WalletService.ConfigureWalletAlerts:output_type -> aes.wallet.v1.ConfigureWalletAlertsResponse
-	27, // 70: aes.wallet.v1.WalletService.GetWalletAlerts:output_type -> aes.wallet.v1.GetWalletAlertsResponse
-	61, // 71: aes.wallet.v1.WalletService.CreateStripeTopUpIntent:output_type -> aes.wallet.v1.CreateStripeTopUpIntentResponse
-	63, // 72: aes.wallet.v1.WalletService.CreateCardSetupIntent:output_type -> aes.wallet.v1.CreateCardSetupIntentResponse
-	65, // 73: aes.wallet.v1.WalletService.CreateCoinbaseTopUpCheckout:output_type -> aes.wallet.v1.CreateCoinbaseTopUpCheckoutResponse
-	67, // 74: aes.wallet.v1.WalletService.ListTopUps:output_type -> aes.wallet.v1.ListTopUpsResponse
-	69, // 75: aes.wallet.v1.WalletService.GetTopUp:output_type -> aes.wallet.v1.GetTopUpResponse
-	72, // 76: aes.wallet.v1.WalletService.QueryUsage:output_type -> aes.wallet.v1.QueryUsageResponse
-	74, // 77: aes.wallet.v1.WalletService.ExportUsage:output_type -> aes.wallet.v1.ExportUsageResponse
-	3,  // 78: aes.wallet.v1.WalletService.RedeemPromotionCode:output_type -> aes.wallet.v1.RedeemPromotionCodeResponse
-	5,  // 79: aes.wallet.v1.WalletService.GetActivePromotion:output_type -> aes.wallet.v1.GetActivePromotionResponse
-	53, // [53:80] is the sub-list for method output_type
-	26, // [26:53] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	2,  // 0: aes.wallet.v1.RedeemPromotionCodeResponse.promotion:type_name -> aes.wallet.v1.ActivePromotion
+	2,  // 1: aes.wallet.v1.GetActivePromotionResponse.promotion:type_name -> aes.wallet.v1.ActivePromotion
+	0,  // 2: aes.wallet.v1.PaymentMethod.type:type_name -> aes.wallet.v1.PaymentMethodType
+	7,  // 3: aes.wallet.v1.AttachPaymentMethodResponse.payment_method:type_name -> aes.wallet.v1.PaymentMethod
+	7,  // 4: aes.wallet.v1.ListPaymentMethodsResponse.payment_methods:type_name -> aes.wallet.v1.PaymentMethod
+	7,  // 5: aes.wallet.v1.SetDefaultPaymentMethodResponse.payment_method:type_name -> aes.wallet.v1.PaymentMethod
+	18, // 6: aes.wallet.v1.Invoice.line_items:type_name -> aes.wallet.v1.InvoiceLineItem
+	17, // 7: aes.wallet.v1.Invoice.statement_settlement:type_name -> aes.wallet.v1.UsageStatementSettlement
+	16, // 8: aes.wallet.v1.ListInvoicesResponse.invoices:type_name -> aes.wallet.v1.Invoice
+	16, // 9: aes.wallet.v1.GetInvoiceResponse.invoice:type_name -> aes.wallet.v1.Invoice
+	25, // 10: aes.wallet.v1.ConfigureWalletAlertsResponse.config:type_name -> aes.wallet.v1.WalletAlertConfig
+	25, // 11: aes.wallet.v1.GetWalletAlertsResponse.config:type_name -> aes.wallet.v1.WalletAlertConfig
+	30, // 12: aes.wallet.v1.ConfigureAutoRechargeResponse.config:type_name -> aes.wallet.v1.AutoRechargeConfig
+	30, // 13: aes.wallet.v1.GetAutoRechargeConfigResponse.config:type_name -> aes.wallet.v1.AutoRechargeConfig
+	35, // 14: aes.wallet.v1.ListPublicMeterRatesResponse.public_meter_rates:type_name -> aes.wallet.v1.PublicMeterRate
+	1,  // 15: aes.wallet.v1.LedgerPosting.direction:type_name -> aes.wallet.v1.PostingDirection
+	38, // 16: aes.wallet.v1.ListBillingAccountsResponse.billing_accounts:type_name -> aes.wallet.v1.BillingAccount
+	38, // 17: aes.wallet.v1.GetBillingAccountResponse.billing_account:type_name -> aes.wallet.v1.BillingAccount
+	39, // 18: aes.wallet.v1.GetWalletResponse.wallet:type_name -> aes.wallet.v1.Wallet
+	40, // 19: aes.wallet.v1.RecordJournalEntryRequest.postings:type_name -> aes.wallet.v1.LedgerPosting
+	84, // 20: aes.wallet.v1.RecordUsageEventRequest.metadata:type_name -> aes.wallet.v1.RecordUsageEventRequest.MetadataEntry
+	39, // 21: aes.wallet.v1.CreateWalletResponse.wallet:type_name -> aes.wallet.v1.Wallet
+	61, // 22: aes.wallet.v1.CreateStripeTopUpIntentResponse.top_up:type_name -> aes.wallet.v1.TopUp
+	61, // 23: aes.wallet.v1.CreateCoinbaseTopUpCheckoutResponse.top_up:type_name -> aes.wallet.v1.TopUp
+	61, // 24: aes.wallet.v1.ListTopUpsResponse.top_ups:type_name -> aes.wallet.v1.TopUp
+	61, // 25: aes.wallet.v1.GetTopUpResponse.top_up:type_name -> aes.wallet.v1.TopUp
+	77, // 26: aes.wallet.v1.QueryUsageResponse.rows:type_name -> aes.wallet.v1.UsageRow
+	82, // 27: aes.wallet.v1.GetProjectSpendBreakdownResponse.projects:type_name -> aes.wallet.v1.ProjectSpend
+	41, // 28: aes.wallet.v1.WalletService.ListBillingAccounts:input_type -> aes.wallet.v1.ListBillingAccountsRequest
+	43, // 29: aes.wallet.v1.WalletService.GetBillingAccount:input_type -> aes.wallet.v1.GetBillingAccountRequest
+	45, // 30: aes.wallet.v1.WalletService.GetWallet:input_type -> aes.wallet.v1.GetWalletRequest
+	47, // 31: aes.wallet.v1.WalletService.GetWalletBalance:input_type -> aes.wallet.v1.GetWalletBalanceRequest
+	36, // 32: aes.wallet.v1.WalletService.ListPublicMeterRates:input_type -> aes.wallet.v1.ListPublicMeterRatesRequest
+	8,  // 33: aes.wallet.v1.WalletService.AttachPaymentMethod:input_type -> aes.wallet.v1.AttachPaymentMethodRequest
+	10, // 34: aes.wallet.v1.WalletService.ListPaymentMethods:input_type -> aes.wallet.v1.ListPaymentMethodsRequest
+	12, // 35: aes.wallet.v1.WalletService.DetachPaymentMethod:input_type -> aes.wallet.v1.DetachPaymentMethodRequest
+	14, // 36: aes.wallet.v1.WalletService.SetDefaultPaymentMethod:input_type -> aes.wallet.v1.SetDefaultPaymentMethodRequest
+	19, // 37: aes.wallet.v1.WalletService.ListInvoices:input_type -> aes.wallet.v1.ListInvoicesRequest
+	21, // 38: aes.wallet.v1.WalletService.GetInvoice:input_type -> aes.wallet.v1.GetInvoiceRequest
+	23, // 39: aes.wallet.v1.WalletService.DownloadInvoicePDF:input_type -> aes.wallet.v1.DownloadInvoicePDFRequest
+	31, // 40: aes.wallet.v1.WalletService.ConfigureAutoRecharge:input_type -> aes.wallet.v1.ConfigureAutoRechargeRequest
+	33, // 41: aes.wallet.v1.WalletService.GetAutoRechargeConfig:input_type -> aes.wallet.v1.GetAutoRechargeConfigRequest
+	59, // 42: aes.wallet.v1.WalletService.GetCostForecast:input_type -> aes.wallet.v1.GetCostForecastRequest
+	81, // 43: aes.wallet.v1.WalletService.GetProjectSpendBreakdown:input_type -> aes.wallet.v1.GetProjectSpendBreakdownRequest
+	26, // 44: aes.wallet.v1.WalletService.ConfigureWalletAlerts:input_type -> aes.wallet.v1.ConfigureWalletAlertsRequest
+	28, // 45: aes.wallet.v1.WalletService.GetWalletAlerts:input_type -> aes.wallet.v1.GetWalletAlertsRequest
+	62, // 46: aes.wallet.v1.WalletService.CreateStripeTopUpIntent:input_type -> aes.wallet.v1.CreateStripeTopUpIntentRequest
+	64, // 47: aes.wallet.v1.WalletService.CreateCardSetupIntent:input_type -> aes.wallet.v1.CreateCardSetupIntentRequest
+	66, // 48: aes.wallet.v1.WalletService.CreateBankAccountSetupIntent:input_type -> aes.wallet.v1.CreateBankAccountSetupIntentRequest
+	68, // 49: aes.wallet.v1.WalletService.GetBankAccountSetupIntent:input_type -> aes.wallet.v1.GetBankAccountSetupIntentRequest
+	70, // 50: aes.wallet.v1.WalletService.CreateCoinbaseTopUpCheckout:input_type -> aes.wallet.v1.CreateCoinbaseTopUpCheckoutRequest
+	72, // 51: aes.wallet.v1.WalletService.ListTopUps:input_type -> aes.wallet.v1.ListTopUpsRequest
+	74, // 52: aes.wallet.v1.WalletService.GetTopUp:input_type -> aes.wallet.v1.GetTopUpRequest
+	76, // 53: aes.wallet.v1.WalletService.QueryUsage:input_type -> aes.wallet.v1.QueryUsageRequest
+	79, // 54: aes.wallet.v1.WalletService.ExportUsage:input_type -> aes.wallet.v1.ExportUsageRequest
+	3,  // 55: aes.wallet.v1.WalletService.RedeemPromotionCode:input_type -> aes.wallet.v1.RedeemPromotionCodeRequest
+	5,  // 56: aes.wallet.v1.WalletService.GetActivePromotion:input_type -> aes.wallet.v1.GetActivePromotionRequest
+	42, // 57: aes.wallet.v1.WalletService.ListBillingAccounts:output_type -> aes.wallet.v1.ListBillingAccountsResponse
+	44, // 58: aes.wallet.v1.WalletService.GetBillingAccount:output_type -> aes.wallet.v1.GetBillingAccountResponse
+	46, // 59: aes.wallet.v1.WalletService.GetWallet:output_type -> aes.wallet.v1.GetWalletResponse
+	48, // 60: aes.wallet.v1.WalletService.GetWalletBalance:output_type -> aes.wallet.v1.GetWalletBalanceResponse
+	37, // 61: aes.wallet.v1.WalletService.ListPublicMeterRates:output_type -> aes.wallet.v1.ListPublicMeterRatesResponse
+	9,  // 62: aes.wallet.v1.WalletService.AttachPaymentMethod:output_type -> aes.wallet.v1.AttachPaymentMethodResponse
+	11, // 63: aes.wallet.v1.WalletService.ListPaymentMethods:output_type -> aes.wallet.v1.ListPaymentMethodsResponse
+	13, // 64: aes.wallet.v1.WalletService.DetachPaymentMethod:output_type -> aes.wallet.v1.DetachPaymentMethodResponse
+	15, // 65: aes.wallet.v1.WalletService.SetDefaultPaymentMethod:output_type -> aes.wallet.v1.SetDefaultPaymentMethodResponse
+	20, // 66: aes.wallet.v1.WalletService.ListInvoices:output_type -> aes.wallet.v1.ListInvoicesResponse
+	22, // 67: aes.wallet.v1.WalletService.GetInvoice:output_type -> aes.wallet.v1.GetInvoiceResponse
+	24, // 68: aes.wallet.v1.WalletService.DownloadInvoicePDF:output_type -> aes.wallet.v1.DownloadInvoicePDFResponse
+	32, // 69: aes.wallet.v1.WalletService.ConfigureAutoRecharge:output_type -> aes.wallet.v1.ConfigureAutoRechargeResponse
+	34, // 70: aes.wallet.v1.WalletService.GetAutoRechargeConfig:output_type -> aes.wallet.v1.GetAutoRechargeConfigResponse
+	60, // 71: aes.wallet.v1.WalletService.GetCostForecast:output_type -> aes.wallet.v1.GetCostForecastResponse
+	83, // 72: aes.wallet.v1.WalletService.GetProjectSpendBreakdown:output_type -> aes.wallet.v1.GetProjectSpendBreakdownResponse
+	27, // 73: aes.wallet.v1.WalletService.ConfigureWalletAlerts:output_type -> aes.wallet.v1.ConfigureWalletAlertsResponse
+	29, // 74: aes.wallet.v1.WalletService.GetWalletAlerts:output_type -> aes.wallet.v1.GetWalletAlertsResponse
+	63, // 75: aes.wallet.v1.WalletService.CreateStripeTopUpIntent:output_type -> aes.wallet.v1.CreateStripeTopUpIntentResponse
+	65, // 76: aes.wallet.v1.WalletService.CreateCardSetupIntent:output_type -> aes.wallet.v1.CreateCardSetupIntentResponse
+	67, // 77: aes.wallet.v1.WalletService.CreateBankAccountSetupIntent:output_type -> aes.wallet.v1.CreateBankAccountSetupIntentResponse
+	69, // 78: aes.wallet.v1.WalletService.GetBankAccountSetupIntent:output_type -> aes.wallet.v1.GetBankAccountSetupIntentResponse
+	71, // 79: aes.wallet.v1.WalletService.CreateCoinbaseTopUpCheckout:output_type -> aes.wallet.v1.CreateCoinbaseTopUpCheckoutResponse
+	73, // 80: aes.wallet.v1.WalletService.ListTopUps:output_type -> aes.wallet.v1.ListTopUpsResponse
+	75, // 81: aes.wallet.v1.WalletService.GetTopUp:output_type -> aes.wallet.v1.GetTopUpResponse
+	78, // 82: aes.wallet.v1.WalletService.QueryUsage:output_type -> aes.wallet.v1.QueryUsageResponse
+	80, // 83: aes.wallet.v1.WalletService.ExportUsage:output_type -> aes.wallet.v1.ExportUsageResponse
+	4,  // 84: aes.wallet.v1.WalletService.RedeemPromotionCode:output_type -> aes.wallet.v1.RedeemPromotionCodeResponse
+	6,  // 85: aes.wallet.v1.WalletService.GetActivePromotion:output_type -> aes.wallet.v1.GetActivePromotionResponse
+	57, // [57:86] is the sub-list for method output_type
+	28, // [28:57] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_aes_wallet_v1_wallet_proto_init() }
@@ -5477,14 +5999,14 @@ func file_aes_wallet_v1_wallet_proto_init() {
 	if File_aes_wallet_v1_wallet_proto != nil {
 		return
 	}
-	file_aes_wallet_v1_wallet_proto_msgTypes[23].OneofWrappers = []any{}
+	file_aes_wallet_v1_wallet_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_wallet_v1_wallet_proto_rawDesc), len(file_aes_wallet_v1_wallet_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   78,
+			NumEnums:      2,
+			NumMessages:   83,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

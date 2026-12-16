@@ -98,7 +98,9 @@ message Ticket {
   google.protobuf.Timestamp resolved_at = 14;
   // Message count in the thread. Populated on list responses; GetTicket returns the full thread.
   int32 message_count = 18;
-  // Set on creation per plan tier; null = no SLA. Breach monitoring is applied automatically.
+  // Optional persisted initial staff-response deadline; null = no SLA assigned.
+  // Set at creation only when a response-time policy covers the ticket's priority.
+  // Admin breach evidence is separate from customer notification delivery.
   google.protobuf.Timestamp sla_due_at = 15;
   google.protobuf.Timestamp escalated_at = 16;
   // Last closure time, preserved when the conversation is reopened.
