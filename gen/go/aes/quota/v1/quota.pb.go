@@ -45,9 +45,17 @@ type QuotaRequest struct {
 	// Optional `tickets/{id}` cross-reference.
 	LinkedTicket string `protobuf:"bytes,12,opt,name=linked_ticket,json=linkedTicket,proto3" json:"linked_ticket,omitempty"`
 	// Reviewer principal. Omitted on customer reads.
-	DecidedBy     string `protobuf:"bytes,13,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DecidedBy string `protobuf:"bytes,13,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	// Limit granted by the approval; may differ from to_value. Zero unless approved.
+	ApprovedLimit int64 `protobuf:"varint,14,opt,name=approved_limit,json=approvedLimit,proto3" json:"approved_limit,omitempty"`
+	// Configured organization limit immediately after the decision. Unset when not recorded.
+	// Omitted on customer reads.
+	ConfiguredLimitAtDecision *int64 `protobuf:"varint,15,opt,name=configured_limit_at_decision,json=configuredLimitAtDecision,proto3,oneof" json:"configured_limit_at_decision,omitempty"`
+	// Limit enforced immediately after the decision, once any account-tier ceiling applied.
+	// Unset when not recorded. Omitted on customer reads.
+	EffectiveLimitAtDecision *int64 `protobuf:"varint,16,opt,name=effective_limit_at_decision,json=effectiveLimitAtDecision,proto3,oneof" json:"effective_limit_at_decision,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *QuotaRequest) Reset() {
@@ -169,6 +177,27 @@ func (x *QuotaRequest) GetDecidedBy() string {
 		return x.DecidedBy
 	}
 	return ""
+}
+
+func (x *QuotaRequest) GetApprovedLimit() int64 {
+	if x != nil {
+		return x.ApprovedLimit
+	}
+	return 0
+}
+
+func (x *QuotaRequest) GetConfiguredLimitAtDecision() int64 {
+	if x != nil && x.ConfiguredLimitAtDecision != nil {
+		return *x.ConfiguredLimitAtDecision
+	}
+	return 0
+}
+
+func (x *QuotaRequest) GetEffectiveLimitAtDecision() int64 {
+	if x != nil && x.EffectiveLimitAtDecision != nil {
+		return *x.EffectiveLimitAtDecision
+	}
+	return 0
 }
 
 type RequestQuotaIncreaseRequest struct {
@@ -570,7 +599,7 @@ var File_aes_quota_v1_quota_proto protoreflect.FileDescriptor
 
 const file_aes_quota_v1_quota_proto_rawDesc = "" +
 	"\n" +
-	"\x18aes/quota/v1/quota.proto\x12\faes.quota.v1\"\xb6\x03\n" +
+	"\x18aes/quota/v1/quota.proto\x12\faes.quota.v1\"\xa8\x05\n" +
 	"\fQuotaRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x11organization_name\x18\x02 \x01(\tR\x10organizationName\x12\x1b\n" +
@@ -587,7 +616,12 @@ const file_aes_quota_v1_quota_proto_rawDesc = "" +
 	"\rdecision_note\x18\v \x01(\tR\fdecisionNote\x12#\n" +
 	"\rlinked_ticket\x18\f \x01(\tR\flinkedTicket\x12\x1d\n" +
 	"\n" +
-	"decided_by\x18\r \x01(\tR\tdecidedBy\"\xc3\x01\n" +
+	"decided_by\x18\r \x01(\tR\tdecidedBy\x12%\n" +
+	"\x0eapproved_limit\x18\x0e \x01(\x03R\rapprovedLimit\x12D\n" +
+	"\x1cconfigured_limit_at_decision\x18\x0f \x01(\x03H\x00R\x19configuredLimitAtDecision\x88\x01\x01\x12B\n" +
+	"\x1beffective_limit_at_decision\x18\x10 \x01(\x03H\x01R\x18effectiveLimitAtDecision\x88\x01\x01B\x1f\n" +
+	"\x1d_configured_limit_at_decisionB\x1e\n" +
+	"\x1c_effective_limit_at_decision\"\xc3\x01\n" +
 	"\x1bRequestQuotaIncreaseRequest\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\x12\x1b\n" +
 	"\tquota_key\x18\x02 \x01(\tR\bquotaKey\x12\x19\n" +
@@ -664,6 +698,7 @@ func file_aes_quota_v1_quota_proto_init() {
 	if File_aes_quota_v1_quota_proto != nil {
 		return
 	}
+	file_aes_quota_v1_quota_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

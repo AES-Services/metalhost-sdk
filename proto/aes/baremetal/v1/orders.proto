@@ -1,0 +1,318 @@
+syntax = "proto3";
+
+package aes.baremetal.v1;
+
+import "aes/baremetal/v1/sales_types.proto";
+
+// BareMetalOrderService orders one server from the catalog, follows the order, and accepts quotes.
+service BareMetalOrderService {
+  // Shows the price, availability, terms and anything that would stop the order, without placing
+  // it.
+  rpc PreviewBareMetalOrder(PreviewBareMetalOrderRequest) returns (PreviewBareMetalOrderResponse);
+  rpc PlaceBareMetalOrder(PlaceBareMetalOrderRequest) returns (PlaceBareMetalOrderResponse);
+  rpc GetBareMetalOrder(GetBareMetalOrderRequest) returns (GetBareMetalOrderResponse);
+  rpc ListBareMetalOrders(ListBareMetalOrdersRequest) returns (ListBareMetalOrdersResponse);
+  // Cancels an order before it is confirmed. Any prepayment already paid goes back to the wallet.
+  // Once the order form is signed by both sides, the order can only be cancelled by contacting
+  // support.
+  rpc CancelBareMetalOrder(CancelBareMetalOrderRequest) returns (CancelBareMetalOrderResponse);
+  // Cancels one server whose delivery is more than 10 business days later than estimated. Any
+  // prepayment for it is refunded in full. Not for a server built to order from chosen parts: its
+  // line's cancel_allowed_from_unix is always 0 and the call is refused, so do not offer it.
+  rpc CancelDelayedBareMetalServer(CancelDelayedBareMetalServerRequest) returns (CancelDelayedBareMetalServerResponse);
+  // Tries the order's prepayment again now, after funds were added.
+  rpc RetryBareMetalOrderPayment(RetryBareMetalOrderPaymentRequest) returns (RetryBareMetalOrderPaymentResponse);
+  rpc ListBareMetalQuotes(ListBareMetalQuotesRequest) returns (ListBareMetalQuotesResponse);
+  rpc GetBareMetalQuote(GetBareMetalQuoteRequest) returns (GetBareMetalQuoteResponse);
+  // Shows what accepting a quote would do and anything that would stop it, without accepting it.
+  rpc PreviewBareMetalQuoteAcceptance(PreviewBareMetalQuoteAcceptanceRequest) returns (PreviewBareMetalQuoteAcceptanceResponse);
+  // Accepts a quote. It becomes an order.
+  rpc AcceptBareMetalQuote(AcceptBareMetalQuoteRequest) returns (AcceptBareMetalQuoteResponse);
+  // Saves a configured server with its price. The price is held for a few days (valid_until_unix);
+  // PlaceBareMetalOrder with build_quote_name orders it at that price. Nothing is reserved.
+  rpc SaveBareMetalBuildQuote(SaveBareMetalBuildQuoteRequest) returns (SaveBareMetalBuildQuoteResponse);
+  rpc ListBareMetalBuildQuotes(ListBareMetalBuildQuotesRequest) returns (ListBareMetalBuildQuotesResponse);
+  rpc GetBareMetalBuildQuote(GetBareMetalBuildQuoteRequest) returns (GetBareMetalBuildQuoteResponse);
+  // Removes a saved quote that was not ordered.
+  rpc DeleteBareMetalBuildQuote(DeleteBareMetalBuildQuoteRequest) returns (DeleteBareMetalBuildQuoteResponse);
+}
+
+message PreviewBareMetalOrderRequest {
+  string project_name = 1;
+  string sku_name = 2;
+  int32 term_months = 3;
+  // 32 (one address) to 28 (16 addresses).
+  int32 public_ipv4_prefix_len = 4;
+  // Checked when present.
+  BareMetalServerConfig server = 5;
+  // For a configurable server: the chosen parts. Required for one, refused for a fixed
+  // configuration. Ignored when build_quote_name is set.
+  repeated BareMetalBuildSelection build_selections = 6;
+  // Previews an order at a saved quote's price. sku_name, term_months, public_ipv4_prefix_len and
+  // build_selections are then taken from the saved quote.
+  string build_quote_name = 7;
+  // When omitted: invoice for an account with approved invoice terms, wallet for any other account,
+  // as for an order placed without one. Invoice is required when the prepayment or the monthly
+  // total is more than USD 10,000 before tax.
+  CollectionMethod collection_method = 8;
+  BareMetalNetworkAttachment network_attachment = 9;
+}
+
+message PreviewBareMetalOrderResponse {
+  BareMetalSku sku = 1;
+  // For an order that needs approval this is an estimate, confirmed when the order is approved.
+  BareMetalStockInfo stock = 2;
+  BareMetalPriceBreakdown price = 3;
+  int32 term_months = 4;
+  RenewalPolicy renewal_policy = 5;
+  int32 notice_days = 6;
+  bool approval_required = 7;
+  AgreementPath agreement_path = 8;
+  CollectionMethod collection_method = 9;
+  // The service terms to accept for an order accepted by click.
+  string terms_version = 10;
+  string terms_url = 11;
+  // Empty when the order can be placed. Each entry carries its error reason, e.g.
+  // AUTO_TOP_UP_REQUIRED.
+  repeated BareMetalOrderBlocker blockers = 12;
+  // For a configurable server: the build as it would be ordered, with each part's price.
+  BareMetalBuild build = 13;
+  // For a configurable server: the price list the build was priced from. Send it back when placing.
+  int32 price_list_number = 14;
+  // Methods the account may select. The selected method's readiness is reported in blockers.
+  repeated CollectionMethod eligible_collection_methods = 15;
+  // The selected project's billing wallet, when the caller can read it.
+  BareMetalOrderWalletPreview wallet = 16;
+  // The environment uses simulated invoice payments.
+  bool test_invoice_mode = 17;
+  // The method to preselect at checkout for this price and account: wallet when neither the
+  // prepayment nor the monthly total is more than USD 10,000 before tax, otherwise invoice. Send it
+  // explicitly. It can differ from collection_method, which is the method requested or, when none
+  // was, the account's: invoice for approved invoice terms, wallet otherwise.
+  CollectionMethod default_collection_method = 18;
+  CollectionDefaultReason collection_default_reason = 19;
+  // Invoice when required by the price, including when the account needs approval first.
+  CollectionMethod required_collection_method = 20;
+  bool msa_required = 21;
+  string agreement_policy_version = 22;
+  BareMetalNetworkAttachment network_attachment = 23;
+  // Routed options eligible in this authorized project and the server's datacenter.
+  // Availability is checked again when an order is placed.
+  repeated BareMetalRoutedNetworkOption eligible_routed_networks = 24;
+}
+
+message BareMetalRoutedNetworkOption {
+  BareMetalNetworkAttachment attachment = 1;
+  string vpc_display_name = 2;
+  string physical_pool_display_name = 3;
+}
+
+enum CollectionDefaultReason {
+  COLLECTION_DEFAULT_REASON_UNSPECIFIED = 0;
+  // Neither the prepayment nor the monthly total exceeds the invoice threshold.
+  COLLECTION_DEFAULT_REASON_WALLET = 1;
+  // The amount requires invoice collection and the account can pay by invoice.
+  COLLECTION_DEFAULT_REASON_ORDER_TOTAL = 2;
+  // The amount requires invoice collection and the account needs invoice approval.
+  COLLECTION_DEFAULT_REASON_INVOICE_UNAVAILABLE = 3;
+}
+
+message BareMetalOrderWalletPreview {
+  string name = 1;
+  int64 balance_minor = 2;
+  int64 minimum_top_up_minor = 3;
+  int64 maximum_top_up_minor = 4;
+  bool auto_top_up_enabled = 5;
+  int64 auto_top_up_threshold_minor = 6;
+  int64 auto_top_up_amount_minor = 7;
+  // Amount needed to leave a positive wallet balance after the prepayment and its estimated tax
+  // (the prepayment alone when no tax estimate is available). Zero if there is no prepayment or
+  // the wallet already covers it.
+  int64 prepayment_shortfall_minor = 8;
+  // Estimated card charge for that shortfall, when automatic top-up is available and within its limit.
+  int64 estimated_auto_top_up_minor = 9;
+}
+
+message PlaceBareMetalOrderRequest {
+  string project_name = 1;
+  string sku_name = 2;
+  int32 term_months = 3;
+  int32 public_ipv4_prefix_len = 4;
+  BareMetalServerConfig server = 5;
+  string po_number = 6;
+  string customer_note = 7;
+  // The service terms version the customer accepted. Required when the order is accepted by click.
+  string accepted_terms_version = 8;
+  // What the customer was shown. The order is refused with OFFER_CHANGED when any differs. The stock
+  // fields are checked only for orders that do not need approval.
+  StockState expected_stock_state = 9;
+  int32 expected_eta_business_days = 10;
+  int64 expected_monthly_total_minor = 11;
+  int64 expected_prepayment_minor = 12;
+  // 1 to 128 characters. Sending the same request again with the same key returns the same order.
+  string idempotency_key = 13;
+  // For a configurable server: the chosen parts. Ignored when build_quote_name is set.
+  repeated BareMetalBuildSelection build_selections = 14;
+  // The price list the customer was shown. The order is refused with OFFER_CHANGED when a newer one
+  // is published. Not checked when build_quote_name is set.
+  int32 expected_price_list_number = 15;
+  // Orders a saved quote at its held price. sku_name, term_months, public_ipv4_prefix_len and
+  // build_selections are taken from the saved quote; it must still be valid and not ordered yet.
+  string build_quote_name = 16;
+  // When omitted: invoice for an account with approved invoice terms, wallet for any other account.
+  // Whatever is sent, invoice is required when the prepayment or the monthly total is more than
+  // USD 10,000 before tax.
+  CollectionMethod collection_method = 17;
+  BareMetalNetworkAttachment network_attachment = 18;
+}
+
+message PlaceBareMetalOrderResponse {
+  BareMetalOrder order = 1;
+}
+
+message GetBareMetalOrderRequest {
+  // bare-metal-orders/{id}
+  string name = 1;
+}
+
+message GetBareMetalOrderResponse {
+  BareMetalOrder order = 1;
+}
+
+message ListBareMetalOrdersRequest {
+  string organization_name = 1;
+  // Only orders that are not finished.
+  bool open_only = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+  // When set, list orders only in this project of the organization.
+  string project_name = 5;
+}
+
+message ListBareMetalOrdersResponse {
+  repeated BareMetalOrder orders = 1;
+  string next_page_token = 2;
+}
+
+message CancelBareMetalOrderRequest {
+  string name = 1;
+  int64 expected_version = 2;
+  string idempotency_key = 3;
+}
+
+message CancelBareMetalOrderResponse {
+  BareMetalOrder order = 1;
+}
+
+message CancelDelayedBareMetalServerRequest {
+  string order_name = 1;
+  string line_id = 2;
+  int64 expected_version = 3;
+  string idempotency_key = 4;
+}
+
+message CancelDelayedBareMetalServerResponse {
+  BareMetalOrder order = 1;
+}
+
+message RetryBareMetalOrderPaymentRequest {
+  string name = 1;
+}
+
+message RetryBareMetalOrderPaymentResponse {
+  BareMetalOrder order = 1;
+}
+
+message ListBareMetalQuotesRequest {
+  string organization_name = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListBareMetalQuotesResponse {
+  repeated BareMetalQuote quotes = 1;
+  string next_page_token = 2;
+}
+
+message GetBareMetalQuoteRequest {
+  // bare-metal-quotes/{id}
+  string name = 1;
+}
+
+message GetBareMetalQuoteResponse {
+  BareMetalQuote quote = 1;
+}
+
+message PreviewBareMetalQuoteAcceptanceRequest {
+  string name = 1;
+}
+
+message PreviewBareMetalQuoteAcceptanceResponse {
+  BareMetalQuote quote = 1;
+  repeated BareMetalOrderBlocker blockers = 2;
+  string terms_version = 3;
+  string terms_url = 4;
+}
+
+message AcceptBareMetalQuoteRequest {
+  string name = 1;
+  int64 expected_version = 2;
+  // Server names are server_name_prefix-1, -2, ... and every server gets this setup. Not used for
+  // existing-server lines.
+  string server_name_prefix = 3;
+  BareMetalServerConfig server_template = 4;
+  // Required when the quote is accepted by click.
+  string accepted_terms_version = 5;
+  // One per quote line, as previewed.
+  repeated StockState expected_stock_states = 6;
+  string idempotency_key = 7;
+}
+
+message AcceptBareMetalQuoteResponse {
+  BareMetalOrder order = 1;
+}
+
+message SaveBareMetalBuildQuoteRequest {
+  string project_name = 1;
+  string sku_name = 2;
+  int32 term_months = 3;
+  int32 public_ipv4_prefix_len = 4;
+  repeated BareMetalBuildSelection build_selections = 5;
+  // The price list the customer was shown; refused with OFFER_CHANGED when a newer one is published.
+  int32 expected_price_list_number = 6;
+  // 1 to 128 characters. Sending the same request again with the same key returns the same quote.
+  string idempotency_key = 7;
+  BareMetalNetworkAttachment network_attachment = 8;
+}
+
+message SaveBareMetalBuildQuoteResponse {
+  BareMetalBuildQuote quote = 1;
+}
+
+message ListBareMetalBuildQuotesRequest {
+  string organization_name = 1;
+  // Also quotes that expired or were ordered.
+  bool include_closed = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListBareMetalBuildQuotesResponse {
+  repeated BareMetalBuildQuote quotes = 1;
+  string next_page_token = 2;
+}
+
+message GetBareMetalBuildQuoteRequest {
+  // bare-metal-build-quotes/{id}
+  string name = 1;
+}
+
+message GetBareMetalBuildQuoteResponse {
+  BareMetalBuildQuote quote = 1;
+}
+
+message DeleteBareMetalBuildQuoteRequest {
+  string name = 1;
+}
+
+message DeleteBareMetalBuildQuoteResponse {}

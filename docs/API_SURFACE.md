@@ -11,12 +11,14 @@ This checkout's snapshot includes the services below. The September entries
 remain coordinated-release previews; this list is not a claim that every
 published SDK version or production endpoint exposes them.
 
+- agreements
 - audit
 - bare metal
 - catalog
 - compute and SSH keys
 - health
 - IAM
+- invoicing
 - scoped automation credentials, project service accounts, and GitHub workload identity
 - monitoring metrics, alert rules, verified destinations, incidents, and delivery tests
 - network
@@ -131,3 +133,27 @@ than ignored. All additions are compatible with `v1.3.0`.
 
 Clients decoding JSON responses should ignore unknown fields so that later
 additive fields do not break them.
+
+## December bare metal, invoicing and terms contract (v1.8.0)
+
+The version now follows the Metalhost API release, so v1.8.0 comes after v1.4.0. All
+additions are compatible with `v1.4.0`.
+
+- **Bare metal.** `BareMetalCatalogService` lists the servers on offer, their stock and the parts
+  of servers built to order. `BareMetalOrderService` previews, places and cancels orders and
+  handles quotes. `BareMetalHandoverService` covers a delivered server's handover, and
+  `BareMetalContractService` its term, payment schedule and end. Ordering answers
+  `NOT_IMPLEMENTED` in an environment that has not opened it.
+- **Invoicing.** `InvoicingService` lists invoices and their PDFs, keeps the billing profile, and
+  pays an invoice from the wallet, a saved card or bank account, or by wire.
+- **Agreements.** `AgreementService` returns the current service terms and an organization's order
+  forms and agreements.
+- **Terms of Service.** Once a version is published, requests with a user's API key fail with
+  `PLATFORM_TERMS_REQUIRED` until that user accepts it in the dashboard. Service accounts are not
+  affected. `IamService` reports the current terms and whether the caller still has to accept them.
+- **Consoles.** `GetBareMetalConsoleURLResponse.viewer_url` is set instead of `console_url` for
+  servers whose console is a page of its own. Open it in a browser window.
+- **Also new:** project traffic analytics, releasing a VM's public IPv4 addresses when it stops,
+  and bank accounts as a payment method.
+
+`BareMetalInstance.redfish_endpoint` is deprecated and always empty.

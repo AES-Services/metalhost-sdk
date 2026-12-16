@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package aes.baremetal.v1;
+
+import "aes/baremetal/v1/sales_types.proto";
+
+// BareMetalCatalogService lists the server configurations for sale and keeps waitlists for sold-out
+// ones. Only published configurations are listed, and responses never include machine counts or
+// names.
+service BareMetalCatalogService {
+  // Public: no sign-in needed.
+  rpc ListBareMetalSkus(ListBareMetalSkusRequest) returns (ListBareMetalSkusResponse);
+  // Public: no sign-in needed.
+  rpc GetBareMetalSku(GetBareMetalSkuRequest) returns (GetBareMetalSkuResponse);
+  // Public: no sign-in needed. The choices, rules and published prices of a configurable server.
+  rpc GetBareMetalConfigurator(GetBareMetalConfiguratorRequest) returns (GetBareMetalConfiguratorResponse);
+  // Adds the organization to the waitlist of a sold-out configuration. Its administrators are told
+  // once it can be ordered again.
+  rpc JoinBareMetalWaitlist(JoinBareMetalWaitlistRequest) returns (JoinBareMetalWaitlistResponse);
+  rpc LeaveBareMetalWaitlist(LeaveBareMetalWaitlistRequest) returns (LeaveBareMetalWaitlistResponse);
+  rpc ListBareMetalWaitlistEntries(ListBareMetalWaitlistEntriesRequest) returns (ListBareMetalWaitlistEntriesResponse);
+}
+
+message ListBareMetalSkusRequest {
+  // Empty lists every datacenter.
+  string datacenter_name = 1;
+  bool gpu_only = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListBareMetalSkusResponse {
+  repeated BareMetalSku skus = 1;
+  string next_page_token = 2;
+}
+
+message GetBareMetalSkuRequest {
+  // bare-metal-skus/{slug}
+  string name = 1;
+}
+
+message GetBareMetalSkuResponse {
+  BareMetalSku sku = 1;
+}
+
+message GetBareMetalConfiguratorRequest {
+  // bare-metal-skus/{slug}. Must be a published configurable server.
+  string sku_name = 1;
+}
+
+message GetBareMetalConfiguratorResponse {
+  BareMetalConfigurator configurator = 1;
+}
+
+message BareMetalWaitlistEntry {
+  string sku_name = 1;
+  string organization_name = 2;
+  int64 joined_at_unix = 3;
+  // The organization was told the configuration can be ordered again.
+  bool notified = 4;
+}
+
+message JoinBareMetalWaitlistRequest {
+  string organization_name = 1;
+  string sku_name = 2;
+}
+
+message JoinBareMetalWaitlistResponse {
+  BareMetalWaitlistEntry entry = 1;
+}
+
+message LeaveBareMetalWaitlistRequest {
+  string organization_name = 1;
+  string sku_name = 2;
+}
+
+message LeaveBareMetalWaitlistResponse {}
+
+message ListBareMetalWaitlistEntriesRequest {
+  string organization_name = 1;
+}
+
+message ListBareMetalWaitlistEntriesResponse {
+  repeated BareMetalWaitlistEntry entries = 1;
+}

@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package aes.baremetal.v1;
+
+import "aes/baremetal/v1/sales_types.proto";
+
+// BareMetalContractService shows each server's contract and payment schedule, ends service, and
+// controls the automatic renewal of servers prepaid the older way.
+service BareMetalContractService {
+  rpc ListBareMetalCommitments(ListBareMetalCommitmentsRequest) returns (ListBareMetalCommitmentsResponse);
+  rpc GetBareMetalCommitment(GetBareMetalCommitmentRequest) returns (GetBareMetalCommitmentResponse);
+  rpc ListBareMetalScheduleLines(ListBareMetalScheduleLinesRequest) returns (ListBareMetalScheduleLinesResponse);
+  // Shows what ending the service would cost and what happens to the server and its data, without
+  // changing anything.
+  rpc PreviewEndBareMetalService(PreviewEndBareMetalServiceRequest) returns (PreviewEndBareMetalServiceResponse);
+  rpc EndBareMetalService(EndBareMetalServiceRequest) returns (EndBareMetalServiceResponse);
+  // Withdraws a notice to end at the term end or month end, before that date.
+  rpc CancelEndBareMetalService(CancelEndBareMetalServiceRequest) returns (CancelEndBareMetalServiceResponse);
+  // Turns automatic renewal off for a server prepaid for a fixed number of months; it cannot be
+  // turned back on. With renewal off, the server switches to hourly billing when the prepaid term
+  // ends and can then be returned. A renewal is charged one day before the term ends; turning it off
+  // after that takes effect at the end of the term just renewed.
+  rpc SetBareMetalAutorenew(SetBareMetalAutorenewRequest) returns (SetBareMetalAutorenewResponse);
+}
+
+// When to end a contract.
+enum EndTiming {
+  END_TIMING_UNSPECIFIED = 0;
+  // At the end of the current term, or for a month-to-month contract at the end of the month.
+  END_TIMING_EARLIEST_WITHOUT_EXTRA_CHARGE = 1;
+  // Today. The rest of the term is owed.
+  END_TIMING_NOW = 2;
+}
+
+message ListBareMetalCommitmentsRequest {
+  string organization_name = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListBareMetalCommitmentsResponse {
+  repeated BareMetalCommitment commitments = 1;
+  string next_page_token = 2;
+}
+
+message GetBareMetalCommitmentRequest {
+  oneof target {
+    // bare-metal-commitments/{id}
+    string name = 1;
+    // The server's current contract: bare-metal-instances/{slug}.
+    string lease_name = 2;
+  }
+}
+
+message GetBareMetalCommitmentResponse {
+  BareMetalCommitment commitment = 1;
+}
+
+message ListBareMetalScheduleLinesRequest {
+  string commitment_name = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListBareMetalScheduleLinesResponse {
+  repeated BareMetalScheduleLine lines = 1;
+  string next_page_token = 2;
+}
+
+message PreviewEndBareMetalServiceRequest {
+  string commitment_name = 1;
+  EndTiming timing = 2;
+}
+
+message PreviewEndBareMetalServiceResponse {
+  EndKind end_kind = 1;
+  // The day the service ends, at 00:00 UTC on this date. When ending now it is the day of this
+  // preview, as an estimate: the service ends at the moment the end request is made, which is later
+  // than the preview.
+  string effective_date = 2;
+  // What remains owed after any prepayment, before tax.
+  int64 amount_owed_minor = 3;
+  int64 prepayment_applied_minor = 4;
+  int64 prepayment_refund_minor = 5;
+  string currency = 6;
+  // Ending now leaves an amount owed.
+  bool remainder_required = 7;
+  // For 12-month renewals: the last day to give notice for this term's end.
+  string notice_deadline_date = 8;
+  // An estimate of when the server is powered off and disconnected, not a guaranteed time. For a
+  // later end it is 00:00 UTC on the effective date. When ending now it is the time of this
+  // preview: the end request comes after it, and the power-off starts once that request has ended
+  // the service. Data stays on its disks until Metalhost erases them, which always happens before
+  // the machine is used again.
+  int64 power_off_at_unix = 9;
+  // A plain sentence the app shows as written.
+  string data_statement = 10;
+  int64 version = 11;
+}
+
+message EndBareMetalServiceRequest {
+  string commitment_name = 1;
+  EndTiming timing = 2;
+  int64 expected_version = 3;
+  // Must equal amount_owed_minor from the preview when an amount is owed; refused with
+  // REMAINDER_NOT_ACKNOWLEDGED otherwise.
+  int64 acknowledged_amount_minor = 4;
+  string idempotency_key = 5;
+}
+
+message EndBareMetalServiceResponse {
+  BareMetalCommitment commitment = 1;
+  // The invoice for what ending now leaves owed. Empty when nothing is owed now.
+  string final_invoice_name = 2;
+}
+
+message CancelEndBareMetalServiceRequest {
+  string commitment_name = 1;
+  int64 expected_version = 2;
+}
+
+message CancelEndBareMetalServiceResponse {
+  BareMetalCommitment commitment = 1;
+}
+
+message SetBareMetalAutorenewRequest {
+  // bare-metal-instances/{slug}
+  string lease_name = 1;
+  // Only false is accepted: automatic renewal can be turned off, never on.
+  bool autorenew = 2;
+}
+
+message SetBareMetalAutorenewResponse {
+  bool autorenew = 1;
+  // The current prepaid term ends at 00:00 UTC on this date.
+  string term_end_date = 2;
+  // The next term was already charged, so renewal stops at the end of that term.
+  bool next_term_already_charged = 3;
+}

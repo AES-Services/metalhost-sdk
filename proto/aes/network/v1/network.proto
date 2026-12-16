@@ -38,7 +38,10 @@ service NetworkService {
   rpc CreateNetwork(CreateNetworkRequest) returns (CreateNetworkResponse);
   rpc ListNetworks(ListNetworksRequest) returns (ListNetworksResponse);
   // CreateFirewallRule saves inbound/outbound Internet policy or explicit IPv4
-  // port forwarding. VM Internet switches remain separate from firewall rules.
+  // port forwarding. VM Internet switches remain separate from firewall rules:
+  // IPv6 Internet traffic a rule allows also needs the VM's
+  // allow_ipv6_internet (UpdateVmInternetPolicy), which starts on unless the
+  // VM was created private_only.
   rpc CreateFirewallRule(CreateFirewallRuleRequest) returns (CreateFirewallRuleResponse);
   rpc ListFirewallRules(ListFirewallRulesRequest) returns (ListFirewallRulesResponse);
   rpc DeleteFirewallRule(DeleteFirewallRuleRequest) returns (DeleteFirewallRuleResponse);
@@ -429,7 +432,9 @@ message VmInternetPolicy {
   // IPv4 connections remain allowed when this is false.
   bool allow_outbound_internet = 2;
   // Allows IPv6 internet traffic, still subject to outbound and firewall policy.
-  // Disabling this does not remove IPv6 addresses or authorized VPC connectivity.
+  // Starts on, unless the VM was created private_only: inbound IPv6 from the
+  // Internet needs both this and a firewall rule allowing it. Disabling this does not remove IPv6 addresses
+  // or authorized VPC connectivity.
   bool allow_ipv6_internet = 3;
   int64 generation = 4;
   // Last independently verified enforcement generation; may lag generation.
@@ -520,7 +525,10 @@ message AttachVpcSubnetResponse {
 message DetachVpcDatacenterRequest {
   string vpc_name = 1;
   string datacenter_name = 2;
-  // Required current generation from GetVpc's matching location membership.
+  // Required: the generation GetVpc returned for this location. A value newer
+  // than the location's current generation is ABORTED. An older one is
+  // accepted, as policy revisions advance the generation without affecting a
+  // detach; the location must still be unused when the request is accepted.
   int64 expected_generation = 3;
   // Required UUID; retry uncertain results with identical input and this ID.
   string request_id = 4;
@@ -609,8 +617,8 @@ message PortMapping {
   int32 end_port = 4;
 }
 
-// PublicIp is a customer-allocated public IPv4 reserved for a tenant VM from the datacenter's
-// public IP pool.
+// PublicIp is a customer allocation from its datacenter's public IPv4 pool.
+// Platform infrastructure and shared egress addresses are not public IP resources.
 message PublicIp {
   // Resource name `projects/{project}/public-ips/{id}`.
   string name = 1;
@@ -619,9 +627,12 @@ message PublicIp {
   string datacenter_name = 4;
   // VM the IP routes to (`virtual-machines/{id}`).
   string target_vm = 5;
-  // The assigned address. Empty string while ALLOCATING.
+  // The assigned address. May already be set while ALLOCATING; address
+  // presence alone does not establish allocation readiness.
   string ip_address = 6;
-  // ALLOCATING / ACTIVE / DELETING / DELETED.
+  // ALLOCATING / ACTIVE / DELETING / DELETED. Allocation lifecycle, independent
+  // of VM runtime or load balancer/backend health. DELETING includes retained
+  // load balancer allocations awaiting managed teardown.
   string state = 7;
   repeated PortMapping ports = 8;
   int64 create_time_unix = 9;
@@ -633,8 +644,26 @@ message PublicIp {
   // Current or removing attachment. Absent when detached; not proof of readiness.
   PublicIpBinding binding = 14;
   // Kept when removed from its VM or when the VM is deleted. False for an
-  // address added to a VM as new, which is released with it.
+  // address added to a VM as new, which is released with it. Always false for
+  // load-balancer-owned addresses; those follow managed load balancer teardown.
   bool reserved = 15;
+  // Explicit usage, including ownership retained during attachment/removal.
+  PublicIpUsageType usage_type = 16;
+  // Owning load balancer resource name. Empty for VM and unassigned addresses.
+  // Use GetLoadBalancer/DeleteLoadBalancer for this owner; ordinary public-IP
+  // attach, detach and release actions are not allowed for managed addresses.
+  string target_lb = 17;
+  // Current owner's name: a load balancer's display name or a VM's hostname.
+  // Empty when unassigned or unavailable. Use target_vm or target_lb as the
+  // resource identity/link and name fallback.
+  string owner_display_name = 18;
+}
+
+enum PublicIpUsageType {
+  PUBLIC_IP_USAGE_TYPE_UNSPECIFIED = 0;
+  PUBLIC_IP_USAGE_TYPE_UNASSIGNED = 1;
+  PUBLIC_IP_USAGE_TYPE_VM = 2;
+  PUBLIC_IP_USAGE_TYPE_LOAD_BALANCER = 3;
 }
 
 message PublicIpBinding {
@@ -654,8 +683,15 @@ message ListPublicIpsRequest {
   // Optional home-datacenter filter; addresses cannot move between datacenters.
   string datacenter_name = 2;
   int32 page_size = 3;
-  // Opaque cursor; keep project and datacenter filters unchanged between pages.
+  // Opaque cursor; keep project, datacenter, inclusion and usage filters
+  // unchanged between pages.
   string page_token = 4;
+  // Opt into the unified inventory, including load balancer allocations.
+  // Defaults to false to preserve existing clients' VM/reservation-only view.
+  bool include_load_balancers = 5;
+  // Optional usage filter. UNSPECIFIED returns all included usage types.
+  // LOAD_BALANCER requires include_load_balancers=true.
+  PublicIpUsageType usage_type = 6;
 }
 message ListPublicIpsResponse {
   // Ordered by resource name. Released addresses are excluded.
@@ -738,6 +774,9 @@ message FirewallRule {
   // automatically open SSH, HTTP, or HTTPS; customer-created rules leave it false.
   bool is_default = 15;
   // Empty preserves legacy family inference; otherwise ipv4, ipv6, or both.
+  // IPv6 Internet traffic is admitted only while the VM's internet policy
+  // has allow_ipv6_internet set (it starts on unless the VM was created
+  // private_only); VPC traffic does not need it.
   string ip_family = 16;
   // allow (default) or deny. Lower nonzero priorities win; deny wins ties.
   string action = 17;
@@ -782,6 +821,9 @@ message CreateFirewallRuleResponse {
 }
 
 message ListFirewallRulesRequest {
+  // Project to list. Defaults to the credential's default project, or to
+  // target_vm's project when target_vm is set; naming a different project
+  // than target_vm's is INVALID_ARGUMENT.
   string project_name = 1;
   // Optional: filter to rules on this VM.
   string target_vm = 2;
@@ -988,6 +1030,9 @@ message GetVmPublicAccessRequest {
   string target_vm = 2;
 }
 message GetVmPublicAccessResponse {
+  // Opaque revision of attached IPv4 ownership, bindings and modes. Supply this
+  // as StopVirtualMachine.expected_public_ipv4_etag when confirming release.
+  string ipv4_etag = 9;
   repeated VmPublicIpv4 ipv4 = 1;
   string ipv6_prefix = 2;
   bool allow_outbound_internet = 3;

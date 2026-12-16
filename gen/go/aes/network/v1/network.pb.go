@@ -22,6 +22,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type PublicIpUsageType int32
+
+const (
+	PublicIpUsageType_PUBLIC_IP_USAGE_TYPE_UNSPECIFIED   PublicIpUsageType = 0
+	PublicIpUsageType_PUBLIC_IP_USAGE_TYPE_UNASSIGNED    PublicIpUsageType = 1
+	PublicIpUsageType_PUBLIC_IP_USAGE_TYPE_VM            PublicIpUsageType = 2
+	PublicIpUsageType_PUBLIC_IP_USAGE_TYPE_LOAD_BALANCER PublicIpUsageType = 3
+)
+
+// Enum value maps for PublicIpUsageType.
+var (
+	PublicIpUsageType_name = map[int32]string{
+		0: "PUBLIC_IP_USAGE_TYPE_UNSPECIFIED",
+		1: "PUBLIC_IP_USAGE_TYPE_UNASSIGNED",
+		2: "PUBLIC_IP_USAGE_TYPE_VM",
+		3: "PUBLIC_IP_USAGE_TYPE_LOAD_BALANCER",
+	}
+	PublicIpUsageType_value = map[string]int32{
+		"PUBLIC_IP_USAGE_TYPE_UNSPECIFIED":   0,
+		"PUBLIC_IP_USAGE_TYPE_UNASSIGNED":    1,
+		"PUBLIC_IP_USAGE_TYPE_VM":            2,
+		"PUBLIC_IP_USAGE_TYPE_LOAD_BALANCER": 3,
+	}
+)
+
+func (x PublicIpUsageType) Enum() *PublicIpUsageType {
+	p := new(PublicIpUsageType)
+	*p = x
+	return p
+}
+
+func (x PublicIpUsageType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PublicIpUsageType) Descriptor() protoreflect.EnumDescriptor {
+	return file_aes_network_v1_network_proto_enumTypes[0].Descriptor()
+}
+
+func (PublicIpUsageType) Type() protoreflect.EnumType {
+	return &file_aes_network_v1_network_proto_enumTypes[0]
+}
+
+func (x PublicIpUsageType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PublicIpUsageType.Descriptor instead.
+func (PublicIpUsageType) EnumDescriptor() ([]byte, []int) {
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{0}
+}
+
 // How a public IPv4 reaches the VM.
 type VmPublicIpv4Mode int32
 
@@ -58,11 +110,11 @@ func (x VmPublicIpv4Mode) String() string {
 }
 
 func (VmPublicIpv4Mode) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_network_v1_network_proto_enumTypes[0].Descriptor()
+	return file_aes_network_v1_network_proto_enumTypes[1].Descriptor()
 }
 
 func (VmPublicIpv4Mode) Type() protoreflect.EnumType {
-	return &file_aes_network_v1_network_proto_enumTypes[0]
+	return &file_aes_network_v1_network_proto_enumTypes[1]
 }
 
 func (x VmPublicIpv4Mode) Number() protoreflect.EnumNumber {
@@ -71,7 +123,7 @@ func (x VmPublicIpv4Mode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use VmPublicIpv4Mode.Descriptor instead.
 func (VmPublicIpv4Mode) EnumDescriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{0}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{1}
 }
 
 // Whether a dedicated address is configured in the guest.
@@ -128,11 +180,11 @@ func (x VmPublicIpv4GuestStatus) String() string {
 }
 
 func (VmPublicIpv4GuestStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_network_v1_network_proto_enumTypes[1].Descriptor()
+	return file_aes_network_v1_network_proto_enumTypes[2].Descriptor()
 }
 
 func (VmPublicIpv4GuestStatus) Type() protoreflect.EnumType {
-	return &file_aes_network_v1_network_proto_enumTypes[1]
+	return &file_aes_network_v1_network_proto_enumTypes[2]
 }
 
 func (x VmPublicIpv4GuestStatus) Number() protoreflect.EnumNumber {
@@ -141,7 +193,7 @@ func (x VmPublicIpv4GuestStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use VmPublicIpv4GuestStatus.Descriptor instead.
 func (VmPublicIpv4GuestStatus) EnumDescriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{1}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{2}
 }
 
 type VpcDatacenterMembership struct {
@@ -3319,7 +3371,9 @@ type VmInternetPolicy struct {
 	// IPv4 connections remain allowed when this is false.
 	AllowOutboundInternet bool `protobuf:"varint,2,opt,name=allow_outbound_internet,json=allowOutboundInternet,proto3" json:"allow_outbound_internet,omitempty"`
 	// Allows IPv6 internet traffic, still subject to outbound and firewall policy.
-	// Disabling this does not remove IPv6 addresses or authorized VPC connectivity.
+	// Starts on, unless the VM was created private_only: inbound IPv6 from the
+	// Internet needs both this and a firewall rule allowing it. Disabling this does not remove IPv6 addresses
+	// or authorized VPC connectivity.
 	AllowIpv6Internet bool  `protobuf:"varint,3,opt,name=allow_ipv6_internet,json=allowIpv6Internet,proto3" json:"allow_ipv6_internet,omitempty"`
 	Generation        int64 `protobuf:"varint,4,opt,name=generation,proto3" json:"generation,omitempty"`
 	// Last independently verified enforcement generation; may lag generation.
@@ -3932,7 +3986,10 @@ type DetachVpcDatacenterRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	VpcName        string                 `protobuf:"bytes,1,opt,name=vpc_name,json=vpcName,proto3" json:"vpc_name,omitempty"`
 	DatacenterName string                 `protobuf:"bytes,2,opt,name=datacenter_name,json=datacenterName,proto3" json:"datacenter_name,omitempty"`
-	// Required current generation from GetVpc's matching location membership.
+	// Required: the generation GetVpc returned for this location. A value newer
+	// than the location's current generation is ABORTED. An older one is
+	// accepted, as policy revisions advance the generation without affecting a
+	// detach; the location must still be unused when the request is accepted.
 	ExpectedGeneration int64 `protobuf:"varint,3,opt,name=expected_generation,json=expectedGeneration,proto3" json:"expected_generation,omitempty"`
 	// Required UUID; retry uncertain results with identical input and this ID.
 	RequestId string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -4440,8 +4497,8 @@ func (x *PortMapping) GetEndPort() int32 {
 	return 0
 }
 
-// PublicIp is a customer-allocated public IPv4 reserved for a tenant VM from the datacenter's
-// public IP pool.
+// PublicIp is a customer allocation from its datacenter's public IPv4 pool.
+// Platform infrastructure and shared egress addresses are not public IP resources.
 type PublicIp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Resource name `projects/{project}/public-ips/{id}`.
@@ -4451,9 +4508,12 @@ type PublicIp struct {
 	DatacenterName string `protobuf:"bytes,4,opt,name=datacenter_name,json=datacenterName,proto3" json:"datacenter_name,omitempty"`
 	// VM the IP routes to (`virtual-machines/{id}`).
 	TargetVm string `protobuf:"bytes,5,opt,name=target_vm,json=targetVm,proto3" json:"target_vm,omitempty"`
-	// The assigned address. Empty string while ALLOCATING.
+	// The assigned address. May already be set while ALLOCATING; address
+	// presence alone does not establish allocation readiness.
 	IpAddress string `protobuf:"bytes,6,opt,name=ip_address,json=ipAddress,proto3" json:"ip_address,omitempty"`
-	// ALLOCATING / ACTIVE / DELETING / DELETED.
+	// ALLOCATING / ACTIVE / DELETING / DELETED. Allocation lifecycle, independent
+	// of VM runtime or load balancer/backend health. DELETING includes retained
+	// load balancer allocations awaiting managed teardown.
 	State          string            `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"`
 	Ports          []*PortMapping    `protobuf:"bytes,8,rep,name=ports,proto3" json:"ports,omitempty"`
 	CreateTimeUnix int64             `protobuf:"varint,9,opt,name=create_time_unix,json=createTimeUnix,proto3" json:"create_time_unix,omitempty"`
@@ -4465,10 +4525,21 @@ type PublicIp struct {
 	// Current or removing attachment. Absent when detached; not proof of readiness.
 	Binding *PublicIpBinding `protobuf:"bytes,14,opt,name=binding,proto3" json:"binding,omitempty"`
 	// Kept when removed from its VM or when the VM is deleted. False for an
-	// address added to a VM as new, which is released with it.
-	Reserved      bool `protobuf:"varint,15,opt,name=reserved,proto3" json:"reserved,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// address added to a VM as new, which is released with it. Always false for
+	// load-balancer-owned addresses; those follow managed load balancer teardown.
+	Reserved bool `protobuf:"varint,15,opt,name=reserved,proto3" json:"reserved,omitempty"`
+	// Explicit usage, including ownership retained during attachment/removal.
+	UsageType PublicIpUsageType `protobuf:"varint,16,opt,name=usage_type,json=usageType,proto3,enum=aes.network.v1.PublicIpUsageType" json:"usage_type,omitempty"`
+	// Owning load balancer resource name. Empty for VM and unassigned addresses.
+	// Use GetLoadBalancer/DeleteLoadBalancer for this owner; ordinary public-IP
+	// attach, detach and release actions are not allowed for managed addresses.
+	TargetLb string `protobuf:"bytes,17,opt,name=target_lb,json=targetLb,proto3" json:"target_lb,omitempty"`
+	// Current owner's name: a load balancer's display name or a VM's hostname.
+	// Empty when unassigned or unavailable. Use target_vm or target_lb as the
+	// resource identity/link and name fallback.
+	OwnerDisplayName string `protobuf:"bytes,18,opt,name=owner_display_name,json=ownerDisplayName,proto3" json:"owner_display_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *PublicIp) Reset() {
@@ -4604,6 +4675,27 @@ func (x *PublicIp) GetReserved() bool {
 		return x.Reserved
 	}
 	return false
+}
+
+func (x *PublicIp) GetUsageType() PublicIpUsageType {
+	if x != nil {
+		return x.UsageType
+	}
+	return PublicIpUsageType_PUBLIC_IP_USAGE_TYPE_UNSPECIFIED
+}
+
+func (x *PublicIp) GetTargetLb() string {
+	if x != nil {
+		return x.TargetLb
+	}
+	return ""
+}
+
+func (x *PublicIp) GetOwnerDisplayName() string {
+	if x != nil {
+		return x.OwnerDisplayName
+	}
+	return ""
 }
 
 type PublicIpBinding struct {
@@ -4786,8 +4878,15 @@ type ListPublicIpsRequest struct {
 	// Optional home-datacenter filter; addresses cannot move between datacenters.
 	DatacenterName string `protobuf:"bytes,2,opt,name=datacenter_name,json=datacenterName,proto3" json:"datacenter_name,omitempty"`
 	PageSize       int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// Opaque cursor; keep project and datacenter filters unchanged between pages.
-	PageToken     string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Opaque cursor; keep project, datacenter, inclusion and usage filters
+	// unchanged between pages.
+	PageToken string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Opt into the unified inventory, including load balancer allocations.
+	// Defaults to false to preserve existing clients' VM/reservation-only view.
+	IncludeLoadBalancers bool `protobuf:"varint,5,opt,name=include_load_balancers,json=includeLoadBalancers,proto3" json:"include_load_balancers,omitempty"`
+	// Optional usage filter. UNSPECIFIED returns all included usage types.
+	// LOAD_BALANCER requires include_load_balancers=true.
+	UsageType     PublicIpUsageType `protobuf:"varint,6,opt,name=usage_type,json=usageType,proto3,enum=aes.network.v1.PublicIpUsageType" json:"usage_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4848,6 +4947,20 @@ func (x *ListPublicIpsRequest) GetPageToken() string {
 		return x.PageToken
 	}
 	return ""
+}
+
+func (x *ListPublicIpsRequest) GetIncludeLoadBalancers() bool {
+	if x != nil {
+		return x.IncludeLoadBalancers
+	}
+	return false
+}
+
+func (x *ListPublicIpsRequest) GetUsageType() PublicIpUsageType {
+	if x != nil {
+		return x.UsageType
+	}
+	return PublicIpUsageType_PUBLIC_IP_USAGE_TYPE_UNSPECIFIED
 }
 
 type ListPublicIpsResponse struct {
@@ -5437,6 +5550,9 @@ type FirewallRule struct {
 	// automatically open SSH, HTTP, or HTTPS; customer-created rules leave it false.
 	IsDefault bool `protobuf:"varint,15,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
 	// Empty preserves legacy family inference; otherwise ipv4, ipv6, or both.
+	// IPv6 Internet traffic is admitted only while the VM's internet policy
+	// has allow_ipv6_internet set (it starts on unless the VM was created
+	// private_only); VPC traffic does not need it.
 	IpFamily string `protobuf:"bytes,16,opt,name=ip_family,json=ipFamily,proto3" json:"ip_family,omitempty"`
 	// allow (default) or deny. Lower nonzero priorities win; deny wins ties.
 	Action   string `protobuf:"bytes,17,opt,name=action,proto3" json:"action,omitempty"`
@@ -5859,8 +5975,11 @@ func (x *CreateFirewallRuleResponse) GetOperationName() string {
 }
 
 type ListFirewallRulesRequest struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	ProjectName string                 `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Project to list. Defaults to the credential's default project, or to
+	// target_vm's project when target_vm is set; naming a different project
+	// than target_vm's is INVALID_ARGUMENT.
+	ProjectName string `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
 	// Optional: filter to rules on this VM.
 	TargetVm      string `protobuf:"bytes,2,opt,name=target_vm,json=targetVm,proto3" json:"target_vm,omitempty"`
 	PageSize      int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -7338,12 +7457,15 @@ func (x *GetVmPublicAccessRequest) GetTargetVm() string {
 }
 
 type GetVmPublicAccessResponse struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	Ipv4                  []*VmPublicIpv4        `protobuf:"bytes,1,rep,name=ipv4,proto3" json:"ipv4,omitempty"`
-	Ipv6Prefix            string                 `protobuf:"bytes,2,opt,name=ipv6_prefix,json=ipv6Prefix,proto3" json:"ipv6_prefix,omitempty"`
-	AllowOutboundInternet bool                   `protobuf:"varint,3,opt,name=allow_outbound_internet,json=allowOutboundInternet,proto3" json:"allow_outbound_internet,omitempty"`
-	AllowIpv6Internet     bool                   `protobuf:"varint,4,opt,name=allow_ipv6_internet,json=allowIpv6Internet,proto3" json:"allow_ipv6_internet,omitempty"`
-	FirewallRuleCount     int32                  `protobuf:"varint,5,opt,name=firewall_rule_count,json=firewallRuleCount,proto3" json:"firewall_rule_count,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Opaque revision of attached IPv4 ownership, bindings and modes. Supply this
+	// as StopVirtualMachine.expected_public_ipv4_etag when confirming release.
+	Ipv4Etag              string          `protobuf:"bytes,9,opt,name=ipv4_etag,json=ipv4Etag,proto3" json:"ipv4_etag,omitempty"`
+	Ipv4                  []*VmPublicIpv4 `protobuf:"bytes,1,rep,name=ipv4,proto3" json:"ipv4,omitempty"`
+	Ipv6Prefix            string          `protobuf:"bytes,2,opt,name=ipv6_prefix,json=ipv6Prefix,proto3" json:"ipv6_prefix,omitempty"`
+	AllowOutboundInternet bool            `protobuf:"varint,3,opt,name=allow_outbound_internet,json=allowOutboundInternet,proto3" json:"allow_outbound_internet,omitempty"`
+	AllowIpv6Internet     bool            `protobuf:"varint,4,opt,name=allow_ipv6_internet,json=allowIpv6Internet,proto3" json:"allow_ipv6_internet,omitempty"`
+	FirewallRuleCount     int32           `protobuf:"varint,5,opt,name=firewall_rule_count,json=firewallRuleCount,proto3" json:"firewall_rule_count,omitempty"`
 	// Maximum public IPv4 addresses on this VM.
 	MaxIpv4 int32 `protobuf:"varint,6,opt,name=max_ipv4,json=maxIpv4,proto3" json:"max_ipv4,omitempty"`
 	// False for a private-only VM.
@@ -7382,6 +7504,13 @@ func (x *GetVmPublicAccessResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetVmPublicAccessResponse.ProtoReflect.Descriptor instead.
 func (*GetVmPublicAccessResponse) Descriptor() ([]byte, []int) {
 	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *GetVmPublicAccessResponse) GetIpv4Etag() string {
+	if x != nil {
+		return x.Ipv4Etag
+	}
+	return ""
 }
 
 func (x *GetVmPublicAccessResponse) GetIpv4() []*VmPublicIpv4 {
@@ -8207,7 +8336,7 @@ const file_aes_network_v1_network_proto_rawDesc = "" +
 	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12\x1f\n" +
 	"\vtarget_port\x18\x03 \x01(\x05R\n" +
 	"targetPort\x12\x19\n" +
-	"\bend_port\x18\x04 \x01(\x05R\aendPort\"\xe3\x05\n" +
+	"\bend_port\x18\x04 \x01(\x05R\aendPort\"\xf0\x06\n" +
 	"\bPublicIp\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12!\n" +
@@ -8227,7 +8356,11 @@ const file_aes_network_v1_network_proto_rawDesc = "" +
 	"generation\x18\r \x01(\x03R\n" +
 	"generation\x129\n" +
 	"\abinding\x18\x0e \x01(\v2\x1f.aes.network.v1.PublicIpBindingR\abinding\x12\x1a\n" +
-	"\breserved\x18\x0f \x01(\bR\breserved\x1a9\n" +
+	"\breserved\x18\x0f \x01(\bR\breserved\x12@\n" +
+	"\n" +
+	"usage_type\x18\x10 \x01(\x0e2!.aes.network.v1.PublicIpUsageTypeR\tusageType\x12\x1b\n" +
+	"\ttarget_lb\x18\x11 \x01(\tR\btargetLb\x12,\n" +
+	"\x12owner_display_name\x18\x12 \x01(\tR\x10ownerDisplayName\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +
@@ -8246,13 +8379,16 @@ const file_aes_network_v1_network_proto_rawDesc = "" +
 	"\x12GetPublicIpRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"L\n" +
 	"\x13GetPublicIpResponse\x125\n" +
-	"\tpublic_ip\x18\x01 \x01(\v2\x18.aes.network.v1.PublicIpR\bpublicIp\"\x9e\x01\n" +
+	"\tpublic_ip\x18\x01 \x01(\v2\x18.aes.network.v1.PublicIpR\bpublicIp\"\x96\x02\n" +
 	"\x14ListPublicIpsRequest\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12'\n" +
 	"\x0fdatacenter_name\x18\x02 \x01(\tR\x0edatacenterName\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tR\tpageToken\"x\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\x124\n" +
+	"\x16include_load_balancers\x18\x05 \x01(\bR\x14includeLoadBalancers\x12@\n" +
+	"\n" +
+	"usage_type\x18\x06 \x01(\x0e2!.aes.network.v1.PublicIpUsageTypeR\tusageType\"x\n" +
 	"\x15ListPublicIpsResponse\x127\n" +
 	"\n" +
 	"public_ips\x18\x01 \x03(\v2\x18.aes.network.v1.PublicIpR\tpublicIps\x12&\n" +
@@ -8484,8 +8620,9 @@ const file_aes_network_v1_network_proto_rawDesc = "" +
 	"\rguest_command\x18\t \x01(\tR\fguestCommand\"Z\n" +
 	"\x18GetVmPublicAccessRequest\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12\x1b\n" +
-	"\ttarget_vm\x18\x02 \x01(\tR\btargetVm\"\xfc\x02\n" +
-	"\x19GetVmPublicAccessResponse\x120\n" +
+	"\ttarget_vm\x18\x02 \x01(\tR\btargetVm\"\x99\x03\n" +
+	"\x19GetVmPublicAccessResponse\x12\x1b\n" +
+	"\tipv4_etag\x18\t \x01(\tR\bipv4Etag\x120\n" +
 	"\x04ipv4\x18\x01 \x03(\v2\x1c.aes.network.v1.VmPublicIpv4R\x04ipv4\x12\x1f\n" +
 	"\vipv6_prefix\x18\x02 \x01(\tR\n" +
 	"ipv6Prefix\x126\n" +
@@ -8524,7 +8661,12 @@ const file_aes_network_v1_network_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x06 \x01(\tR\trequestId\"C\n" +
 	"\x1aUpdateVmPublicIpv4Response\x12%\n" +
-	"\x0eoperation_name\x18\x01 \x01(\tR\roperationName*z\n" +
+	"\x0eoperation_name\x18\x01 \x01(\tR\roperationName*\xa3\x01\n" +
+	"\x11PublicIpUsageType\x12$\n" +
+	" PUBLIC_IP_USAGE_TYPE_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fPUBLIC_IP_USAGE_TYPE_UNASSIGNED\x10\x01\x12\x1b\n" +
+	"\x17PUBLIC_IP_USAGE_TYPE_VM\x10\x02\x12&\n" +
+	"\"PUBLIC_IP_USAGE_TYPE_LOAD_BALANCER\x10\x03*z\n" +
 	"\x10VmPublicIpv4Mode\x12#\n" +
 	"\x1fVM_PUBLIC_IPV4_MODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aVM_PUBLIC_IPV4_MODE_SHARED\x10\x01\x12!\n" +
@@ -8597,306 +8739,309 @@ func file_aes_network_v1_network_proto_rawDescGZIP() []byte {
 	return file_aes_network_v1_network_proto_rawDescData
 }
 
-var file_aes_network_v1_network_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_aes_network_v1_network_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_aes_network_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 125)
 var file_aes_network_v1_network_proto_goTypes = []any{
-	(VmPublicIpv4Mode)(0),                     // 0: aes.network.v1.VmPublicIpv4Mode
-	(VmPublicIpv4GuestStatus)(0),              // 1: aes.network.v1.VmPublicIpv4GuestStatus
-	(*VpcDatacenterMembership)(nil),           // 2: aes.network.v1.VpcDatacenterMembership
-	(*Vpc)(nil),                               // 3: aes.network.v1.Vpc
-	(*VpcSubnet)(nil),                         // 4: aes.network.v1.VpcSubnet
-	(*CreateVpcRequest)(nil),                  // 5: aes.network.v1.CreateVpcRequest
-	(*CreateVpcResponse)(nil),                 // 6: aes.network.v1.CreateVpcResponse
-	(*CreateVpcSubnetRequest)(nil),            // 7: aes.network.v1.CreateVpcSubnetRequest
-	(*CreateVpcSubnetResponse)(nil),           // 8: aes.network.v1.CreateVpcSubnetResponse
-	(*ListVpcsRequest)(nil),                   // 9: aes.network.v1.ListVpcsRequest
-	(*ListVpcsResponse)(nil),                  // 10: aes.network.v1.ListVpcsResponse
-	(*GetVpcRequest)(nil),                     // 11: aes.network.v1.GetVpcRequest
-	(*GetVpcResponse)(nil),                    // 12: aes.network.v1.GetVpcResponse
-	(*ListVpcSubnetsRequest)(nil),             // 13: aes.network.v1.ListVpcSubnetsRequest
-	(*ListVpcSubnetsResponse)(nil),            // 14: aes.network.v1.ListVpcSubnetsResponse
-	(*GetVpcSubnetRequest)(nil),               // 15: aes.network.v1.GetVpcSubnetRequest
-	(*GetVpcSubnetResponse)(nil),              // 16: aes.network.v1.GetVpcSubnetResponse
-	(*UpdateVpcRequest)(nil),                  // 17: aes.network.v1.UpdateVpcRequest
-	(*UpdateVpcResponse)(nil),                 // 18: aes.network.v1.UpdateVpcResponse
-	(*UpdateVpcSubnetRequest)(nil),            // 19: aes.network.v1.UpdateVpcSubnetRequest
-	(*UpdateVpcSubnetResponse)(nil),           // 20: aes.network.v1.UpdateVpcSubnetResponse
-	(*DeleteVpcRequest)(nil),                  // 21: aes.network.v1.DeleteVpcRequest
-	(*DeleteVpcResponse)(nil),                 // 22: aes.network.v1.DeleteVpcResponse
-	(*DeleteVpcSubnetRequest)(nil),            // 23: aes.network.v1.DeleteVpcSubnetRequest
-	(*DeleteVpcSubnetResponse)(nil),           // 24: aes.network.v1.DeleteVpcSubnetResponse
-	(*RemoveVmIpv4AliasRequest)(nil),          // 25: aes.network.v1.RemoveVmIpv4AliasRequest
-	(*RemoveVmIpv4AliasResponse)(nil),         // 26: aes.network.v1.RemoveVmIpv4AliasResponse
-	(*VmNetworkAddress)(nil),                  // 27: aes.network.v1.VmNetworkAddress
-	(*VmNetworkInterface)(nil),                // 28: aes.network.v1.VmNetworkInterface
-	(*VpcNetworkReconciliationStatus)(nil),    // 29: aes.network.v1.VpcNetworkReconciliationStatus
-	(*GetVmNetworkInterfacesRequest)(nil),     // 30: aes.network.v1.GetVmNetworkInterfacesRequest
-	(*GetVmNetworkInterfacesResponse)(nil),    // 31: aes.network.v1.GetVmNetworkInterfacesResponse
-	(*AddVmIpv4AliasRequest)(nil),             // 32: aes.network.v1.AddVmIpv4AliasRequest
-	(*AddVmIpv4AliasResponse)(nil),            // 33: aes.network.v1.AddVmIpv4AliasResponse
-	(*SetVmDefaultPublicIpRequest)(nil),       // 34: aes.network.v1.SetVmDefaultPublicIpRequest
-	(*SetVmDefaultPublicIpResponse)(nil),      // 35: aes.network.v1.SetVmDefaultPublicIpResponse
-	(*LoadBalancerHealthCheck)(nil),           // 36: aes.network.v1.LoadBalancerHealthCheck
-	(*LoadBalancerListener)(nil),              // 37: aes.network.v1.LoadBalancerListener
-	(*LoadBalancer)(nil),                      // 38: aes.network.v1.LoadBalancer
-	(*LoadBalancerBackendHealth)(nil),         // 39: aes.network.v1.LoadBalancerBackendHealth
-	(*CreateLoadBalancerRequest)(nil),         // 40: aes.network.v1.CreateLoadBalancerRequest
-	(*CreateLoadBalancerResponse)(nil),        // 41: aes.network.v1.CreateLoadBalancerResponse
-	(*GetLoadBalancerRequest)(nil),            // 42: aes.network.v1.GetLoadBalancerRequest
-	(*GetLoadBalancerResponse)(nil),           // 43: aes.network.v1.GetLoadBalancerResponse
-	(*ListLoadBalancersRequest)(nil),          // 44: aes.network.v1.ListLoadBalancersRequest
-	(*ListLoadBalancersResponse)(nil),         // 45: aes.network.v1.ListLoadBalancersResponse
-	(*UpdateLoadBalancerRequest)(nil),         // 46: aes.network.v1.UpdateLoadBalancerRequest
-	(*UpdateLoadBalancerResponse)(nil),        // 47: aes.network.v1.UpdateLoadBalancerResponse
-	(*DeleteLoadBalancerRequest)(nil),         // 48: aes.network.v1.DeleteLoadBalancerRequest
-	(*DeleteLoadBalancerResponse)(nil),        // 49: aes.network.v1.DeleteLoadBalancerResponse
-	(*VmInternetPolicy)(nil),                  // 50: aes.network.v1.VmInternetPolicy
-	(*GetVmInternetPolicyRequest)(nil),        // 51: aes.network.v1.GetVmInternetPolicyRequest
-	(*GetVmInternetPolicyResponse)(nil),       // 52: aes.network.v1.GetVmInternetPolicyResponse
-	(*UpdateVmInternetPolicyRequest)(nil),     // 53: aes.network.v1.UpdateVmInternetPolicyRequest
-	(*UpdateVmInternetPolicyResponse)(nil),    // 54: aes.network.v1.UpdateVmInternetPolicyResponse
-	(*Network)(nil),                           // 55: aes.network.v1.Network
-	(*AttachVpcSubnetRequest)(nil),            // 56: aes.network.v1.AttachVpcSubnetRequest
-	(*AttachVpcSubnetResponse)(nil),           // 57: aes.network.v1.AttachVpcSubnetResponse
-	(*DetachVpcDatacenterRequest)(nil),        // 58: aes.network.v1.DetachVpcDatacenterRequest
-	(*DetachVpcDatacenterResponse)(nil),       // 59: aes.network.v1.DetachVpcDatacenterResponse
-	(*CreateNetworkRequest)(nil),              // 60: aes.network.v1.CreateNetworkRequest
-	(*CreateNetworkResponse)(nil),             // 61: aes.network.v1.CreateNetworkResponse
-	(*ListNetworksRequest)(nil),               // 62: aes.network.v1.ListNetworksRequest
-	(*ListNetworksResponse)(nil),              // 63: aes.network.v1.ListNetworksResponse
-	(*PortMapping)(nil),                       // 64: aes.network.v1.PortMapping
-	(*PublicIp)(nil),                          // 65: aes.network.v1.PublicIp
-	(*PublicIpBinding)(nil),                   // 66: aes.network.v1.PublicIpBinding
-	(*GetPublicIpRequest)(nil),                // 67: aes.network.v1.GetPublicIpRequest
-	(*GetPublicIpResponse)(nil),               // 68: aes.network.v1.GetPublicIpResponse
-	(*ListPublicIpsRequest)(nil),              // 69: aes.network.v1.ListPublicIpsRequest
-	(*ListPublicIpsResponse)(nil),             // 70: aes.network.v1.ListPublicIpsResponse
-	(*ReservePublicIpRequest)(nil),            // 71: aes.network.v1.ReservePublicIpRequest
-	(*ReservePublicIpResponse)(nil),           // 72: aes.network.v1.ReservePublicIpResponse
-	(*AttachPublicIpRequest)(nil),             // 73: aes.network.v1.AttachPublicIpRequest
-	(*AttachPublicIpResponse)(nil),            // 74: aes.network.v1.AttachPublicIpResponse
-	(*DetachPublicIpRequest)(nil),             // 75: aes.network.v1.DetachPublicIpRequest
-	(*DetachPublicIpResponse)(nil),            // 76: aes.network.v1.DetachPublicIpResponse
-	(*ReleasePublicIpRequest)(nil),            // 77: aes.network.v1.ReleasePublicIpRequest
-	(*ReleasePublicIpResponse)(nil),           // 78: aes.network.v1.ReleasePublicIpResponse
-	(*FirewallRule)(nil),                      // 79: aes.network.v1.FirewallRule
-	(*CreateFirewallRuleRequest)(nil),         // 80: aes.network.v1.CreateFirewallRuleRequest
-	(*CreateFirewallRuleResponse)(nil),        // 81: aes.network.v1.CreateFirewallRuleResponse
-	(*ListFirewallRulesRequest)(nil),          // 82: aes.network.v1.ListFirewallRulesRequest
-	(*ListFirewallRulesResponse)(nil),         // 83: aes.network.v1.ListFirewallRulesResponse
-	(*DeleteFirewallRuleRequest)(nil),         // 84: aes.network.v1.DeleteFirewallRuleRequest
-	(*DeleteFirewallRuleResponse)(nil),        // 85: aes.network.v1.DeleteFirewallRuleResponse
-	(*SecurityGroup)(nil),                     // 86: aes.network.v1.SecurityGroup
-	(*SecurityGroupRule)(nil),                 // 87: aes.network.v1.SecurityGroupRule
-	(*CreateSecurityGroupRequest)(nil),        // 88: aes.network.v1.CreateSecurityGroupRequest
-	(*CreateSecurityGroupResponse)(nil),       // 89: aes.network.v1.CreateSecurityGroupResponse
-	(*GetSecurityGroupRequest)(nil),           // 90: aes.network.v1.GetSecurityGroupRequest
-	(*GetSecurityGroupResponse)(nil),          // 91: aes.network.v1.GetSecurityGroupResponse
-	(*ListSecurityGroupsRequest)(nil),         // 92: aes.network.v1.ListSecurityGroupsRequest
-	(*ListSecurityGroupsResponse)(nil),        // 93: aes.network.v1.ListSecurityGroupsResponse
-	(*UpdateSecurityGroupRequest)(nil),        // 94: aes.network.v1.UpdateSecurityGroupRequest
-	(*UpdateSecurityGroupResponse)(nil),       // 95: aes.network.v1.UpdateSecurityGroupResponse
-	(*DeleteSecurityGroupRequest)(nil),        // 96: aes.network.v1.DeleteSecurityGroupRequest
-	(*DeleteSecurityGroupResponse)(nil),       // 97: aes.network.v1.DeleteSecurityGroupResponse
-	(*AddVmToSecurityGroupRequest)(nil),       // 98: aes.network.v1.AddVmToSecurityGroupRequest
-	(*AddVmToSecurityGroupResponse)(nil),      // 99: aes.network.v1.AddVmToSecurityGroupResponse
-	(*RemoveVmFromSecurityGroupRequest)(nil),  // 100: aes.network.v1.RemoveVmFromSecurityGroupRequest
-	(*RemoveVmFromSecurityGroupResponse)(nil), // 101: aes.network.v1.RemoveVmFromSecurityGroupResponse
-	(*VmPublicIpv4)(nil),                      // 102: aes.network.v1.VmPublicIpv4
-	(*GetVmPublicAccessRequest)(nil),          // 103: aes.network.v1.GetVmPublicAccessRequest
-	(*GetVmPublicAccessResponse)(nil),         // 104: aes.network.v1.GetVmPublicAccessResponse
-	(*AddVmPublicIpv4Request)(nil),            // 105: aes.network.v1.AddVmPublicIpv4Request
-	(*AddVmPublicIpv4Response)(nil),           // 106: aes.network.v1.AddVmPublicIpv4Response
-	(*RemoveVmPublicIpv4Request)(nil),         // 107: aes.network.v1.RemoveVmPublicIpv4Request
-	(*RemoveVmPublicIpv4Response)(nil),        // 108: aes.network.v1.RemoveVmPublicIpv4Response
-	(*UpdateVmPublicIpv4Request)(nil),         // 109: aes.network.v1.UpdateVmPublicIpv4Request
-	(*UpdateVmPublicIpv4Response)(nil),        // 110: aes.network.v1.UpdateVmPublicIpv4Response
-	nil,                                       // 111: aes.network.v1.Network.LabelsEntry
-	nil,                                       // 112: aes.network.v1.Network.AnnotationsEntry
-	nil,                                       // 113: aes.network.v1.CreateNetworkRequest.LabelsEntry
-	nil,                                       // 114: aes.network.v1.CreateNetworkRequest.AnnotationsEntry
-	nil,                                       // 115: aes.network.v1.PublicIp.LabelsEntry
-	nil,                                       // 116: aes.network.v1.PublicIp.AnnotationsEntry
-	nil,                                       // 117: aes.network.v1.ReservePublicIpRequest.LabelsEntry
-	nil,                                       // 118: aes.network.v1.ReservePublicIpRequest.AnnotationsEntry
-	nil,                                       // 119: aes.network.v1.FirewallRule.LabelsEntry
-	nil,                                       // 120: aes.network.v1.FirewallRule.AnnotationsEntry
-	nil,                                       // 121: aes.network.v1.CreateFirewallRuleRequest.LabelsEntry
-	nil,                                       // 122: aes.network.v1.CreateFirewallRuleRequest.AnnotationsEntry
-	nil,                                       // 123: aes.network.v1.SecurityGroup.LabelsEntry
-	nil,                                       // 124: aes.network.v1.SecurityGroup.AnnotationsEntry
-	nil,                                       // 125: aes.network.v1.CreateSecurityGroupRequest.LabelsEntry
-	nil,                                       // 126: aes.network.v1.CreateSecurityGroupRequest.AnnotationsEntry
-	(*timestamppb.Timestamp)(nil),             // 127: google.protobuf.Timestamp
+	(PublicIpUsageType)(0),                    // 0: aes.network.v1.PublicIpUsageType
+	(VmPublicIpv4Mode)(0),                     // 1: aes.network.v1.VmPublicIpv4Mode
+	(VmPublicIpv4GuestStatus)(0),              // 2: aes.network.v1.VmPublicIpv4GuestStatus
+	(*VpcDatacenterMembership)(nil),           // 3: aes.network.v1.VpcDatacenterMembership
+	(*Vpc)(nil),                               // 4: aes.network.v1.Vpc
+	(*VpcSubnet)(nil),                         // 5: aes.network.v1.VpcSubnet
+	(*CreateVpcRequest)(nil),                  // 6: aes.network.v1.CreateVpcRequest
+	(*CreateVpcResponse)(nil),                 // 7: aes.network.v1.CreateVpcResponse
+	(*CreateVpcSubnetRequest)(nil),            // 8: aes.network.v1.CreateVpcSubnetRequest
+	(*CreateVpcSubnetResponse)(nil),           // 9: aes.network.v1.CreateVpcSubnetResponse
+	(*ListVpcsRequest)(nil),                   // 10: aes.network.v1.ListVpcsRequest
+	(*ListVpcsResponse)(nil),                  // 11: aes.network.v1.ListVpcsResponse
+	(*GetVpcRequest)(nil),                     // 12: aes.network.v1.GetVpcRequest
+	(*GetVpcResponse)(nil),                    // 13: aes.network.v1.GetVpcResponse
+	(*ListVpcSubnetsRequest)(nil),             // 14: aes.network.v1.ListVpcSubnetsRequest
+	(*ListVpcSubnetsResponse)(nil),            // 15: aes.network.v1.ListVpcSubnetsResponse
+	(*GetVpcSubnetRequest)(nil),               // 16: aes.network.v1.GetVpcSubnetRequest
+	(*GetVpcSubnetResponse)(nil),              // 17: aes.network.v1.GetVpcSubnetResponse
+	(*UpdateVpcRequest)(nil),                  // 18: aes.network.v1.UpdateVpcRequest
+	(*UpdateVpcResponse)(nil),                 // 19: aes.network.v1.UpdateVpcResponse
+	(*UpdateVpcSubnetRequest)(nil),            // 20: aes.network.v1.UpdateVpcSubnetRequest
+	(*UpdateVpcSubnetResponse)(nil),           // 21: aes.network.v1.UpdateVpcSubnetResponse
+	(*DeleteVpcRequest)(nil),                  // 22: aes.network.v1.DeleteVpcRequest
+	(*DeleteVpcResponse)(nil),                 // 23: aes.network.v1.DeleteVpcResponse
+	(*DeleteVpcSubnetRequest)(nil),            // 24: aes.network.v1.DeleteVpcSubnetRequest
+	(*DeleteVpcSubnetResponse)(nil),           // 25: aes.network.v1.DeleteVpcSubnetResponse
+	(*RemoveVmIpv4AliasRequest)(nil),          // 26: aes.network.v1.RemoveVmIpv4AliasRequest
+	(*RemoveVmIpv4AliasResponse)(nil),         // 27: aes.network.v1.RemoveVmIpv4AliasResponse
+	(*VmNetworkAddress)(nil),                  // 28: aes.network.v1.VmNetworkAddress
+	(*VmNetworkInterface)(nil),                // 29: aes.network.v1.VmNetworkInterface
+	(*VpcNetworkReconciliationStatus)(nil),    // 30: aes.network.v1.VpcNetworkReconciliationStatus
+	(*GetVmNetworkInterfacesRequest)(nil),     // 31: aes.network.v1.GetVmNetworkInterfacesRequest
+	(*GetVmNetworkInterfacesResponse)(nil),    // 32: aes.network.v1.GetVmNetworkInterfacesResponse
+	(*AddVmIpv4AliasRequest)(nil),             // 33: aes.network.v1.AddVmIpv4AliasRequest
+	(*AddVmIpv4AliasResponse)(nil),            // 34: aes.network.v1.AddVmIpv4AliasResponse
+	(*SetVmDefaultPublicIpRequest)(nil),       // 35: aes.network.v1.SetVmDefaultPublicIpRequest
+	(*SetVmDefaultPublicIpResponse)(nil),      // 36: aes.network.v1.SetVmDefaultPublicIpResponse
+	(*LoadBalancerHealthCheck)(nil),           // 37: aes.network.v1.LoadBalancerHealthCheck
+	(*LoadBalancerListener)(nil),              // 38: aes.network.v1.LoadBalancerListener
+	(*LoadBalancer)(nil),                      // 39: aes.network.v1.LoadBalancer
+	(*LoadBalancerBackendHealth)(nil),         // 40: aes.network.v1.LoadBalancerBackendHealth
+	(*CreateLoadBalancerRequest)(nil),         // 41: aes.network.v1.CreateLoadBalancerRequest
+	(*CreateLoadBalancerResponse)(nil),        // 42: aes.network.v1.CreateLoadBalancerResponse
+	(*GetLoadBalancerRequest)(nil),            // 43: aes.network.v1.GetLoadBalancerRequest
+	(*GetLoadBalancerResponse)(nil),           // 44: aes.network.v1.GetLoadBalancerResponse
+	(*ListLoadBalancersRequest)(nil),          // 45: aes.network.v1.ListLoadBalancersRequest
+	(*ListLoadBalancersResponse)(nil),         // 46: aes.network.v1.ListLoadBalancersResponse
+	(*UpdateLoadBalancerRequest)(nil),         // 47: aes.network.v1.UpdateLoadBalancerRequest
+	(*UpdateLoadBalancerResponse)(nil),        // 48: aes.network.v1.UpdateLoadBalancerResponse
+	(*DeleteLoadBalancerRequest)(nil),         // 49: aes.network.v1.DeleteLoadBalancerRequest
+	(*DeleteLoadBalancerResponse)(nil),        // 50: aes.network.v1.DeleteLoadBalancerResponse
+	(*VmInternetPolicy)(nil),                  // 51: aes.network.v1.VmInternetPolicy
+	(*GetVmInternetPolicyRequest)(nil),        // 52: aes.network.v1.GetVmInternetPolicyRequest
+	(*GetVmInternetPolicyResponse)(nil),       // 53: aes.network.v1.GetVmInternetPolicyResponse
+	(*UpdateVmInternetPolicyRequest)(nil),     // 54: aes.network.v1.UpdateVmInternetPolicyRequest
+	(*UpdateVmInternetPolicyResponse)(nil),    // 55: aes.network.v1.UpdateVmInternetPolicyResponse
+	(*Network)(nil),                           // 56: aes.network.v1.Network
+	(*AttachVpcSubnetRequest)(nil),            // 57: aes.network.v1.AttachVpcSubnetRequest
+	(*AttachVpcSubnetResponse)(nil),           // 58: aes.network.v1.AttachVpcSubnetResponse
+	(*DetachVpcDatacenterRequest)(nil),        // 59: aes.network.v1.DetachVpcDatacenterRequest
+	(*DetachVpcDatacenterResponse)(nil),       // 60: aes.network.v1.DetachVpcDatacenterResponse
+	(*CreateNetworkRequest)(nil),              // 61: aes.network.v1.CreateNetworkRequest
+	(*CreateNetworkResponse)(nil),             // 62: aes.network.v1.CreateNetworkResponse
+	(*ListNetworksRequest)(nil),               // 63: aes.network.v1.ListNetworksRequest
+	(*ListNetworksResponse)(nil),              // 64: aes.network.v1.ListNetworksResponse
+	(*PortMapping)(nil),                       // 65: aes.network.v1.PortMapping
+	(*PublicIp)(nil),                          // 66: aes.network.v1.PublicIp
+	(*PublicIpBinding)(nil),                   // 67: aes.network.v1.PublicIpBinding
+	(*GetPublicIpRequest)(nil),                // 68: aes.network.v1.GetPublicIpRequest
+	(*GetPublicIpResponse)(nil),               // 69: aes.network.v1.GetPublicIpResponse
+	(*ListPublicIpsRequest)(nil),              // 70: aes.network.v1.ListPublicIpsRequest
+	(*ListPublicIpsResponse)(nil),             // 71: aes.network.v1.ListPublicIpsResponse
+	(*ReservePublicIpRequest)(nil),            // 72: aes.network.v1.ReservePublicIpRequest
+	(*ReservePublicIpResponse)(nil),           // 73: aes.network.v1.ReservePublicIpResponse
+	(*AttachPublicIpRequest)(nil),             // 74: aes.network.v1.AttachPublicIpRequest
+	(*AttachPublicIpResponse)(nil),            // 75: aes.network.v1.AttachPublicIpResponse
+	(*DetachPublicIpRequest)(nil),             // 76: aes.network.v1.DetachPublicIpRequest
+	(*DetachPublicIpResponse)(nil),            // 77: aes.network.v1.DetachPublicIpResponse
+	(*ReleasePublicIpRequest)(nil),            // 78: aes.network.v1.ReleasePublicIpRequest
+	(*ReleasePublicIpResponse)(nil),           // 79: aes.network.v1.ReleasePublicIpResponse
+	(*FirewallRule)(nil),                      // 80: aes.network.v1.FirewallRule
+	(*CreateFirewallRuleRequest)(nil),         // 81: aes.network.v1.CreateFirewallRuleRequest
+	(*CreateFirewallRuleResponse)(nil),        // 82: aes.network.v1.CreateFirewallRuleResponse
+	(*ListFirewallRulesRequest)(nil),          // 83: aes.network.v1.ListFirewallRulesRequest
+	(*ListFirewallRulesResponse)(nil),         // 84: aes.network.v1.ListFirewallRulesResponse
+	(*DeleteFirewallRuleRequest)(nil),         // 85: aes.network.v1.DeleteFirewallRuleRequest
+	(*DeleteFirewallRuleResponse)(nil),        // 86: aes.network.v1.DeleteFirewallRuleResponse
+	(*SecurityGroup)(nil),                     // 87: aes.network.v1.SecurityGroup
+	(*SecurityGroupRule)(nil),                 // 88: aes.network.v1.SecurityGroupRule
+	(*CreateSecurityGroupRequest)(nil),        // 89: aes.network.v1.CreateSecurityGroupRequest
+	(*CreateSecurityGroupResponse)(nil),       // 90: aes.network.v1.CreateSecurityGroupResponse
+	(*GetSecurityGroupRequest)(nil),           // 91: aes.network.v1.GetSecurityGroupRequest
+	(*GetSecurityGroupResponse)(nil),          // 92: aes.network.v1.GetSecurityGroupResponse
+	(*ListSecurityGroupsRequest)(nil),         // 93: aes.network.v1.ListSecurityGroupsRequest
+	(*ListSecurityGroupsResponse)(nil),        // 94: aes.network.v1.ListSecurityGroupsResponse
+	(*UpdateSecurityGroupRequest)(nil),        // 95: aes.network.v1.UpdateSecurityGroupRequest
+	(*UpdateSecurityGroupResponse)(nil),       // 96: aes.network.v1.UpdateSecurityGroupResponse
+	(*DeleteSecurityGroupRequest)(nil),        // 97: aes.network.v1.DeleteSecurityGroupRequest
+	(*DeleteSecurityGroupResponse)(nil),       // 98: aes.network.v1.DeleteSecurityGroupResponse
+	(*AddVmToSecurityGroupRequest)(nil),       // 99: aes.network.v1.AddVmToSecurityGroupRequest
+	(*AddVmToSecurityGroupResponse)(nil),      // 100: aes.network.v1.AddVmToSecurityGroupResponse
+	(*RemoveVmFromSecurityGroupRequest)(nil),  // 101: aes.network.v1.RemoveVmFromSecurityGroupRequest
+	(*RemoveVmFromSecurityGroupResponse)(nil), // 102: aes.network.v1.RemoveVmFromSecurityGroupResponse
+	(*VmPublicIpv4)(nil),                      // 103: aes.network.v1.VmPublicIpv4
+	(*GetVmPublicAccessRequest)(nil),          // 104: aes.network.v1.GetVmPublicAccessRequest
+	(*GetVmPublicAccessResponse)(nil),         // 105: aes.network.v1.GetVmPublicAccessResponse
+	(*AddVmPublicIpv4Request)(nil),            // 106: aes.network.v1.AddVmPublicIpv4Request
+	(*AddVmPublicIpv4Response)(nil),           // 107: aes.network.v1.AddVmPublicIpv4Response
+	(*RemoveVmPublicIpv4Request)(nil),         // 108: aes.network.v1.RemoveVmPublicIpv4Request
+	(*RemoveVmPublicIpv4Response)(nil),        // 109: aes.network.v1.RemoveVmPublicIpv4Response
+	(*UpdateVmPublicIpv4Request)(nil),         // 110: aes.network.v1.UpdateVmPublicIpv4Request
+	(*UpdateVmPublicIpv4Response)(nil),        // 111: aes.network.v1.UpdateVmPublicIpv4Response
+	nil,                                       // 112: aes.network.v1.Network.LabelsEntry
+	nil,                                       // 113: aes.network.v1.Network.AnnotationsEntry
+	nil,                                       // 114: aes.network.v1.CreateNetworkRequest.LabelsEntry
+	nil,                                       // 115: aes.network.v1.CreateNetworkRequest.AnnotationsEntry
+	nil,                                       // 116: aes.network.v1.PublicIp.LabelsEntry
+	nil,                                       // 117: aes.network.v1.PublicIp.AnnotationsEntry
+	nil,                                       // 118: aes.network.v1.ReservePublicIpRequest.LabelsEntry
+	nil,                                       // 119: aes.network.v1.ReservePublicIpRequest.AnnotationsEntry
+	nil,                                       // 120: aes.network.v1.FirewallRule.LabelsEntry
+	nil,                                       // 121: aes.network.v1.FirewallRule.AnnotationsEntry
+	nil,                                       // 122: aes.network.v1.CreateFirewallRuleRequest.LabelsEntry
+	nil,                                       // 123: aes.network.v1.CreateFirewallRuleRequest.AnnotationsEntry
+	nil,                                       // 124: aes.network.v1.SecurityGroup.LabelsEntry
+	nil,                                       // 125: aes.network.v1.SecurityGroup.AnnotationsEntry
+	nil,                                       // 126: aes.network.v1.CreateSecurityGroupRequest.LabelsEntry
+	nil,                                       // 127: aes.network.v1.CreateSecurityGroupRequest.AnnotationsEntry
+	(*timestamppb.Timestamp)(nil),             // 128: google.protobuf.Timestamp
 }
 var file_aes_network_v1_network_proto_depIdxs = []int32{
-	127, // 0: aes.network.v1.Vpc.create_time:type_name -> google.protobuf.Timestamp
-	127, // 1: aes.network.v1.Vpc.update_time:type_name -> google.protobuf.Timestamp
-	2,   // 2: aes.network.v1.Vpc.datacenters:type_name -> aes.network.v1.VpcDatacenterMembership
-	127, // 3: aes.network.v1.VpcSubnet.create_time:type_name -> google.protobuf.Timestamp
-	127, // 4: aes.network.v1.VpcSubnet.update_time:type_name -> google.protobuf.Timestamp
-	2,   // 5: aes.network.v1.VpcSubnet.datacenters:type_name -> aes.network.v1.VpcDatacenterMembership
-	3,   // 6: aes.network.v1.CreateVpcResponse.vpc:type_name -> aes.network.v1.Vpc
-	4,   // 7: aes.network.v1.CreateVpcSubnetResponse.subnet:type_name -> aes.network.v1.VpcSubnet
-	3,   // 8: aes.network.v1.ListVpcsResponse.vpcs:type_name -> aes.network.v1.Vpc
-	3,   // 9: aes.network.v1.GetVpcResponse.vpc:type_name -> aes.network.v1.Vpc
-	4,   // 10: aes.network.v1.ListVpcSubnetsResponse.subnets:type_name -> aes.network.v1.VpcSubnet
-	4,   // 11: aes.network.v1.GetVpcSubnetResponse.subnet:type_name -> aes.network.v1.VpcSubnet
-	27,  // 12: aes.network.v1.VmNetworkInterface.addresses:type_name -> aes.network.v1.VmNetworkAddress
-	29,  // 13: aes.network.v1.VmNetworkInterface.reconciliation:type_name -> aes.network.v1.VpcNetworkReconciliationStatus
-	127, // 14: aes.network.v1.VpcNetworkReconciliationStatus.report_time:type_name -> google.protobuf.Timestamp
-	28,  // 15: aes.network.v1.GetVmNetworkInterfacesResponse.interfaces:type_name -> aes.network.v1.VmNetworkInterface
-	36,  // 16: aes.network.v1.LoadBalancerListener.health_check:type_name -> aes.network.v1.LoadBalancerHealthCheck
-	37,  // 17: aes.network.v1.LoadBalancer.listeners:type_name -> aes.network.v1.LoadBalancerListener
-	29,  // 18: aes.network.v1.LoadBalancer.reconciliation:type_name -> aes.network.v1.VpcNetworkReconciliationStatus
-	39,  // 19: aes.network.v1.LoadBalancer.backend_health:type_name -> aes.network.v1.LoadBalancerBackendHealth
-	127, // 20: aes.network.v1.LoadBalancer.health_report_time:type_name -> google.protobuf.Timestamp
-	127, // 21: aes.network.v1.LoadBalancerBackendHealth.last_check_time:type_name -> google.protobuf.Timestamp
-	127, // 22: aes.network.v1.LoadBalancerBackendHealth.valid_until:type_name -> google.protobuf.Timestamp
-	37,  // 23: aes.network.v1.CreateLoadBalancerRequest.listeners:type_name -> aes.network.v1.LoadBalancerListener
-	38,  // 24: aes.network.v1.CreateLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
-	38,  // 25: aes.network.v1.GetLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
-	38,  // 26: aes.network.v1.ListLoadBalancersResponse.load_balancers:type_name -> aes.network.v1.LoadBalancer
-	37,  // 27: aes.network.v1.UpdateLoadBalancerRequest.listeners:type_name -> aes.network.v1.LoadBalancerListener
-	38,  // 28: aes.network.v1.UpdateLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
-	50,  // 29: aes.network.v1.GetVmInternetPolicyResponse.policy:type_name -> aes.network.v1.VmInternetPolicy
-	111, // 30: aes.network.v1.Network.labels:type_name -> aes.network.v1.Network.LabelsEntry
-	112, // 31: aes.network.v1.Network.annotations:type_name -> aes.network.v1.Network.AnnotationsEntry
-	113, // 32: aes.network.v1.CreateNetworkRequest.labels:type_name -> aes.network.v1.CreateNetworkRequest.LabelsEntry
-	114, // 33: aes.network.v1.CreateNetworkRequest.annotations:type_name -> aes.network.v1.CreateNetworkRequest.AnnotationsEntry
-	55,  // 34: aes.network.v1.CreateNetworkResponse.network:type_name -> aes.network.v1.Network
-	55,  // 35: aes.network.v1.ListNetworksResponse.networks:type_name -> aes.network.v1.Network
-	64,  // 36: aes.network.v1.PublicIp.ports:type_name -> aes.network.v1.PortMapping
-	115, // 37: aes.network.v1.PublicIp.labels:type_name -> aes.network.v1.PublicIp.LabelsEntry
-	116, // 38: aes.network.v1.PublicIp.annotations:type_name -> aes.network.v1.PublicIp.AnnotationsEntry
-	66,  // 39: aes.network.v1.PublicIp.binding:type_name -> aes.network.v1.PublicIpBinding
-	0,   // 40: aes.network.v1.PublicIpBinding.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
-	65,  // 41: aes.network.v1.GetPublicIpResponse.public_ip:type_name -> aes.network.v1.PublicIp
-	65,  // 42: aes.network.v1.ListPublicIpsResponse.public_ips:type_name -> aes.network.v1.PublicIp
-	117, // 43: aes.network.v1.ReservePublicIpRequest.labels:type_name -> aes.network.v1.ReservePublicIpRequest.LabelsEntry
-	118, // 44: aes.network.v1.ReservePublicIpRequest.annotations:type_name -> aes.network.v1.ReservePublicIpRequest.AnnotationsEntry
-	65,  // 45: aes.network.v1.ReservePublicIpResponse.public_ip:type_name -> aes.network.v1.PublicIp
-	64,  // 46: aes.network.v1.FirewallRule.ports:type_name -> aes.network.v1.PortMapping
-	119, // 47: aes.network.v1.FirewallRule.labels:type_name -> aes.network.v1.FirewallRule.LabelsEntry
-	120, // 48: aes.network.v1.FirewallRule.annotations:type_name -> aes.network.v1.FirewallRule.AnnotationsEntry
-	64,  // 49: aes.network.v1.CreateFirewallRuleRequest.ports:type_name -> aes.network.v1.PortMapping
-	121, // 50: aes.network.v1.CreateFirewallRuleRequest.labels:type_name -> aes.network.v1.CreateFirewallRuleRequest.LabelsEntry
-	122, // 51: aes.network.v1.CreateFirewallRuleRequest.annotations:type_name -> aes.network.v1.CreateFirewallRuleRequest.AnnotationsEntry
-	79,  // 52: aes.network.v1.CreateFirewallRuleResponse.rule:type_name -> aes.network.v1.FirewallRule
-	79,  // 53: aes.network.v1.ListFirewallRulesResponse.firewall_rules:type_name -> aes.network.v1.FirewallRule
-	87,  // 54: aes.network.v1.SecurityGroup.rules:type_name -> aes.network.v1.SecurityGroupRule
-	123, // 55: aes.network.v1.SecurityGroup.labels:type_name -> aes.network.v1.SecurityGroup.LabelsEntry
-	124, // 56: aes.network.v1.SecurityGroup.annotations:type_name -> aes.network.v1.SecurityGroup.AnnotationsEntry
-	87,  // 57: aes.network.v1.CreateSecurityGroupRequest.rules:type_name -> aes.network.v1.SecurityGroupRule
-	125, // 58: aes.network.v1.CreateSecurityGroupRequest.labels:type_name -> aes.network.v1.CreateSecurityGroupRequest.LabelsEntry
-	126, // 59: aes.network.v1.CreateSecurityGroupRequest.annotations:type_name -> aes.network.v1.CreateSecurityGroupRequest.AnnotationsEntry
-	86,  // 60: aes.network.v1.CreateSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	86,  // 61: aes.network.v1.GetSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	86,  // 62: aes.network.v1.ListSecurityGroupsResponse.security_groups:type_name -> aes.network.v1.SecurityGroup
-	87,  // 63: aes.network.v1.UpdateSecurityGroupRequest.rules:type_name -> aes.network.v1.SecurityGroupRule
-	86,  // 64: aes.network.v1.UpdateSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	86,  // 65: aes.network.v1.AddVmToSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	86,  // 66: aes.network.v1.RemoveVmFromSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	0,   // 67: aes.network.v1.VmPublicIpv4.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
-	1,   // 68: aes.network.v1.VmPublicIpv4.guest_status:type_name -> aes.network.v1.VmPublicIpv4GuestStatus
-	102, // 69: aes.network.v1.GetVmPublicAccessResponse.ipv4:type_name -> aes.network.v1.VmPublicIpv4
-	102, // 70: aes.network.v1.AddVmPublicIpv4Response.address:type_name -> aes.network.v1.VmPublicIpv4
-	0,   // 71: aes.network.v1.UpdateVmPublicIpv4Request.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
-	9,   // 72: aes.network.v1.NetworkService.ListVpcs:input_type -> aes.network.v1.ListVpcsRequest
-	11,  // 73: aes.network.v1.NetworkService.GetVpc:input_type -> aes.network.v1.GetVpcRequest
-	13,  // 74: aes.network.v1.NetworkService.ListVpcSubnets:input_type -> aes.network.v1.ListVpcSubnetsRequest
-	15,  // 75: aes.network.v1.NetworkService.GetVpcSubnet:input_type -> aes.network.v1.GetVpcSubnetRequest
-	5,   // 76: aes.network.v1.NetworkService.CreateVpc:input_type -> aes.network.v1.CreateVpcRequest
-	7,   // 77: aes.network.v1.NetworkService.CreateVpcSubnet:input_type -> aes.network.v1.CreateVpcSubnetRequest
-	17,  // 78: aes.network.v1.NetworkService.UpdateVpc:input_type -> aes.network.v1.UpdateVpcRequest
-	19,  // 79: aes.network.v1.NetworkService.UpdateVpcSubnet:input_type -> aes.network.v1.UpdateVpcSubnetRequest
-	21,  // 80: aes.network.v1.NetworkService.DeleteVpc:input_type -> aes.network.v1.DeleteVpcRequest
-	23,  // 81: aes.network.v1.NetworkService.DeleteVpcSubnet:input_type -> aes.network.v1.DeleteVpcSubnetRequest
-	56,  // 82: aes.network.v1.NetworkService.AttachVpcSubnet:input_type -> aes.network.v1.AttachVpcSubnetRequest
-	58,  // 83: aes.network.v1.NetworkService.DetachVpcDatacenter:input_type -> aes.network.v1.DetachVpcDatacenterRequest
-	60,  // 84: aes.network.v1.NetworkService.CreateNetwork:input_type -> aes.network.v1.CreateNetworkRequest
-	62,  // 85: aes.network.v1.NetworkService.ListNetworks:input_type -> aes.network.v1.ListNetworksRequest
-	80,  // 86: aes.network.v1.NetworkService.CreateFirewallRule:input_type -> aes.network.v1.CreateFirewallRuleRequest
-	82,  // 87: aes.network.v1.NetworkService.ListFirewallRules:input_type -> aes.network.v1.ListFirewallRulesRequest
-	84,  // 88: aes.network.v1.NetworkService.DeleteFirewallRule:input_type -> aes.network.v1.DeleteFirewallRuleRequest
-	51,  // 89: aes.network.v1.NetworkService.GetVmInternetPolicy:input_type -> aes.network.v1.GetVmInternetPolicyRequest
-	53,  // 90: aes.network.v1.NetworkService.UpdateVmInternetPolicy:input_type -> aes.network.v1.UpdateVmInternetPolicyRequest
-	103, // 91: aes.network.v1.NetworkService.GetVmPublicAccess:input_type -> aes.network.v1.GetVmPublicAccessRequest
-	105, // 92: aes.network.v1.NetworkService.AddVmPublicIpv4:input_type -> aes.network.v1.AddVmPublicIpv4Request
-	107, // 93: aes.network.v1.NetworkService.RemoveVmPublicIpv4:input_type -> aes.network.v1.RemoveVmPublicIpv4Request
-	109, // 94: aes.network.v1.NetworkService.UpdateVmPublicIpv4:input_type -> aes.network.v1.UpdateVmPublicIpv4Request
-	30,  // 95: aes.network.v1.NetworkService.GetVmNetworkInterfaces:input_type -> aes.network.v1.GetVmNetworkInterfacesRequest
-	32,  // 96: aes.network.v1.NetworkService.AddVmIpv4Alias:input_type -> aes.network.v1.AddVmIpv4AliasRequest
-	25,  // 97: aes.network.v1.NetworkService.RemoveVmIpv4Alias:input_type -> aes.network.v1.RemoveVmIpv4AliasRequest
-	34,  // 98: aes.network.v1.NetworkService.SetVmDefaultPublicIp:input_type -> aes.network.v1.SetVmDefaultPublicIpRequest
-	67,  // 99: aes.network.v1.NetworkService.GetPublicIp:input_type -> aes.network.v1.GetPublicIpRequest
-	69,  // 100: aes.network.v1.NetworkService.ListPublicIps:input_type -> aes.network.v1.ListPublicIpsRequest
-	71,  // 101: aes.network.v1.NetworkService.ReservePublicIp:input_type -> aes.network.v1.ReservePublicIpRequest
-	73,  // 102: aes.network.v1.NetworkService.AttachPublicIp:input_type -> aes.network.v1.AttachPublicIpRequest
-	75,  // 103: aes.network.v1.NetworkService.DetachPublicIp:input_type -> aes.network.v1.DetachPublicIpRequest
-	77,  // 104: aes.network.v1.NetworkService.ReleasePublicIp:input_type -> aes.network.v1.ReleasePublicIpRequest
-	40,  // 105: aes.network.v1.NetworkService.CreateLoadBalancer:input_type -> aes.network.v1.CreateLoadBalancerRequest
-	42,  // 106: aes.network.v1.NetworkService.GetLoadBalancer:input_type -> aes.network.v1.GetLoadBalancerRequest
-	44,  // 107: aes.network.v1.NetworkService.ListLoadBalancers:input_type -> aes.network.v1.ListLoadBalancersRequest
-	46,  // 108: aes.network.v1.NetworkService.UpdateLoadBalancer:input_type -> aes.network.v1.UpdateLoadBalancerRequest
-	48,  // 109: aes.network.v1.NetworkService.DeleteLoadBalancer:input_type -> aes.network.v1.DeleteLoadBalancerRequest
-	88,  // 110: aes.network.v1.NetworkService.CreateSecurityGroup:input_type -> aes.network.v1.CreateSecurityGroupRequest
-	90,  // 111: aes.network.v1.NetworkService.GetSecurityGroup:input_type -> aes.network.v1.GetSecurityGroupRequest
-	92,  // 112: aes.network.v1.NetworkService.ListSecurityGroups:input_type -> aes.network.v1.ListSecurityGroupsRequest
-	94,  // 113: aes.network.v1.NetworkService.UpdateSecurityGroup:input_type -> aes.network.v1.UpdateSecurityGroupRequest
-	96,  // 114: aes.network.v1.NetworkService.DeleteSecurityGroup:input_type -> aes.network.v1.DeleteSecurityGroupRequest
-	98,  // 115: aes.network.v1.NetworkService.AddVmToSecurityGroup:input_type -> aes.network.v1.AddVmToSecurityGroupRequest
-	100, // 116: aes.network.v1.NetworkService.RemoveVmFromSecurityGroup:input_type -> aes.network.v1.RemoveVmFromSecurityGroupRequest
-	10,  // 117: aes.network.v1.NetworkService.ListVpcs:output_type -> aes.network.v1.ListVpcsResponse
-	12,  // 118: aes.network.v1.NetworkService.GetVpc:output_type -> aes.network.v1.GetVpcResponse
-	14,  // 119: aes.network.v1.NetworkService.ListVpcSubnets:output_type -> aes.network.v1.ListVpcSubnetsResponse
-	16,  // 120: aes.network.v1.NetworkService.GetVpcSubnet:output_type -> aes.network.v1.GetVpcSubnetResponse
-	6,   // 121: aes.network.v1.NetworkService.CreateVpc:output_type -> aes.network.v1.CreateVpcResponse
-	8,   // 122: aes.network.v1.NetworkService.CreateVpcSubnet:output_type -> aes.network.v1.CreateVpcSubnetResponse
-	18,  // 123: aes.network.v1.NetworkService.UpdateVpc:output_type -> aes.network.v1.UpdateVpcResponse
-	20,  // 124: aes.network.v1.NetworkService.UpdateVpcSubnet:output_type -> aes.network.v1.UpdateVpcSubnetResponse
-	22,  // 125: aes.network.v1.NetworkService.DeleteVpc:output_type -> aes.network.v1.DeleteVpcResponse
-	24,  // 126: aes.network.v1.NetworkService.DeleteVpcSubnet:output_type -> aes.network.v1.DeleteVpcSubnetResponse
-	57,  // 127: aes.network.v1.NetworkService.AttachVpcSubnet:output_type -> aes.network.v1.AttachVpcSubnetResponse
-	59,  // 128: aes.network.v1.NetworkService.DetachVpcDatacenter:output_type -> aes.network.v1.DetachVpcDatacenterResponse
-	61,  // 129: aes.network.v1.NetworkService.CreateNetwork:output_type -> aes.network.v1.CreateNetworkResponse
-	63,  // 130: aes.network.v1.NetworkService.ListNetworks:output_type -> aes.network.v1.ListNetworksResponse
-	81,  // 131: aes.network.v1.NetworkService.CreateFirewallRule:output_type -> aes.network.v1.CreateFirewallRuleResponse
-	83,  // 132: aes.network.v1.NetworkService.ListFirewallRules:output_type -> aes.network.v1.ListFirewallRulesResponse
-	85,  // 133: aes.network.v1.NetworkService.DeleteFirewallRule:output_type -> aes.network.v1.DeleteFirewallRuleResponse
-	52,  // 134: aes.network.v1.NetworkService.GetVmInternetPolicy:output_type -> aes.network.v1.GetVmInternetPolicyResponse
-	54,  // 135: aes.network.v1.NetworkService.UpdateVmInternetPolicy:output_type -> aes.network.v1.UpdateVmInternetPolicyResponse
-	104, // 136: aes.network.v1.NetworkService.GetVmPublicAccess:output_type -> aes.network.v1.GetVmPublicAccessResponse
-	106, // 137: aes.network.v1.NetworkService.AddVmPublicIpv4:output_type -> aes.network.v1.AddVmPublicIpv4Response
-	108, // 138: aes.network.v1.NetworkService.RemoveVmPublicIpv4:output_type -> aes.network.v1.RemoveVmPublicIpv4Response
-	110, // 139: aes.network.v1.NetworkService.UpdateVmPublicIpv4:output_type -> aes.network.v1.UpdateVmPublicIpv4Response
-	31,  // 140: aes.network.v1.NetworkService.GetVmNetworkInterfaces:output_type -> aes.network.v1.GetVmNetworkInterfacesResponse
-	33,  // 141: aes.network.v1.NetworkService.AddVmIpv4Alias:output_type -> aes.network.v1.AddVmIpv4AliasResponse
-	26,  // 142: aes.network.v1.NetworkService.RemoveVmIpv4Alias:output_type -> aes.network.v1.RemoveVmIpv4AliasResponse
-	35,  // 143: aes.network.v1.NetworkService.SetVmDefaultPublicIp:output_type -> aes.network.v1.SetVmDefaultPublicIpResponse
-	68,  // 144: aes.network.v1.NetworkService.GetPublicIp:output_type -> aes.network.v1.GetPublicIpResponse
-	70,  // 145: aes.network.v1.NetworkService.ListPublicIps:output_type -> aes.network.v1.ListPublicIpsResponse
-	72,  // 146: aes.network.v1.NetworkService.ReservePublicIp:output_type -> aes.network.v1.ReservePublicIpResponse
-	74,  // 147: aes.network.v1.NetworkService.AttachPublicIp:output_type -> aes.network.v1.AttachPublicIpResponse
-	76,  // 148: aes.network.v1.NetworkService.DetachPublicIp:output_type -> aes.network.v1.DetachPublicIpResponse
-	78,  // 149: aes.network.v1.NetworkService.ReleasePublicIp:output_type -> aes.network.v1.ReleasePublicIpResponse
-	41,  // 150: aes.network.v1.NetworkService.CreateLoadBalancer:output_type -> aes.network.v1.CreateLoadBalancerResponse
-	43,  // 151: aes.network.v1.NetworkService.GetLoadBalancer:output_type -> aes.network.v1.GetLoadBalancerResponse
-	45,  // 152: aes.network.v1.NetworkService.ListLoadBalancers:output_type -> aes.network.v1.ListLoadBalancersResponse
-	47,  // 153: aes.network.v1.NetworkService.UpdateLoadBalancer:output_type -> aes.network.v1.UpdateLoadBalancerResponse
-	49,  // 154: aes.network.v1.NetworkService.DeleteLoadBalancer:output_type -> aes.network.v1.DeleteLoadBalancerResponse
-	89,  // 155: aes.network.v1.NetworkService.CreateSecurityGroup:output_type -> aes.network.v1.CreateSecurityGroupResponse
-	91,  // 156: aes.network.v1.NetworkService.GetSecurityGroup:output_type -> aes.network.v1.GetSecurityGroupResponse
-	93,  // 157: aes.network.v1.NetworkService.ListSecurityGroups:output_type -> aes.network.v1.ListSecurityGroupsResponse
-	95,  // 158: aes.network.v1.NetworkService.UpdateSecurityGroup:output_type -> aes.network.v1.UpdateSecurityGroupResponse
-	97,  // 159: aes.network.v1.NetworkService.DeleteSecurityGroup:output_type -> aes.network.v1.DeleteSecurityGroupResponse
-	99,  // 160: aes.network.v1.NetworkService.AddVmToSecurityGroup:output_type -> aes.network.v1.AddVmToSecurityGroupResponse
-	101, // 161: aes.network.v1.NetworkService.RemoveVmFromSecurityGroup:output_type -> aes.network.v1.RemoveVmFromSecurityGroupResponse
-	117, // [117:162] is the sub-list for method output_type
-	72,  // [72:117] is the sub-list for method input_type
-	72,  // [72:72] is the sub-list for extension type_name
-	72,  // [72:72] is the sub-list for extension extendee
-	0,   // [0:72] is the sub-list for field type_name
+	128, // 0: aes.network.v1.Vpc.create_time:type_name -> google.protobuf.Timestamp
+	128, // 1: aes.network.v1.Vpc.update_time:type_name -> google.protobuf.Timestamp
+	3,   // 2: aes.network.v1.Vpc.datacenters:type_name -> aes.network.v1.VpcDatacenterMembership
+	128, // 3: aes.network.v1.VpcSubnet.create_time:type_name -> google.protobuf.Timestamp
+	128, // 4: aes.network.v1.VpcSubnet.update_time:type_name -> google.protobuf.Timestamp
+	3,   // 5: aes.network.v1.VpcSubnet.datacenters:type_name -> aes.network.v1.VpcDatacenterMembership
+	4,   // 6: aes.network.v1.CreateVpcResponse.vpc:type_name -> aes.network.v1.Vpc
+	5,   // 7: aes.network.v1.CreateVpcSubnetResponse.subnet:type_name -> aes.network.v1.VpcSubnet
+	4,   // 8: aes.network.v1.ListVpcsResponse.vpcs:type_name -> aes.network.v1.Vpc
+	4,   // 9: aes.network.v1.GetVpcResponse.vpc:type_name -> aes.network.v1.Vpc
+	5,   // 10: aes.network.v1.ListVpcSubnetsResponse.subnets:type_name -> aes.network.v1.VpcSubnet
+	5,   // 11: aes.network.v1.GetVpcSubnetResponse.subnet:type_name -> aes.network.v1.VpcSubnet
+	28,  // 12: aes.network.v1.VmNetworkInterface.addresses:type_name -> aes.network.v1.VmNetworkAddress
+	30,  // 13: aes.network.v1.VmNetworkInterface.reconciliation:type_name -> aes.network.v1.VpcNetworkReconciliationStatus
+	128, // 14: aes.network.v1.VpcNetworkReconciliationStatus.report_time:type_name -> google.protobuf.Timestamp
+	29,  // 15: aes.network.v1.GetVmNetworkInterfacesResponse.interfaces:type_name -> aes.network.v1.VmNetworkInterface
+	37,  // 16: aes.network.v1.LoadBalancerListener.health_check:type_name -> aes.network.v1.LoadBalancerHealthCheck
+	38,  // 17: aes.network.v1.LoadBalancer.listeners:type_name -> aes.network.v1.LoadBalancerListener
+	30,  // 18: aes.network.v1.LoadBalancer.reconciliation:type_name -> aes.network.v1.VpcNetworkReconciliationStatus
+	40,  // 19: aes.network.v1.LoadBalancer.backend_health:type_name -> aes.network.v1.LoadBalancerBackendHealth
+	128, // 20: aes.network.v1.LoadBalancer.health_report_time:type_name -> google.protobuf.Timestamp
+	128, // 21: aes.network.v1.LoadBalancerBackendHealth.last_check_time:type_name -> google.protobuf.Timestamp
+	128, // 22: aes.network.v1.LoadBalancerBackendHealth.valid_until:type_name -> google.protobuf.Timestamp
+	38,  // 23: aes.network.v1.CreateLoadBalancerRequest.listeners:type_name -> aes.network.v1.LoadBalancerListener
+	39,  // 24: aes.network.v1.CreateLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
+	39,  // 25: aes.network.v1.GetLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
+	39,  // 26: aes.network.v1.ListLoadBalancersResponse.load_balancers:type_name -> aes.network.v1.LoadBalancer
+	38,  // 27: aes.network.v1.UpdateLoadBalancerRequest.listeners:type_name -> aes.network.v1.LoadBalancerListener
+	39,  // 28: aes.network.v1.UpdateLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
+	51,  // 29: aes.network.v1.GetVmInternetPolicyResponse.policy:type_name -> aes.network.v1.VmInternetPolicy
+	112, // 30: aes.network.v1.Network.labels:type_name -> aes.network.v1.Network.LabelsEntry
+	113, // 31: aes.network.v1.Network.annotations:type_name -> aes.network.v1.Network.AnnotationsEntry
+	114, // 32: aes.network.v1.CreateNetworkRequest.labels:type_name -> aes.network.v1.CreateNetworkRequest.LabelsEntry
+	115, // 33: aes.network.v1.CreateNetworkRequest.annotations:type_name -> aes.network.v1.CreateNetworkRequest.AnnotationsEntry
+	56,  // 34: aes.network.v1.CreateNetworkResponse.network:type_name -> aes.network.v1.Network
+	56,  // 35: aes.network.v1.ListNetworksResponse.networks:type_name -> aes.network.v1.Network
+	65,  // 36: aes.network.v1.PublicIp.ports:type_name -> aes.network.v1.PortMapping
+	116, // 37: aes.network.v1.PublicIp.labels:type_name -> aes.network.v1.PublicIp.LabelsEntry
+	117, // 38: aes.network.v1.PublicIp.annotations:type_name -> aes.network.v1.PublicIp.AnnotationsEntry
+	67,  // 39: aes.network.v1.PublicIp.binding:type_name -> aes.network.v1.PublicIpBinding
+	0,   // 40: aes.network.v1.PublicIp.usage_type:type_name -> aes.network.v1.PublicIpUsageType
+	1,   // 41: aes.network.v1.PublicIpBinding.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
+	66,  // 42: aes.network.v1.GetPublicIpResponse.public_ip:type_name -> aes.network.v1.PublicIp
+	0,   // 43: aes.network.v1.ListPublicIpsRequest.usage_type:type_name -> aes.network.v1.PublicIpUsageType
+	66,  // 44: aes.network.v1.ListPublicIpsResponse.public_ips:type_name -> aes.network.v1.PublicIp
+	118, // 45: aes.network.v1.ReservePublicIpRequest.labels:type_name -> aes.network.v1.ReservePublicIpRequest.LabelsEntry
+	119, // 46: aes.network.v1.ReservePublicIpRequest.annotations:type_name -> aes.network.v1.ReservePublicIpRequest.AnnotationsEntry
+	66,  // 47: aes.network.v1.ReservePublicIpResponse.public_ip:type_name -> aes.network.v1.PublicIp
+	65,  // 48: aes.network.v1.FirewallRule.ports:type_name -> aes.network.v1.PortMapping
+	120, // 49: aes.network.v1.FirewallRule.labels:type_name -> aes.network.v1.FirewallRule.LabelsEntry
+	121, // 50: aes.network.v1.FirewallRule.annotations:type_name -> aes.network.v1.FirewallRule.AnnotationsEntry
+	65,  // 51: aes.network.v1.CreateFirewallRuleRequest.ports:type_name -> aes.network.v1.PortMapping
+	122, // 52: aes.network.v1.CreateFirewallRuleRequest.labels:type_name -> aes.network.v1.CreateFirewallRuleRequest.LabelsEntry
+	123, // 53: aes.network.v1.CreateFirewallRuleRequest.annotations:type_name -> aes.network.v1.CreateFirewallRuleRequest.AnnotationsEntry
+	80,  // 54: aes.network.v1.CreateFirewallRuleResponse.rule:type_name -> aes.network.v1.FirewallRule
+	80,  // 55: aes.network.v1.ListFirewallRulesResponse.firewall_rules:type_name -> aes.network.v1.FirewallRule
+	88,  // 56: aes.network.v1.SecurityGroup.rules:type_name -> aes.network.v1.SecurityGroupRule
+	124, // 57: aes.network.v1.SecurityGroup.labels:type_name -> aes.network.v1.SecurityGroup.LabelsEntry
+	125, // 58: aes.network.v1.SecurityGroup.annotations:type_name -> aes.network.v1.SecurityGroup.AnnotationsEntry
+	88,  // 59: aes.network.v1.CreateSecurityGroupRequest.rules:type_name -> aes.network.v1.SecurityGroupRule
+	126, // 60: aes.network.v1.CreateSecurityGroupRequest.labels:type_name -> aes.network.v1.CreateSecurityGroupRequest.LabelsEntry
+	127, // 61: aes.network.v1.CreateSecurityGroupRequest.annotations:type_name -> aes.network.v1.CreateSecurityGroupRequest.AnnotationsEntry
+	87,  // 62: aes.network.v1.CreateSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	87,  // 63: aes.network.v1.GetSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	87,  // 64: aes.network.v1.ListSecurityGroupsResponse.security_groups:type_name -> aes.network.v1.SecurityGroup
+	88,  // 65: aes.network.v1.UpdateSecurityGroupRequest.rules:type_name -> aes.network.v1.SecurityGroupRule
+	87,  // 66: aes.network.v1.UpdateSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	87,  // 67: aes.network.v1.AddVmToSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	87,  // 68: aes.network.v1.RemoveVmFromSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	1,   // 69: aes.network.v1.VmPublicIpv4.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
+	2,   // 70: aes.network.v1.VmPublicIpv4.guest_status:type_name -> aes.network.v1.VmPublicIpv4GuestStatus
+	103, // 71: aes.network.v1.GetVmPublicAccessResponse.ipv4:type_name -> aes.network.v1.VmPublicIpv4
+	103, // 72: aes.network.v1.AddVmPublicIpv4Response.address:type_name -> aes.network.v1.VmPublicIpv4
+	1,   // 73: aes.network.v1.UpdateVmPublicIpv4Request.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
+	10,  // 74: aes.network.v1.NetworkService.ListVpcs:input_type -> aes.network.v1.ListVpcsRequest
+	12,  // 75: aes.network.v1.NetworkService.GetVpc:input_type -> aes.network.v1.GetVpcRequest
+	14,  // 76: aes.network.v1.NetworkService.ListVpcSubnets:input_type -> aes.network.v1.ListVpcSubnetsRequest
+	16,  // 77: aes.network.v1.NetworkService.GetVpcSubnet:input_type -> aes.network.v1.GetVpcSubnetRequest
+	6,   // 78: aes.network.v1.NetworkService.CreateVpc:input_type -> aes.network.v1.CreateVpcRequest
+	8,   // 79: aes.network.v1.NetworkService.CreateVpcSubnet:input_type -> aes.network.v1.CreateVpcSubnetRequest
+	18,  // 80: aes.network.v1.NetworkService.UpdateVpc:input_type -> aes.network.v1.UpdateVpcRequest
+	20,  // 81: aes.network.v1.NetworkService.UpdateVpcSubnet:input_type -> aes.network.v1.UpdateVpcSubnetRequest
+	22,  // 82: aes.network.v1.NetworkService.DeleteVpc:input_type -> aes.network.v1.DeleteVpcRequest
+	24,  // 83: aes.network.v1.NetworkService.DeleteVpcSubnet:input_type -> aes.network.v1.DeleteVpcSubnetRequest
+	57,  // 84: aes.network.v1.NetworkService.AttachVpcSubnet:input_type -> aes.network.v1.AttachVpcSubnetRequest
+	59,  // 85: aes.network.v1.NetworkService.DetachVpcDatacenter:input_type -> aes.network.v1.DetachVpcDatacenterRequest
+	61,  // 86: aes.network.v1.NetworkService.CreateNetwork:input_type -> aes.network.v1.CreateNetworkRequest
+	63,  // 87: aes.network.v1.NetworkService.ListNetworks:input_type -> aes.network.v1.ListNetworksRequest
+	81,  // 88: aes.network.v1.NetworkService.CreateFirewallRule:input_type -> aes.network.v1.CreateFirewallRuleRequest
+	83,  // 89: aes.network.v1.NetworkService.ListFirewallRules:input_type -> aes.network.v1.ListFirewallRulesRequest
+	85,  // 90: aes.network.v1.NetworkService.DeleteFirewallRule:input_type -> aes.network.v1.DeleteFirewallRuleRequest
+	52,  // 91: aes.network.v1.NetworkService.GetVmInternetPolicy:input_type -> aes.network.v1.GetVmInternetPolicyRequest
+	54,  // 92: aes.network.v1.NetworkService.UpdateVmInternetPolicy:input_type -> aes.network.v1.UpdateVmInternetPolicyRequest
+	104, // 93: aes.network.v1.NetworkService.GetVmPublicAccess:input_type -> aes.network.v1.GetVmPublicAccessRequest
+	106, // 94: aes.network.v1.NetworkService.AddVmPublicIpv4:input_type -> aes.network.v1.AddVmPublicIpv4Request
+	108, // 95: aes.network.v1.NetworkService.RemoveVmPublicIpv4:input_type -> aes.network.v1.RemoveVmPublicIpv4Request
+	110, // 96: aes.network.v1.NetworkService.UpdateVmPublicIpv4:input_type -> aes.network.v1.UpdateVmPublicIpv4Request
+	31,  // 97: aes.network.v1.NetworkService.GetVmNetworkInterfaces:input_type -> aes.network.v1.GetVmNetworkInterfacesRequest
+	33,  // 98: aes.network.v1.NetworkService.AddVmIpv4Alias:input_type -> aes.network.v1.AddVmIpv4AliasRequest
+	26,  // 99: aes.network.v1.NetworkService.RemoveVmIpv4Alias:input_type -> aes.network.v1.RemoveVmIpv4AliasRequest
+	35,  // 100: aes.network.v1.NetworkService.SetVmDefaultPublicIp:input_type -> aes.network.v1.SetVmDefaultPublicIpRequest
+	68,  // 101: aes.network.v1.NetworkService.GetPublicIp:input_type -> aes.network.v1.GetPublicIpRequest
+	70,  // 102: aes.network.v1.NetworkService.ListPublicIps:input_type -> aes.network.v1.ListPublicIpsRequest
+	72,  // 103: aes.network.v1.NetworkService.ReservePublicIp:input_type -> aes.network.v1.ReservePublicIpRequest
+	74,  // 104: aes.network.v1.NetworkService.AttachPublicIp:input_type -> aes.network.v1.AttachPublicIpRequest
+	76,  // 105: aes.network.v1.NetworkService.DetachPublicIp:input_type -> aes.network.v1.DetachPublicIpRequest
+	78,  // 106: aes.network.v1.NetworkService.ReleasePublicIp:input_type -> aes.network.v1.ReleasePublicIpRequest
+	41,  // 107: aes.network.v1.NetworkService.CreateLoadBalancer:input_type -> aes.network.v1.CreateLoadBalancerRequest
+	43,  // 108: aes.network.v1.NetworkService.GetLoadBalancer:input_type -> aes.network.v1.GetLoadBalancerRequest
+	45,  // 109: aes.network.v1.NetworkService.ListLoadBalancers:input_type -> aes.network.v1.ListLoadBalancersRequest
+	47,  // 110: aes.network.v1.NetworkService.UpdateLoadBalancer:input_type -> aes.network.v1.UpdateLoadBalancerRequest
+	49,  // 111: aes.network.v1.NetworkService.DeleteLoadBalancer:input_type -> aes.network.v1.DeleteLoadBalancerRequest
+	89,  // 112: aes.network.v1.NetworkService.CreateSecurityGroup:input_type -> aes.network.v1.CreateSecurityGroupRequest
+	91,  // 113: aes.network.v1.NetworkService.GetSecurityGroup:input_type -> aes.network.v1.GetSecurityGroupRequest
+	93,  // 114: aes.network.v1.NetworkService.ListSecurityGroups:input_type -> aes.network.v1.ListSecurityGroupsRequest
+	95,  // 115: aes.network.v1.NetworkService.UpdateSecurityGroup:input_type -> aes.network.v1.UpdateSecurityGroupRequest
+	97,  // 116: aes.network.v1.NetworkService.DeleteSecurityGroup:input_type -> aes.network.v1.DeleteSecurityGroupRequest
+	99,  // 117: aes.network.v1.NetworkService.AddVmToSecurityGroup:input_type -> aes.network.v1.AddVmToSecurityGroupRequest
+	101, // 118: aes.network.v1.NetworkService.RemoveVmFromSecurityGroup:input_type -> aes.network.v1.RemoveVmFromSecurityGroupRequest
+	11,  // 119: aes.network.v1.NetworkService.ListVpcs:output_type -> aes.network.v1.ListVpcsResponse
+	13,  // 120: aes.network.v1.NetworkService.GetVpc:output_type -> aes.network.v1.GetVpcResponse
+	15,  // 121: aes.network.v1.NetworkService.ListVpcSubnets:output_type -> aes.network.v1.ListVpcSubnetsResponse
+	17,  // 122: aes.network.v1.NetworkService.GetVpcSubnet:output_type -> aes.network.v1.GetVpcSubnetResponse
+	7,   // 123: aes.network.v1.NetworkService.CreateVpc:output_type -> aes.network.v1.CreateVpcResponse
+	9,   // 124: aes.network.v1.NetworkService.CreateVpcSubnet:output_type -> aes.network.v1.CreateVpcSubnetResponse
+	19,  // 125: aes.network.v1.NetworkService.UpdateVpc:output_type -> aes.network.v1.UpdateVpcResponse
+	21,  // 126: aes.network.v1.NetworkService.UpdateVpcSubnet:output_type -> aes.network.v1.UpdateVpcSubnetResponse
+	23,  // 127: aes.network.v1.NetworkService.DeleteVpc:output_type -> aes.network.v1.DeleteVpcResponse
+	25,  // 128: aes.network.v1.NetworkService.DeleteVpcSubnet:output_type -> aes.network.v1.DeleteVpcSubnetResponse
+	58,  // 129: aes.network.v1.NetworkService.AttachVpcSubnet:output_type -> aes.network.v1.AttachVpcSubnetResponse
+	60,  // 130: aes.network.v1.NetworkService.DetachVpcDatacenter:output_type -> aes.network.v1.DetachVpcDatacenterResponse
+	62,  // 131: aes.network.v1.NetworkService.CreateNetwork:output_type -> aes.network.v1.CreateNetworkResponse
+	64,  // 132: aes.network.v1.NetworkService.ListNetworks:output_type -> aes.network.v1.ListNetworksResponse
+	82,  // 133: aes.network.v1.NetworkService.CreateFirewallRule:output_type -> aes.network.v1.CreateFirewallRuleResponse
+	84,  // 134: aes.network.v1.NetworkService.ListFirewallRules:output_type -> aes.network.v1.ListFirewallRulesResponse
+	86,  // 135: aes.network.v1.NetworkService.DeleteFirewallRule:output_type -> aes.network.v1.DeleteFirewallRuleResponse
+	53,  // 136: aes.network.v1.NetworkService.GetVmInternetPolicy:output_type -> aes.network.v1.GetVmInternetPolicyResponse
+	55,  // 137: aes.network.v1.NetworkService.UpdateVmInternetPolicy:output_type -> aes.network.v1.UpdateVmInternetPolicyResponse
+	105, // 138: aes.network.v1.NetworkService.GetVmPublicAccess:output_type -> aes.network.v1.GetVmPublicAccessResponse
+	107, // 139: aes.network.v1.NetworkService.AddVmPublicIpv4:output_type -> aes.network.v1.AddVmPublicIpv4Response
+	109, // 140: aes.network.v1.NetworkService.RemoveVmPublicIpv4:output_type -> aes.network.v1.RemoveVmPublicIpv4Response
+	111, // 141: aes.network.v1.NetworkService.UpdateVmPublicIpv4:output_type -> aes.network.v1.UpdateVmPublicIpv4Response
+	32,  // 142: aes.network.v1.NetworkService.GetVmNetworkInterfaces:output_type -> aes.network.v1.GetVmNetworkInterfacesResponse
+	34,  // 143: aes.network.v1.NetworkService.AddVmIpv4Alias:output_type -> aes.network.v1.AddVmIpv4AliasResponse
+	27,  // 144: aes.network.v1.NetworkService.RemoveVmIpv4Alias:output_type -> aes.network.v1.RemoveVmIpv4AliasResponse
+	36,  // 145: aes.network.v1.NetworkService.SetVmDefaultPublicIp:output_type -> aes.network.v1.SetVmDefaultPublicIpResponse
+	69,  // 146: aes.network.v1.NetworkService.GetPublicIp:output_type -> aes.network.v1.GetPublicIpResponse
+	71,  // 147: aes.network.v1.NetworkService.ListPublicIps:output_type -> aes.network.v1.ListPublicIpsResponse
+	73,  // 148: aes.network.v1.NetworkService.ReservePublicIp:output_type -> aes.network.v1.ReservePublicIpResponse
+	75,  // 149: aes.network.v1.NetworkService.AttachPublicIp:output_type -> aes.network.v1.AttachPublicIpResponse
+	77,  // 150: aes.network.v1.NetworkService.DetachPublicIp:output_type -> aes.network.v1.DetachPublicIpResponse
+	79,  // 151: aes.network.v1.NetworkService.ReleasePublicIp:output_type -> aes.network.v1.ReleasePublicIpResponse
+	42,  // 152: aes.network.v1.NetworkService.CreateLoadBalancer:output_type -> aes.network.v1.CreateLoadBalancerResponse
+	44,  // 153: aes.network.v1.NetworkService.GetLoadBalancer:output_type -> aes.network.v1.GetLoadBalancerResponse
+	46,  // 154: aes.network.v1.NetworkService.ListLoadBalancers:output_type -> aes.network.v1.ListLoadBalancersResponse
+	48,  // 155: aes.network.v1.NetworkService.UpdateLoadBalancer:output_type -> aes.network.v1.UpdateLoadBalancerResponse
+	50,  // 156: aes.network.v1.NetworkService.DeleteLoadBalancer:output_type -> aes.network.v1.DeleteLoadBalancerResponse
+	90,  // 157: aes.network.v1.NetworkService.CreateSecurityGroup:output_type -> aes.network.v1.CreateSecurityGroupResponse
+	92,  // 158: aes.network.v1.NetworkService.GetSecurityGroup:output_type -> aes.network.v1.GetSecurityGroupResponse
+	94,  // 159: aes.network.v1.NetworkService.ListSecurityGroups:output_type -> aes.network.v1.ListSecurityGroupsResponse
+	96,  // 160: aes.network.v1.NetworkService.UpdateSecurityGroup:output_type -> aes.network.v1.UpdateSecurityGroupResponse
+	98,  // 161: aes.network.v1.NetworkService.DeleteSecurityGroup:output_type -> aes.network.v1.DeleteSecurityGroupResponse
+	100, // 162: aes.network.v1.NetworkService.AddVmToSecurityGroup:output_type -> aes.network.v1.AddVmToSecurityGroupResponse
+	102, // 163: aes.network.v1.NetworkService.RemoveVmFromSecurityGroup:output_type -> aes.network.v1.RemoveVmFromSecurityGroupResponse
+	119, // [119:164] is the sub-list for method output_type
+	74,  // [74:119] is the sub-list for method input_type
+	74,  // [74:74] is the sub-list for extension type_name
+	74,  // [74:74] is the sub-list for extension extendee
+	0,   // [0:74] is the sub-list for field type_name
 }
 
 func init() { file_aes_network_v1_network_proto_init() }
@@ -8914,7 +9059,7 @@ func file_aes_network_v1_network_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_network_v1_network_proto_rawDesc), len(file_aes_network_v1_network_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   125,
 			NumExtensions: 0,
 			NumServices:   1,

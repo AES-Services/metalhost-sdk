@@ -92,6 +92,12 @@ const (
 	// WalletServiceCreateCardSetupIntentProcedure is the fully-qualified name of the WalletService's
 	// CreateCardSetupIntent RPC.
 	WalletServiceCreateCardSetupIntentProcedure = "/aes.wallet.v1.WalletService/CreateCardSetupIntent"
+	// WalletServiceCreateBankAccountSetupIntentProcedure is the fully-qualified name of the
+	// WalletService's CreateBankAccountSetupIntent RPC.
+	WalletServiceCreateBankAccountSetupIntentProcedure = "/aes.wallet.v1.WalletService/CreateBankAccountSetupIntent"
+	// WalletServiceGetBankAccountSetupIntentProcedure is the fully-qualified name of the
+	// WalletService's GetBankAccountSetupIntent RPC.
+	WalletServiceGetBankAccountSetupIntentProcedure = "/aes.wallet.v1.WalletService/GetBankAccountSetupIntent"
 	// WalletServiceCreateCoinbaseTopUpCheckoutProcedure is the fully-qualified name of the
 	// WalletService's CreateCoinbaseTopUpCheckout RPC.
 	WalletServiceCreateCoinbaseTopUpCheckoutProcedure = "/aes.wallet.v1.WalletService/CreateCoinbaseTopUpCheckout"
@@ -174,6 +180,10 @@ type WalletServiceClient interface {
 	// After Stripe confirms, the frontend calls AttachPaymentMethod with the resulting
 	// payment_method_id to persist + add to the customer. Used by onboarding + add-card UI.
 	CreateCardSetupIntent(context.Context, *connect.Request[v1.CreateCardSetupIntentRequest]) (*connect.Response[v1.CreateCardSetupIntentResponse], error)
+	// Starts verification and off-session authorization for a reusable US bank account.
+	CreateBankAccountSetupIntent(context.Context, *connect.Request[v1.CreateBankAccountSetupIntentRequest]) (*connect.Response[v1.CreateBankAccountSetupIntentResponse], error)
+	// Retrieves the setup secret for an authorized payer to resume bank verification.
+	GetBankAccountSetupIntent(context.Context, *connect.Request[v1.GetBankAccountSetupIntentRequest]) (*connect.Response[v1.GetBankAccountSetupIntentResponse], error)
 	// CreateCoinbaseTopUpCheckout: hosted USDC checkout for a wallet top-up. Returns a Coinbase
 	// checkout URL the customer pays on; the wallet is credited when payment is confirmed.
 	CreateCoinbaseTopUpCheckout(context.Context, *connect.Request[v1.CreateCoinbaseTopUpCheckoutRequest]) (*connect.Response[v1.CreateCoinbaseTopUpCheckoutResponse], error)
@@ -323,6 +333,18 @@ func NewWalletServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(walletServiceMethods.ByName("CreateCardSetupIntent")),
 			connect.WithClientOptions(opts...),
 		),
+		createBankAccountSetupIntent: connect.NewClient[v1.CreateBankAccountSetupIntentRequest, v1.CreateBankAccountSetupIntentResponse](
+			httpClient,
+			baseURL+WalletServiceCreateBankAccountSetupIntentProcedure,
+			connect.WithSchema(walletServiceMethods.ByName("CreateBankAccountSetupIntent")),
+			connect.WithClientOptions(opts...),
+		),
+		getBankAccountSetupIntent: connect.NewClient[v1.GetBankAccountSetupIntentRequest, v1.GetBankAccountSetupIntentResponse](
+			httpClient,
+			baseURL+WalletServiceGetBankAccountSetupIntentProcedure,
+			connect.WithSchema(walletServiceMethods.ByName("GetBankAccountSetupIntent")),
+			connect.WithClientOptions(opts...),
+		),
 		createCoinbaseTopUpCheckout: connect.NewClient[v1.CreateCoinbaseTopUpCheckoutRequest, v1.CreateCoinbaseTopUpCheckoutResponse](
 			httpClient,
 			baseURL+WalletServiceCreateCoinbaseTopUpCheckoutProcedure,
@@ -370,33 +392,35 @@ func NewWalletServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // walletServiceClient implements WalletServiceClient.
 type walletServiceClient struct {
-	listBillingAccounts         *connect.Client[v1.ListBillingAccountsRequest, v1.ListBillingAccountsResponse]
-	getBillingAccount           *connect.Client[v1.GetBillingAccountRequest, v1.GetBillingAccountResponse]
-	getWallet                   *connect.Client[v1.GetWalletRequest, v1.GetWalletResponse]
-	getWalletBalance            *connect.Client[v1.GetWalletBalanceRequest, v1.GetWalletBalanceResponse]
-	listPublicMeterRates        *connect.Client[v1.ListPublicMeterRatesRequest, v1.ListPublicMeterRatesResponse]
-	attachPaymentMethod         *connect.Client[v1.AttachPaymentMethodRequest, v1.AttachPaymentMethodResponse]
-	listPaymentMethods          *connect.Client[v1.ListPaymentMethodsRequest, v1.ListPaymentMethodsResponse]
-	detachPaymentMethod         *connect.Client[v1.DetachPaymentMethodRequest, v1.DetachPaymentMethodResponse]
-	setDefaultPaymentMethod     *connect.Client[v1.SetDefaultPaymentMethodRequest, v1.SetDefaultPaymentMethodResponse]
-	listInvoices                *connect.Client[v1.ListInvoicesRequest, v1.ListInvoicesResponse]
-	getInvoice                  *connect.Client[v1.GetInvoiceRequest, v1.GetInvoiceResponse]
-	downloadInvoicePDF          *connect.Client[v1.DownloadInvoicePDFRequest, v1.DownloadInvoicePDFResponse]
-	configureAutoRecharge       *connect.Client[v1.ConfigureAutoRechargeRequest, v1.ConfigureAutoRechargeResponse]
-	getAutoRechargeConfig       *connect.Client[v1.GetAutoRechargeConfigRequest, v1.GetAutoRechargeConfigResponse]
-	getCostForecast             *connect.Client[v1.GetCostForecastRequest, v1.GetCostForecastResponse]
-	getProjectSpendBreakdown    *connect.Client[v1.GetProjectSpendBreakdownRequest, v1.GetProjectSpendBreakdownResponse]
-	configureWalletAlerts       *connect.Client[v1.ConfigureWalletAlertsRequest, v1.ConfigureWalletAlertsResponse]
-	getWalletAlerts             *connect.Client[v1.GetWalletAlertsRequest, v1.GetWalletAlertsResponse]
-	createStripeTopUpIntent     *connect.Client[v1.CreateStripeTopUpIntentRequest, v1.CreateStripeTopUpIntentResponse]
-	createCardSetupIntent       *connect.Client[v1.CreateCardSetupIntentRequest, v1.CreateCardSetupIntentResponse]
-	createCoinbaseTopUpCheckout *connect.Client[v1.CreateCoinbaseTopUpCheckoutRequest, v1.CreateCoinbaseTopUpCheckoutResponse]
-	listTopUps                  *connect.Client[v1.ListTopUpsRequest, v1.ListTopUpsResponse]
-	getTopUp                    *connect.Client[v1.GetTopUpRequest, v1.GetTopUpResponse]
-	queryUsage                  *connect.Client[v1.QueryUsageRequest, v1.QueryUsageResponse]
-	exportUsage                 *connect.Client[v1.ExportUsageRequest, v1.ExportUsageResponse]
-	redeemPromotionCode         *connect.Client[v1.RedeemPromotionCodeRequest, v1.RedeemPromotionCodeResponse]
-	getActivePromotion          *connect.Client[v1.GetActivePromotionRequest, v1.GetActivePromotionResponse]
+	listBillingAccounts          *connect.Client[v1.ListBillingAccountsRequest, v1.ListBillingAccountsResponse]
+	getBillingAccount            *connect.Client[v1.GetBillingAccountRequest, v1.GetBillingAccountResponse]
+	getWallet                    *connect.Client[v1.GetWalletRequest, v1.GetWalletResponse]
+	getWalletBalance             *connect.Client[v1.GetWalletBalanceRequest, v1.GetWalletBalanceResponse]
+	listPublicMeterRates         *connect.Client[v1.ListPublicMeterRatesRequest, v1.ListPublicMeterRatesResponse]
+	attachPaymentMethod          *connect.Client[v1.AttachPaymentMethodRequest, v1.AttachPaymentMethodResponse]
+	listPaymentMethods           *connect.Client[v1.ListPaymentMethodsRequest, v1.ListPaymentMethodsResponse]
+	detachPaymentMethod          *connect.Client[v1.DetachPaymentMethodRequest, v1.DetachPaymentMethodResponse]
+	setDefaultPaymentMethod      *connect.Client[v1.SetDefaultPaymentMethodRequest, v1.SetDefaultPaymentMethodResponse]
+	listInvoices                 *connect.Client[v1.ListInvoicesRequest, v1.ListInvoicesResponse]
+	getInvoice                   *connect.Client[v1.GetInvoiceRequest, v1.GetInvoiceResponse]
+	downloadInvoicePDF           *connect.Client[v1.DownloadInvoicePDFRequest, v1.DownloadInvoicePDFResponse]
+	configureAutoRecharge        *connect.Client[v1.ConfigureAutoRechargeRequest, v1.ConfigureAutoRechargeResponse]
+	getAutoRechargeConfig        *connect.Client[v1.GetAutoRechargeConfigRequest, v1.GetAutoRechargeConfigResponse]
+	getCostForecast              *connect.Client[v1.GetCostForecastRequest, v1.GetCostForecastResponse]
+	getProjectSpendBreakdown     *connect.Client[v1.GetProjectSpendBreakdownRequest, v1.GetProjectSpendBreakdownResponse]
+	configureWalletAlerts        *connect.Client[v1.ConfigureWalletAlertsRequest, v1.ConfigureWalletAlertsResponse]
+	getWalletAlerts              *connect.Client[v1.GetWalletAlertsRequest, v1.GetWalletAlertsResponse]
+	createStripeTopUpIntent      *connect.Client[v1.CreateStripeTopUpIntentRequest, v1.CreateStripeTopUpIntentResponse]
+	createCardSetupIntent        *connect.Client[v1.CreateCardSetupIntentRequest, v1.CreateCardSetupIntentResponse]
+	createBankAccountSetupIntent *connect.Client[v1.CreateBankAccountSetupIntentRequest, v1.CreateBankAccountSetupIntentResponse]
+	getBankAccountSetupIntent    *connect.Client[v1.GetBankAccountSetupIntentRequest, v1.GetBankAccountSetupIntentResponse]
+	createCoinbaseTopUpCheckout  *connect.Client[v1.CreateCoinbaseTopUpCheckoutRequest, v1.CreateCoinbaseTopUpCheckoutResponse]
+	listTopUps                   *connect.Client[v1.ListTopUpsRequest, v1.ListTopUpsResponse]
+	getTopUp                     *connect.Client[v1.GetTopUpRequest, v1.GetTopUpResponse]
+	queryUsage                   *connect.Client[v1.QueryUsageRequest, v1.QueryUsageResponse]
+	exportUsage                  *connect.Client[v1.ExportUsageRequest, v1.ExportUsageResponse]
+	redeemPromotionCode          *connect.Client[v1.RedeemPromotionCodeRequest, v1.RedeemPromotionCodeResponse]
+	getActivePromotion           *connect.Client[v1.GetActivePromotionRequest, v1.GetActivePromotionResponse]
 }
 
 // ListBillingAccounts calls aes.wallet.v1.WalletService.ListBillingAccounts.
@@ -499,6 +523,16 @@ func (c *walletServiceClient) CreateCardSetupIntent(ctx context.Context, req *co
 	return c.createCardSetupIntent.CallUnary(ctx, req)
 }
 
+// CreateBankAccountSetupIntent calls aes.wallet.v1.WalletService.CreateBankAccountSetupIntent.
+func (c *walletServiceClient) CreateBankAccountSetupIntent(ctx context.Context, req *connect.Request[v1.CreateBankAccountSetupIntentRequest]) (*connect.Response[v1.CreateBankAccountSetupIntentResponse], error) {
+	return c.createBankAccountSetupIntent.CallUnary(ctx, req)
+}
+
+// GetBankAccountSetupIntent calls aes.wallet.v1.WalletService.GetBankAccountSetupIntent.
+func (c *walletServiceClient) GetBankAccountSetupIntent(ctx context.Context, req *connect.Request[v1.GetBankAccountSetupIntentRequest]) (*connect.Response[v1.GetBankAccountSetupIntentResponse], error) {
+	return c.getBankAccountSetupIntent.CallUnary(ctx, req)
+}
+
 // CreateCoinbaseTopUpCheckout calls aes.wallet.v1.WalletService.CreateCoinbaseTopUpCheckout.
 func (c *walletServiceClient) CreateCoinbaseTopUpCheckout(ctx context.Context, req *connect.Request[v1.CreateCoinbaseTopUpCheckoutRequest]) (*connect.Response[v1.CreateCoinbaseTopUpCheckoutResponse], error) {
 	return c.createCoinbaseTopUpCheckout.CallUnary(ctx, req)
@@ -594,6 +628,10 @@ type WalletServiceHandler interface {
 	// After Stripe confirms, the frontend calls AttachPaymentMethod with the resulting
 	// payment_method_id to persist + add to the customer. Used by onboarding + add-card UI.
 	CreateCardSetupIntent(context.Context, *connect.Request[v1.CreateCardSetupIntentRequest]) (*connect.Response[v1.CreateCardSetupIntentResponse], error)
+	// Starts verification and off-session authorization for a reusable US bank account.
+	CreateBankAccountSetupIntent(context.Context, *connect.Request[v1.CreateBankAccountSetupIntentRequest]) (*connect.Response[v1.CreateBankAccountSetupIntentResponse], error)
+	// Retrieves the setup secret for an authorized payer to resume bank verification.
+	GetBankAccountSetupIntent(context.Context, *connect.Request[v1.GetBankAccountSetupIntentRequest]) (*connect.Response[v1.GetBankAccountSetupIntentResponse], error)
 	// CreateCoinbaseTopUpCheckout: hosted USDC checkout for a wallet top-up. Returns a Coinbase
 	// checkout URL the customer pays on; the wallet is credited when payment is confirmed.
 	CreateCoinbaseTopUpCheckout(context.Context, *connect.Request[v1.CreateCoinbaseTopUpCheckoutRequest]) (*connect.Response[v1.CreateCoinbaseTopUpCheckoutResponse], error)
@@ -739,6 +777,18 @@ func NewWalletServiceHandler(svc WalletServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(walletServiceMethods.ByName("CreateCardSetupIntent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	walletServiceCreateBankAccountSetupIntentHandler := connect.NewUnaryHandler(
+		WalletServiceCreateBankAccountSetupIntentProcedure,
+		svc.CreateBankAccountSetupIntent,
+		connect.WithSchema(walletServiceMethods.ByName("CreateBankAccountSetupIntent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	walletServiceGetBankAccountSetupIntentHandler := connect.NewUnaryHandler(
+		WalletServiceGetBankAccountSetupIntentProcedure,
+		svc.GetBankAccountSetupIntent,
+		connect.WithSchema(walletServiceMethods.ByName("GetBankAccountSetupIntent")),
+		connect.WithHandlerOptions(opts...),
+	)
 	walletServiceCreateCoinbaseTopUpCheckoutHandler := connect.NewUnaryHandler(
 		WalletServiceCreateCoinbaseTopUpCheckoutProcedure,
 		svc.CreateCoinbaseTopUpCheckout,
@@ -823,6 +873,10 @@ func NewWalletServiceHandler(svc WalletServiceHandler, opts ...connect.HandlerOp
 			walletServiceCreateStripeTopUpIntentHandler.ServeHTTP(w, r)
 		case WalletServiceCreateCardSetupIntentProcedure:
 			walletServiceCreateCardSetupIntentHandler.ServeHTTP(w, r)
+		case WalletServiceCreateBankAccountSetupIntentProcedure:
+			walletServiceCreateBankAccountSetupIntentHandler.ServeHTTP(w, r)
+		case WalletServiceGetBankAccountSetupIntentProcedure:
+			walletServiceGetBankAccountSetupIntentHandler.ServeHTTP(w, r)
 		case WalletServiceCreateCoinbaseTopUpCheckoutProcedure:
 			walletServiceCreateCoinbaseTopUpCheckoutHandler.ServeHTTP(w, r)
 		case WalletServiceListTopUpsProcedure:
@@ -924,6 +978,14 @@ func (UnimplementedWalletServiceHandler) CreateStripeTopUpIntent(context.Context
 
 func (UnimplementedWalletServiceHandler) CreateCardSetupIntent(context.Context, *connect.Request[v1.CreateCardSetupIntentRequest]) (*connect.Response[v1.CreateCardSetupIntentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.wallet.v1.WalletService.CreateCardSetupIntent is not implemented"))
+}
+
+func (UnimplementedWalletServiceHandler) CreateBankAccountSetupIntent(context.Context, *connect.Request[v1.CreateBankAccountSetupIntentRequest]) (*connect.Response[v1.CreateBankAccountSetupIntentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.wallet.v1.WalletService.CreateBankAccountSetupIntent is not implemented"))
+}
+
+func (UnimplementedWalletServiceHandler) GetBankAccountSetupIntent(context.Context, *connect.Request[v1.GetBankAccountSetupIntentRequest]) (*connect.Response[v1.GetBankAccountSetupIntentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.wallet.v1.WalletService.GetBankAccountSetupIntent is not implemented"))
 }
 
 func (UnimplementedWalletServiceHandler) CreateCoinbaseTopUpCheckout(context.Context, *connect.Request[v1.CreateCoinbaseTopUpCheckoutRequest]) (*connect.Response[v1.CreateCoinbaseTopUpCheckoutResponse], error) {

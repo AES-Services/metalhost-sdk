@@ -393,7 +393,9 @@ type Ticket struct {
 	ResolvedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=resolved_at,json=resolvedAt,proto3" json:"resolved_at,omitempty"`
 	// Message count in the thread. Populated on list responses; GetTicket returns the full thread.
 	MessageCount int32 `protobuf:"varint,18,opt,name=message_count,json=messageCount,proto3" json:"message_count,omitempty"`
-	// Set on creation per plan tier; null = no SLA. Breach monitoring is applied automatically.
+	// Optional persisted initial staff-response deadline; null = no SLA assigned.
+	// Set at creation only when a response-time policy covers the ticket's priority.
+	// Admin breach evidence is separate from customer notification delivery.
 	SlaDueAt    *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=sla_due_at,json=slaDueAt,proto3" json:"sla_due_at,omitempty"`
 	EscalatedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=escalated_at,json=escalatedAt,proto3" json:"escalated_at,omitempty"`
 	// Last closure time, preserved when the conversation is reopened.

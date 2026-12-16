@@ -78,7 +78,7 @@ type Organization struct {
 	// Resource name, e.g. `organizations/my-org`.
 	Name        string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	DisplayName string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	// Org-policy MFA enforcement (P0-4). When TRUE, members with at least one ACTIVE TOTP
+	// Org-policy MFA enforcement. When TRUE, members with at least one ACTIVE TOTP
 	// device must complete SubmitMFAChallenge after Login / CompleteOidcLogin before a session
 	// API key is minted. Defaults FALSE so per-user MFA enrollment remains opt-in until the org
 	// owner flips this flag. Flip via UpdateOrganization.
@@ -976,7 +976,7 @@ type UpdateOrganizationRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	DisplayName *string                `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3,oneof" json:"display_name,omitempty"`
-	// P0-4. Org owner toggles the MFA enforcement gate.
+	// Org owner toggles the MFA enforcement gate.
 	RequireMfa    *bool `protobuf:"varint,3,opt,name=require_mfa,json=requireMfa,proto3,oneof" json:"require_mfa,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

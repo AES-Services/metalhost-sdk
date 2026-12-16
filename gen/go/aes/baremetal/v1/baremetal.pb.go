@@ -249,8 +249,11 @@ type BareMetalInstance struct {
 	HostName string `protobuf:"bytes,5,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
 	// PROVISIONING / ACTIVE / RELEASING / RELEASED.
 	State string `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
-	// Redfish endpoint for this leased host. Customer uses this to BMC-control the box
-	// (PXE install, power cycle, console). Empty when the host has no Redfish configured.
+	// Always empty. It used to carry the host's Redfish endpoint, which is the BMC's address on
+	// the datacenter's management network. The BMC is reached only through Metalhost:
+	// SetBareMetalPower, GetBareMetalConsoleURL, SetBareMetalBootDevice and the ISO calls.
+	//
+	// Deprecated: Marked as deprecated in aes/baremetal/v1/baremetal.proto.
 	RedfishEndpoint string            `protobuf:"bytes,7,opt,name=redfish_endpoint,json=redfishEndpoint,proto3" json:"redfish_endpoint,omitempty"`
 	CreateTimeUnix  int64             `protobuf:"varint,8,opt,name=create_time_unix,json=createTimeUnix,proto3" json:"create_time_unix,omitempty"`
 	UpdateTimeUnix  int64             `protobuf:"varint,9,opt,name=update_time_unix,json=updateTimeUnix,proto3" json:"update_time_unix,omitempty"`
@@ -258,7 +261,9 @@ type BareMetalInstance struct {
 	Annotations     map[string]string `protobuf:"bytes,11,rep,name=annotations,proto3" json:"annotations,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Billing (mirrors VM semantics). billing_mode HOURLY or MONTHLY_*; commitment_end_at_unix +
 	// autorenew are set for MONTHLY_*. monthly_price_minor is the per-server price snapshotted at
-	// lease time (the hourly rate billed is monthly_price_minor/730).
+	// lease time (the hourly rate billed is monthly_price_minor/730). COMMITTED is a server on a
+	// contract from an order: it is billed by the contract in `commitment`, and
+	// commitment_end_at_unix and autorenew do not apply.
 	BillingMode         v1.BillingMode `protobuf:"varint,12,opt,name=billing_mode,json=billingMode,proto3,enum=aes.compute.v1.BillingMode" json:"billing_mode,omitempty"`
 	CommitmentEndAtUnix int64          `protobuf:"varint,13,opt,name=commitment_end_at_unix,json=commitmentEndAtUnix,proto3" json:"commitment_end_at_unix,omitempty"`
 	Autorenew           bool           `protobuf:"varint,14,opt,name=autorenew,proto3" json:"autorenew,omitempty"`
@@ -281,6 +286,49 @@ type BareMetalInstance struct {
 	// (e.g. /24). The managed install uses these too. Empty/0 when the DC has none set.
 	PublicGateway   string `protobuf:"bytes,24,opt,name=public_gateway,json=publicGateway,proto3" json:"public_gateway,omitempty"`
 	PublicPrefixLen int32  `protobuf:"varint,25,opt,name=public_prefix_len,json=publicPrefixLen,proto3" json:"public_prefix_len,omitempty"`
+	// Stable identifier of this lease. A server name used again later gets a new lease_id.
+	LeaseId string `protobuf:"bytes,26,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
+	// True when the machine was already running when it was brought under Metalhost.
+	Adopted bool `protobuf:"varint,27,opt,name=adopted,proto3" json:"adopted,omitempty"`
+	// What the customer can do with this server right now.
+	Controls *BareMetalControls `protobuf:"bytes,28,opt,name=controls,proto3" json:"controls,omitempty"`
+	// The contract for this server. Unset for a server billed by the hour or prepaid the older way.
+	Commitment *BareMetalCommitmentSummary `protobuf:"bytes,29,opt,name=commitment,proto3" json:"commitment,omitempty"`
+	// The order and catalog configuration this server came from. Empty for older servers.
+	OrderName string `protobuf:"bytes,30,opt,name=order_name,json=orderName,proto3" json:"order_name,omitempty"`
+	SkuName   string `protobuf:"bytes,31,opt,name=sku_name,json=skuName,proto3" json:"sku_name,omitempty"`
+	// True while the server is powered off because a payment is overdue.
+	PaymentHold bool `protobuf:"varint,32,opt,name=payment_hold,json=paymentHold,proto3" json:"payment_hold,omitempty"`
+	// Set while a payment is overdue: the date the server will be powered off (YYYY-MM-DD, UTC).
+	PaymentHoldDate string `protobuf:"bytes,33,opt,name=payment_hold_date,json=paymentHoldDate,proto3" json:"payment_hold_date,omitempty"`
+	// True while the server is set to start the rescue system.
+	RescueActive      bool                        `protobuf:"varint,34,opt,name=rescue_active,json=rescueActive,proto3" json:"rescue_active,omitempty"`
+	NetworkAttachment *BareMetalNetworkAttachment `protobuf:"bytes,35,opt,name=network_attachment,json=networkAttachment,proto3" json:"network_attachment,omitempty"`
+	// Set for a server whose public addresses are routed to it: the address, with its prefix, the
+	// server needs on its NIC beside them (e.g. "100.64.0.4/29"). public_gateway is then inside this
+	// subnet, and the public addresses are configured with their own length (/32 for one address).
+	PublicLinkAddress string `protobuf:"bytes,36,opt,name=public_link_address,json=publicLinkAddress,proto3" json:"public_link_address,omitempty"`
+	// The public IPv6 prefix routed to the server (a /64), empty when it has none. The installed
+	// system answers on its first address; the rest are the customer's to use.
+	PublicIpv6Prefix string `protobuf:"bytes,37,opt,name=public_ipv6_prefix,json=publicIpv6Prefix,proto3" json:"public_ipv6_prefix,omitempty"`
+	// What the server needs beside an address of that prefix, set with it: its own address on the
+	// link, with the link's prefix (e.g. "fd00:0:0:1::4/64"), and the default gateway in the same
+	// link. The public address itself is configured as a /128.
+	PublicIpv6LinkAddress string `protobuf:"bytes,38,opt,name=public_ipv6_link_address,json=publicIpv6LinkAddress,proto3" json:"public_ipv6_link_address,omitempty"`
+	PublicIpv6Gateway     string `protobuf:"bytes,39,opt,name=public_ipv6_gateway,json=publicIpv6Gateway,proto3" json:"public_ipv6_gateway,omitempty"`
+	// A sentence about the server's network to show its customer, empty when there is none: set after
+	// a reinstall when the server was not seen on its network, until it is seen there, it is
+	// installed again, or a day has passed. Output only; the server itself is not limited by it.
+	NetworkNotice string `protobuf:"bytes,40,opt,name=network_notice,json=networkNotice,proto3" json:"network_notice,omitempty"`
+	// The SSH keys the server was set up with (names of SSH keys of its project). A reinstall that
+	// names none installs these, and is refused when one of them has been deleted since.
+	SshKeyNames []string `protobuf:"bytes,41,rep,name=ssh_key_names,json=sshKeyNames,proto3" json:"ssh_key_names,omitempty"`
+	// True when the server has a setup script, which every reinstall runs again unless the request
+	// replaces or removes it. The script itself is never returned.
+	UserDataSet bool `protobuf:"varint,42,opt,name=user_data_set,json=userDataSet,proto3" json:"user_data_set,omitempty"`
+	// A sentence to show the server's customer after a reinstall that did not start and changed
+	// nothing, until another one is asked for or a day has passed. Empty otherwise. Output only.
+	ReinstallNotice string `protobuf:"bytes,43,opt,name=reinstall_notice,json=reinstallNotice,proto3" json:"reinstall_notice,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -357,6 +405,7 @@ func (x *BareMetalInstance) GetState() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in aes/baremetal/v1/baremetal.proto.
 func (x *BareMetalInstance) GetRedfishEndpoint() string {
 	if x != nil {
 		return x.RedfishEndpoint
@@ -490,6 +539,267 @@ func (x *BareMetalInstance) GetPublicPrefixLen() int32 {
 	return 0
 }
 
+func (x *BareMetalInstance) GetLeaseId() string {
+	if x != nil {
+		return x.LeaseId
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetAdopted() bool {
+	if x != nil {
+		return x.Adopted
+	}
+	return false
+}
+
+func (x *BareMetalInstance) GetControls() *BareMetalControls {
+	if x != nil {
+		return x.Controls
+	}
+	return nil
+}
+
+func (x *BareMetalInstance) GetCommitment() *BareMetalCommitmentSummary {
+	if x != nil {
+		return x.Commitment
+	}
+	return nil
+}
+
+func (x *BareMetalInstance) GetOrderName() string {
+	if x != nil {
+		return x.OrderName
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetSkuName() string {
+	if x != nil {
+		return x.SkuName
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetPaymentHold() bool {
+	if x != nil {
+		return x.PaymentHold
+	}
+	return false
+}
+
+func (x *BareMetalInstance) GetPaymentHoldDate() string {
+	if x != nil {
+		return x.PaymentHoldDate
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetRescueActive() bool {
+	if x != nil {
+		return x.RescueActive
+	}
+	return false
+}
+
+func (x *BareMetalInstance) GetNetworkAttachment() *BareMetalNetworkAttachment {
+	if x != nil {
+		return x.NetworkAttachment
+	}
+	return nil
+}
+
+func (x *BareMetalInstance) GetPublicLinkAddress() string {
+	if x != nil {
+		return x.PublicLinkAddress
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetPublicIpv6Prefix() string {
+	if x != nil {
+		return x.PublicIpv6Prefix
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetPublicIpv6LinkAddress() string {
+	if x != nil {
+		return x.PublicIpv6LinkAddress
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetPublicIpv6Gateway() string {
+	if x != nil {
+		return x.PublicIpv6Gateway
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetNetworkNotice() string {
+	if x != nil {
+		return x.NetworkNotice
+	}
+	return ""
+}
+
+func (x *BareMetalInstance) GetSshKeyNames() []string {
+	if x != nil {
+		return x.SshKeyNames
+	}
+	return nil
+}
+
+func (x *BareMetalInstance) GetUserDataSet() bool {
+	if x != nil {
+		return x.UserDataSet
+	}
+	return false
+}
+
+func (x *BareMetalInstance) GetReinstallNotice() string {
+	if x != nil {
+		return x.ReinstallNotice
+	}
+	return ""
+}
+
+// What the customer can do with a server right now. The apps show only the controls set here.
+type BareMetalControls struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Power        bool                   `protobuf:"varint,1,opt,name=power,proto3" json:"power,omitempty"`
+	Console      bool                   `protobuf:"varint,2,opt,name=console,proto3" json:"console,omitempty"`
+	VirtualMedia bool                   `protobuf:"varint,3,opt,name=virtual_media,json=virtualMedia,proto3" json:"virtual_media,omitempty"`
+	BootDevice   bool                   `protobuf:"varint,4,opt,name=boot_device,json=bootDevice,proto3" json:"boot_device,omitempty"`
+	Rescue       bool                   `protobuf:"varint,5,opt,name=rescue,proto3" json:"rescue,omitempty"`
+	Reinstall    bool                   `protobuf:"varint,6,opt,name=reinstall,proto3" json:"reinstall,omitempty"`
+	// The server can be returned with ReleaseBareMetalInstance.
+	Release bool `protobuf:"varint,7,opt,name=release,proto3" json:"release,omitempty"`
+	// The server has a contract and is ended with EndBareMetalService.
+	EndService bool `protobuf:"varint,8,opt,name=end_service,json=endService,proto3" json:"end_service,omitempty"`
+	// Plain sentence explaining controls that are off for now, for example while the server is being
+	// prepared. Empty when ISO, boot device and rescue are off because the server is installed from
+	// the image catalog only.
+	LimitedReason string `protobuf:"bytes,9,opt,name=limited_reason,json=limitedReason,proto3" json:"limited_reason,omitempty"`
+	// A prepaid server whose automatic renewal is on and can be turned off with SetBareMetalAutorenew.
+	// Renewal cannot be turned back on. False for servers brought under Metalhost while already running.
+	AutorenewToggle bool `protobuf:"varint,10,opt,name=autorenew_toggle,json=autorenewToggle,proto3" json:"autorenew_toggle,omitempty"`
+	// Plain sentence saying why reinstall is off, shown where a reinstall is started. Empty when
+	// reinstall is on, and when limited_reason already explains that no control is available. It is
+	// never a reason for another control, or for a server that cannot be returned.
+	ReinstallUnavailableReason string `protobuf:"bytes,11,opt,name=reinstall_unavailable_reason,json=reinstallUnavailableReason,proto3" json:"reinstall_unavailable_reason,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
+}
+
+func (x *BareMetalControls) Reset() {
+	*x = BareMetalControls{}
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BareMetalControls) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BareMetalControls) ProtoMessage() {}
+
+func (x *BareMetalControls) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BareMetalControls.ProtoReflect.Descriptor instead.
+func (*BareMetalControls) Descriptor() ([]byte, []int) {
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *BareMetalControls) GetPower() bool {
+	if x != nil {
+		return x.Power
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetConsole() bool {
+	if x != nil {
+		return x.Console
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetVirtualMedia() bool {
+	if x != nil {
+		return x.VirtualMedia
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetBootDevice() bool {
+	if x != nil {
+		return x.BootDevice
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetRescue() bool {
+	if x != nil {
+		return x.Rescue
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetReinstall() bool {
+	if x != nil {
+		return x.Reinstall
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetRelease() bool {
+	if x != nil {
+		return x.Release
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetEndService() bool {
+	if x != nil {
+		return x.EndService
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetLimitedReason() string {
+	if x != nil {
+		return x.LimitedReason
+	}
+	return ""
+}
+
+func (x *BareMetalControls) GetAutorenewToggle() bool {
+	if x != nil {
+		return x.AutorenewToggle
+	}
+	return false
+}
+
+func (x *BareMetalControls) GetReinstallUnavailableReason() string {
+	if x != nil {
+		return x.ReinstallUnavailableReason
+	}
+	return ""
+}
+
 type AvailableBareMetal struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Host resource name to lease (`hosts/{slug}`).
@@ -515,7 +825,7 @@ type AvailableBareMetal struct {
 
 func (x *AvailableBareMetal) Reset() {
 	*x = AvailableBareMetal{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[1]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -527,7 +837,7 @@ func (x *AvailableBareMetal) String() string {
 func (*AvailableBareMetal) ProtoMessage() {}
 
 func (x *AvailableBareMetal) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[1]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -540,7 +850,7 @@ func (x *AvailableBareMetal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AvailableBareMetal.ProtoReflect.Descriptor instead.
 func (*AvailableBareMetal) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{1}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AvailableBareMetal) GetHostName() string {
@@ -639,7 +949,7 @@ type ListAvailableBareMetalRequest struct {
 
 func (x *ListAvailableBareMetalRequest) Reset() {
 	*x = ListAvailableBareMetalRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[2]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -651,7 +961,7 @@ func (x *ListAvailableBareMetalRequest) String() string {
 func (*ListAvailableBareMetalRequest) ProtoMessage() {}
 
 func (x *ListAvailableBareMetalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[2]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,7 +974,7 @@ func (x *ListAvailableBareMetalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAvailableBareMetalRequest.ProtoReflect.Descriptor instead.
 func (*ListAvailableBareMetalRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{2}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListAvailableBareMetalRequest) GetDatacenterName() string {
@@ -698,7 +1008,7 @@ type ListAvailableBareMetalResponse struct {
 
 func (x *ListAvailableBareMetalResponse) Reset() {
 	*x = ListAvailableBareMetalResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[3]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -710,7 +1020,7 @@ func (x *ListAvailableBareMetalResponse) String() string {
 func (*ListAvailableBareMetalResponse) ProtoMessage() {}
 
 func (x *ListAvailableBareMetalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[3]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -723,7 +1033,7 @@ func (x *ListAvailableBareMetalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAvailableBareMetalResponse.ProtoReflect.Descriptor instead.
 func (*ListAvailableBareMetalResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{3}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListAvailableBareMetalResponse) GetHosts() []*AvailableBareMetal {
@@ -771,7 +1081,7 @@ type BareMetalNode struct {
 
 func (x *BareMetalNode) Reset() {
 	*x = BareMetalNode{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[4]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -783,7 +1093,7 @@ func (x *BareMetalNode) String() string {
 func (*BareMetalNode) ProtoMessage() {}
 
 func (x *BareMetalNode) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[4]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -796,7 +1106,7 @@ func (x *BareMetalNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BareMetalNode.ProtoReflect.Descriptor instead.
 func (*BareMetalNode) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{4}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *BareMetalNode) GetHostName() string {
@@ -916,7 +1226,7 @@ type ListBareMetalInventoryRequest struct {
 
 func (x *ListBareMetalInventoryRequest) Reset() {
 	*x = ListBareMetalInventoryRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[5]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -928,7 +1238,7 @@ func (x *ListBareMetalInventoryRequest) String() string {
 func (*ListBareMetalInventoryRequest) ProtoMessage() {}
 
 func (x *ListBareMetalInventoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[5]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -941,7 +1251,7 @@ func (x *ListBareMetalInventoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBareMetalInventoryRequest.ProtoReflect.Descriptor instead.
 func (*ListBareMetalInventoryRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{5}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListBareMetalInventoryRequest) GetDatacenterName() string {
@@ -979,7 +1289,7 @@ type ListBareMetalInventoryResponse struct {
 
 func (x *ListBareMetalInventoryResponse) Reset() {
 	*x = ListBareMetalInventoryResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[6]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -991,7 +1301,7 @@ func (x *ListBareMetalInventoryResponse) String() string {
 func (*ListBareMetalInventoryResponse) ProtoMessage() {}
 
 func (x *ListBareMetalInventoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[6]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1004,7 +1314,7 @@ func (x *ListBareMetalInventoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBareMetalInventoryResponse.ProtoReflect.Descriptor instead.
 func (*ListBareMetalInventoryResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{6}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListBareMetalInventoryResponse) GetNodes() []*BareMetalNode {
@@ -1049,14 +1359,15 @@ type QuoteBareMetalRequest struct {
 	BillingMode v1.BillingMode `protobuf:"varint,2,opt,name=billing_mode,json=billingMode,proto3,enum=aes.compute.v1.BillingMode" json:"billing_mode,omitempty"`
 	Currency    string         `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
 	// Public IPv4 block size (32/31/30/29/28). Default 32. Folds the per-IP cost into the quote.
-	PublicIpv4PrefixLen int32 `protobuf:"varint,4,opt,name=public_ipv4_prefix_len,json=publicIpv4PrefixLen,proto3" json:"public_ipv4_prefix_len,omitempty"`
+	PublicIpv4PrefixLen int32                       `protobuf:"varint,4,opt,name=public_ipv4_prefix_len,json=publicIpv4PrefixLen,proto3" json:"public_ipv4_prefix_len,omitempty"`
+	NetworkAttachment   *BareMetalNetworkAttachment `protobuf:"bytes,5,opt,name=network_attachment,json=networkAttachment,proto3" json:"network_attachment,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *QuoteBareMetalRequest) Reset() {
 	*x = QuoteBareMetalRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[7]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1068,7 +1379,7 @@ func (x *QuoteBareMetalRequest) String() string {
 func (*QuoteBareMetalRequest) ProtoMessage() {}
 
 func (x *QuoteBareMetalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[7]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1081,7 +1392,7 @@ func (x *QuoteBareMetalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteBareMetalRequest.ProtoReflect.Descriptor instead.
 func (*QuoteBareMetalRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{7}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *QuoteBareMetalRequest) GetHostName() string {
@@ -1112,6 +1423,13 @@ func (x *QuoteBareMetalRequest) GetPublicIpv4PrefixLen() int32 {
 	return 0
 }
 
+func (x *QuoteBareMetalRequest) GetNetworkAttachment() *BareMetalNetworkAttachment {
+	if x != nil {
+		return x.NetworkAttachment
+	}
+	return nil
+}
+
 type QuoteBareMetalResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Host monthly price + derived hourly rate (monthly/730), host only.
@@ -1122,15 +1440,16 @@ type QuoteBareMetalResponse struct {
 	PrepayDueMinor int64  `protobuf:"varint,4,opt,name=prepay_due_minor,json=prepayDueMinor,proto3" json:"prepay_due_minor,omitempty"`
 	Currency       string `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
 	// Public-IP breakdown: count of addresses + monthly cost per IP (so the UI can itemize host + IPs).
-	Ipv4Count        int32 `protobuf:"varint,6,opt,name=ipv4_count,json=ipv4Count,proto3" json:"ipv4_count,omitempty"`
-	Ipv4MonthlyMinor int64 `protobuf:"varint,7,opt,name=ipv4_monthly_minor,json=ipv4MonthlyMinor,proto3" json:"ipv4_monthly_minor,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	Ipv4Count         int32                       `protobuf:"varint,6,opt,name=ipv4_count,json=ipv4Count,proto3" json:"ipv4_count,omitempty"`
+	Ipv4MonthlyMinor  int64                       `protobuf:"varint,7,opt,name=ipv4_monthly_minor,json=ipv4MonthlyMinor,proto3" json:"ipv4_monthly_minor,omitempty"`
+	NetworkAttachment *BareMetalNetworkAttachment `protobuf:"bytes,8,opt,name=network_attachment,json=networkAttachment,proto3" json:"network_attachment,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *QuoteBareMetalResponse) Reset() {
 	*x = QuoteBareMetalResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[8]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1142,7 +1461,7 @@ func (x *QuoteBareMetalResponse) String() string {
 func (*QuoteBareMetalResponse) ProtoMessage() {}
 
 func (x *QuoteBareMetalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[8]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1155,7 +1474,7 @@ func (x *QuoteBareMetalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteBareMetalResponse.ProtoReflect.Descriptor instead.
 func (*QuoteBareMetalResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{8}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *QuoteBareMetalResponse) GetMonthlyPriceMinor() int64 {
@@ -1207,6 +1526,13 @@ func (x *QuoteBareMetalResponse) GetIpv4MonthlyMinor() int64 {
 	return 0
 }
 
+func (x *QuoteBareMetalResponse) GetNetworkAttachment() *BareMetalNetworkAttachment {
+	if x != nil {
+		return x.NetworkAttachment
+	}
+	return nil
+}
+
 type CreateBareMetalInstanceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Resource name `bare-metal-instances/{slug}`. Slug must be DNS-safe.
@@ -1232,14 +1558,15 @@ type CreateBareMetalInstanceRequest struct {
 	UserData       string   `protobuf:"bytes,14,opt,name=user_data,json=userData,proto3" json:"user_data,omitempty"`
 	// Public IPv4 block size as a prefix length: 32 (1 IP) / 31 / 30 / 29 / 28 (16 IPs). Default 32.
 	// The block is reserved from the DC public pool at lease time; the first address is primary.
-	PublicIpv4PrefixLen int32 `protobuf:"varint,15,opt,name=public_ipv4_prefix_len,json=publicIpv4PrefixLen,proto3" json:"public_ipv4_prefix_len,omitempty"`
+	PublicIpv4PrefixLen int32                       `protobuf:"varint,15,opt,name=public_ipv4_prefix_len,json=publicIpv4PrefixLen,proto3" json:"public_ipv4_prefix_len,omitempty"`
+	NetworkAttachment   *BareMetalNetworkAttachment `protobuf:"bytes,16,opt,name=network_attachment,json=networkAttachment,proto3" json:"network_attachment,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CreateBareMetalInstanceRequest) Reset() {
 	*x = CreateBareMetalInstanceRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[9]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1251,7 +1578,7 @@ func (x *CreateBareMetalInstanceRequest) String() string {
 func (*CreateBareMetalInstanceRequest) ProtoMessage() {}
 
 func (x *CreateBareMetalInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[9]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1264,7 +1591,7 @@ func (x *CreateBareMetalInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBareMetalInstanceRequest.ProtoReflect.Descriptor instead.
 func (*CreateBareMetalInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{9}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateBareMetalInstanceRequest) GetName() string {
@@ -1372,6 +1699,13 @@ func (x *CreateBareMetalInstanceRequest) GetPublicIpv4PrefixLen() int32 {
 	return 0
 }
 
+func (x *CreateBareMetalInstanceRequest) GetNetworkAttachment() *BareMetalNetworkAttachment {
+	if x != nil {
+		return x.NetworkAttachment
+	}
+	return nil
+}
+
 type CreateBareMetalInstanceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Instance      *BareMetalInstance     `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
@@ -1381,7 +1715,7 @@ type CreateBareMetalInstanceResponse struct {
 
 func (x *CreateBareMetalInstanceResponse) Reset() {
 	*x = CreateBareMetalInstanceResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[10]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1393,7 +1727,7 @@ func (x *CreateBareMetalInstanceResponse) String() string {
 func (*CreateBareMetalInstanceResponse) ProtoMessage() {}
 
 func (x *CreateBareMetalInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[10]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1406,7 +1740,7 @@ func (x *CreateBareMetalInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBareMetalInstanceResponse.ProtoReflect.Descriptor instead.
 func (*CreateBareMetalInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{10}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateBareMetalInstanceResponse) GetInstance() *BareMetalInstance {
@@ -1425,7 +1759,7 @@ type GetBareMetalInstanceRequest struct {
 
 func (x *GetBareMetalInstanceRequest) Reset() {
 	*x = GetBareMetalInstanceRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[11]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1437,7 +1771,7 @@ func (x *GetBareMetalInstanceRequest) String() string {
 func (*GetBareMetalInstanceRequest) ProtoMessage() {}
 
 func (x *GetBareMetalInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[11]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1450,7 +1784,7 @@ func (x *GetBareMetalInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBareMetalInstanceRequest.ProtoReflect.Descriptor instead.
 func (*GetBareMetalInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{11}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetBareMetalInstanceRequest) GetName() string {
@@ -1469,7 +1803,7 @@ type GetBareMetalInstanceResponse struct {
 
 func (x *GetBareMetalInstanceResponse) Reset() {
 	*x = GetBareMetalInstanceResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[12]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1481,7 +1815,7 @@ func (x *GetBareMetalInstanceResponse) String() string {
 func (*GetBareMetalInstanceResponse) ProtoMessage() {}
 
 func (x *GetBareMetalInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[12]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1494,7 +1828,7 @@ func (x *GetBareMetalInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBareMetalInstanceResponse.ProtoReflect.Descriptor instead.
 func (*GetBareMetalInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{12}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetBareMetalInstanceResponse) GetInstance() *BareMetalInstance {
@@ -1516,7 +1850,7 @@ type ListBareMetalInstancesRequest struct {
 
 func (x *ListBareMetalInstancesRequest) Reset() {
 	*x = ListBareMetalInstancesRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[13]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1528,7 +1862,7 @@ func (x *ListBareMetalInstancesRequest) String() string {
 func (*ListBareMetalInstancesRequest) ProtoMessage() {}
 
 func (x *ListBareMetalInstancesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[13]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1541,7 +1875,7 @@ func (x *ListBareMetalInstancesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBareMetalInstancesRequest.ProtoReflect.Descriptor instead.
 func (*ListBareMetalInstancesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{13}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListBareMetalInstancesRequest) GetProjectName() string {
@@ -1575,7 +1909,7 @@ type ListBareMetalInstancesResponse struct {
 
 func (x *ListBareMetalInstancesResponse) Reset() {
 	*x = ListBareMetalInstancesResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[14]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1921,7 @@ func (x *ListBareMetalInstancesResponse) String() string {
 func (*ListBareMetalInstancesResponse) ProtoMessage() {}
 
 func (x *ListBareMetalInstancesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[14]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1934,7 @@ func (x *ListBareMetalInstancesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBareMetalInstancesResponse.ProtoReflect.Descriptor instead.
 func (*ListBareMetalInstancesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{14}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListBareMetalInstancesResponse) GetBareMetalInstances() []*BareMetalInstance {
@@ -1627,7 +1961,7 @@ type ReleaseBareMetalInstanceRequest struct {
 
 func (x *ReleaseBareMetalInstanceRequest) Reset() {
 	*x = ReleaseBareMetalInstanceRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[15]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1639,7 +1973,7 @@ func (x *ReleaseBareMetalInstanceRequest) String() string {
 func (*ReleaseBareMetalInstanceRequest) ProtoMessage() {}
 
 func (x *ReleaseBareMetalInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[15]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1652,7 +1986,7 @@ func (x *ReleaseBareMetalInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseBareMetalInstanceRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseBareMetalInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{15}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReleaseBareMetalInstanceRequest) GetName() string {
@@ -1677,7 +2011,7 @@ type ReleaseBareMetalInstanceResponse struct {
 
 func (x *ReleaseBareMetalInstanceResponse) Reset() {
 	*x = ReleaseBareMetalInstanceResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[16]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1689,7 +2023,7 @@ func (x *ReleaseBareMetalInstanceResponse) String() string {
 func (*ReleaseBareMetalInstanceResponse) ProtoMessage() {}
 
 func (x *ReleaseBareMetalInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[16]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1702,7 +2036,7 @@ func (x *ReleaseBareMetalInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseBareMetalInstanceResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseBareMetalInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{16}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{17}
 }
 
 type RenewBareMetalNowRequest struct {
@@ -1714,7 +2048,7 @@ type RenewBareMetalNowRequest struct {
 
 func (x *RenewBareMetalNowRequest) Reset() {
 	*x = RenewBareMetalNowRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[17]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1726,7 +2060,7 @@ func (x *RenewBareMetalNowRequest) String() string {
 func (*RenewBareMetalNowRequest) ProtoMessage() {}
 
 func (x *RenewBareMetalNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[17]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1739,7 +2073,7 @@ func (x *RenewBareMetalNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewBareMetalNowRequest.ProtoReflect.Descriptor instead.
 func (*RenewBareMetalNowRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{17}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RenewBareMetalNowRequest) GetName() string {
@@ -1763,7 +2097,7 @@ type RenewBareMetalNowResponse struct {
 
 func (x *RenewBareMetalNowResponse) Reset() {
 	*x = RenewBareMetalNowResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[18]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1775,7 +2109,7 @@ func (x *RenewBareMetalNowResponse) String() string {
 func (*RenewBareMetalNowResponse) ProtoMessage() {}
 
 func (x *RenewBareMetalNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[18]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1788,7 +2122,7 @@ func (x *RenewBareMetalNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewBareMetalNowResponse.ProtoReflect.Descriptor instead.
 func (*RenewBareMetalNowResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{18}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RenewBareMetalNowResponse) GetInstance() *BareMetalInstance {
@@ -1829,7 +2163,7 @@ type SetBareMetalPowerRequest struct {
 
 func (x *SetBareMetalPowerRequest) Reset() {
 	*x = SetBareMetalPowerRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[19]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1841,7 +2175,7 @@ func (x *SetBareMetalPowerRequest) String() string {
 func (*SetBareMetalPowerRequest) ProtoMessage() {}
 
 func (x *SetBareMetalPowerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[19]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1854,7 +2188,7 @@ func (x *SetBareMetalPowerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBareMetalPowerRequest.ProtoReflect.Descriptor instead.
 func (*SetBareMetalPowerRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{19}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetBareMetalPowerRequest) GetName() string {
@@ -1880,7 +2214,7 @@ type SetBareMetalPowerResponse struct {
 
 func (x *SetBareMetalPowerResponse) Reset() {
 	*x = SetBareMetalPowerResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[20]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1892,7 +2226,7 @@ func (x *SetBareMetalPowerResponse) String() string {
 func (*SetBareMetalPowerResponse) ProtoMessage() {}
 
 func (x *SetBareMetalPowerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[20]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1905,7 +2239,7 @@ func (x *SetBareMetalPowerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBareMetalPowerResponse.ProtoReflect.Descriptor instead.
 func (*SetBareMetalPowerResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{20}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SetBareMetalPowerResponse) GetInstance() *BareMetalInstance {
@@ -1925,14 +2259,18 @@ type ReinstallBareMetalRequest struct {
 	Hostname      string   `protobuf:"bytes,4,opt,name=hostname,proto3" json:"hostname,omitempty"`
 	LinuxUsername string   `protobuf:"bytes,5,opt,name=linux_username,json=linuxUsername,proto3" json:"linux_username,omitempty"`
 	SshKeyNames   []string `protobuf:"bytes,6,rep,name=ssh_key_names,json=sshKeyNames,proto3" json:"ssh_key_names,omitempty"`
-	UserData      string   `protobuf:"bytes,7,opt,name=user_data,json=userData,proto3" json:"user_data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// A new setup script. Empty = the stored one runs again, unless remove_user_data is set.
+	UserData string `protobuf:"bytes,7,opt,name=user_data,json=userData,proto3" json:"user_data,omitempty"`
+	// Delete the stored setup script, so that this reinstall and later ones run none. Not together
+	// with user_data.
+	RemoveUserData bool `protobuf:"varint,8,opt,name=remove_user_data,json=removeUserData,proto3" json:"remove_user_data,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ReinstallBareMetalRequest) Reset() {
 	*x = ReinstallBareMetalRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[21]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1944,7 +2282,7 @@ func (x *ReinstallBareMetalRequest) String() string {
 func (*ReinstallBareMetalRequest) ProtoMessage() {}
 
 func (x *ReinstallBareMetalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[21]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1957,7 +2295,7 @@ func (x *ReinstallBareMetalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReinstallBareMetalRequest.ProtoReflect.Descriptor instead.
 func (*ReinstallBareMetalRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{21}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReinstallBareMetalRequest) GetName() string {
@@ -2009,6 +2347,13 @@ func (x *ReinstallBareMetalRequest) GetUserData() string {
 	return ""
 }
 
+func (x *ReinstallBareMetalRequest) GetRemoveUserData() bool {
+	if x != nil {
+		return x.RemoveUserData
+	}
+	return false
+}
+
 type ReinstallBareMetalResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Instance      *BareMetalInstance     `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
@@ -2018,7 +2363,7 @@ type ReinstallBareMetalResponse struct {
 
 func (x *ReinstallBareMetalResponse) Reset() {
 	*x = ReinstallBareMetalResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[22]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2030,7 +2375,7 @@ func (x *ReinstallBareMetalResponse) String() string {
 func (*ReinstallBareMetalResponse) ProtoMessage() {}
 
 func (x *ReinstallBareMetalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[22]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2043,7 +2388,7 @@ func (x *ReinstallBareMetalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReinstallBareMetalResponse.ProtoReflect.Descriptor instead.
 func (*ReinstallBareMetalResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{22}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ReinstallBareMetalResponse) GetInstance() *BareMetalInstance {
@@ -2062,7 +2407,7 @@ type GetBareMetalConsoleURLRequest struct {
 
 func (x *GetBareMetalConsoleURLRequest) Reset() {
 	*x = GetBareMetalConsoleURLRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[23]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2074,7 +2419,7 @@ func (x *GetBareMetalConsoleURLRequest) String() string {
 func (*GetBareMetalConsoleURLRequest) ProtoMessage() {}
 
 func (x *GetBareMetalConsoleURLRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[23]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2087,7 +2432,7 @@ func (x *GetBareMetalConsoleURLRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBareMetalConsoleURLRequest.ProtoReflect.Descriptor instead.
 func (*GetBareMetalConsoleURLRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{23}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetBareMetalConsoleURLRequest) GetName() string {
@@ -2106,14 +2451,18 @@ type GetBareMetalConsoleURLResponse struct {
 	// Per-session VNC password the noVNC client authenticates with (≤8 chars — RFB limit). The
 	// BMC's VNC server is only reachable through Metalhost, so this is defense-in-depth behind
 	// the token+cookie gate, not the primary control.
-	VncPassword   string `protobuf:"bytes,3,opt,name=vnc_password,json=vncPassword,proto3" json:"vnc_password,omitempty"`
+	VncPassword string `protobuf:"bytes,3,opt,name=vnc_password,json=vncPassword,proto3" json:"vnc_password,omitempty"`
+	// Set instead of console_url when the server's console is the BMC's own HTML5 viewer,
+	// relayed by Metalhost on an address of its own. Open it in a new top-level window within
+	// 60 seconds; it is single-use and cannot be shown inside another page.
+	ViewerUrl     string `protobuf:"bytes,4,opt,name=viewer_url,json=viewerUrl,proto3" json:"viewer_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetBareMetalConsoleURLResponse) Reset() {
 	*x = GetBareMetalConsoleURLResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[24]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2125,7 +2474,7 @@ func (x *GetBareMetalConsoleURLResponse) String() string {
 func (*GetBareMetalConsoleURLResponse) ProtoMessage() {}
 
 func (x *GetBareMetalConsoleURLResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[24]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2138,7 +2487,7 @@ func (x *GetBareMetalConsoleURLResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBareMetalConsoleURLResponse.ProtoReflect.Descriptor instead.
 func (*GetBareMetalConsoleURLResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{24}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetBareMetalConsoleURLResponse) GetConsoleUrl() string {
@@ -2162,6 +2511,13 @@ func (x *GetBareMetalConsoleURLResponse) GetVncPassword() string {
 	return ""
 }
 
+func (x *GetBareMetalConsoleURLResponse) GetViewerUrl() string {
+	if x != nil {
+		return x.ViewerUrl
+	}
+	return ""
+}
+
 type EnterBareMetalRescueModeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -2174,7 +2530,7 @@ type EnterBareMetalRescueModeRequest struct {
 
 func (x *EnterBareMetalRescueModeRequest) Reset() {
 	*x = EnterBareMetalRescueModeRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[25]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2186,7 +2542,7 @@ func (x *EnterBareMetalRescueModeRequest) String() string {
 func (*EnterBareMetalRescueModeRequest) ProtoMessage() {}
 
 func (x *EnterBareMetalRescueModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[25]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2199,7 +2555,7 @@ func (x *EnterBareMetalRescueModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnterBareMetalRescueModeRequest.ProtoReflect.Descriptor instead.
 func (*EnterBareMetalRescueModeRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{25}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *EnterBareMetalRescueModeRequest) GetName() string {
@@ -2225,7 +2581,7 @@ type EnterBareMetalRescueModeResponse struct {
 
 func (x *EnterBareMetalRescueModeResponse) Reset() {
 	*x = EnterBareMetalRescueModeResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[26]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2593,7 @@ func (x *EnterBareMetalRescueModeResponse) String() string {
 func (*EnterBareMetalRescueModeResponse) ProtoMessage() {}
 
 func (x *EnterBareMetalRescueModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[26]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,7 +2606,7 @@ func (x *EnterBareMetalRescueModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnterBareMetalRescueModeResponse.ProtoReflect.Descriptor instead.
 func (*EnterBareMetalRescueModeResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{26}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *EnterBareMetalRescueModeResponse) GetInstance() *BareMetalInstance {
@@ -2269,7 +2625,7 @@ type ExitBareMetalRescueModeRequest struct {
 
 func (x *ExitBareMetalRescueModeRequest) Reset() {
 	*x = ExitBareMetalRescueModeRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[27]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2281,7 +2637,7 @@ func (x *ExitBareMetalRescueModeRequest) String() string {
 func (*ExitBareMetalRescueModeRequest) ProtoMessage() {}
 
 func (x *ExitBareMetalRescueModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[27]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2294,7 +2650,7 @@ func (x *ExitBareMetalRescueModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExitBareMetalRescueModeRequest.ProtoReflect.Descriptor instead.
 func (*ExitBareMetalRescueModeRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{27}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ExitBareMetalRescueModeRequest) GetName() string {
@@ -2313,7 +2669,7 @@ type ExitBareMetalRescueModeResponse struct {
 
 func (x *ExitBareMetalRescueModeResponse) Reset() {
 	*x = ExitBareMetalRescueModeResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[28]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2325,7 +2681,7 @@ func (x *ExitBareMetalRescueModeResponse) String() string {
 func (*ExitBareMetalRescueModeResponse) ProtoMessage() {}
 
 func (x *ExitBareMetalRescueModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[28]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2338,7 +2694,7 @@ func (x *ExitBareMetalRescueModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExitBareMetalRescueModeResponse.ProtoReflect.Descriptor instead.
 func (*ExitBareMetalRescueModeResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{28}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ExitBareMetalRescueModeResponse) GetInstance() *BareMetalInstance {
@@ -2362,7 +2718,7 @@ type CreateBareMetalISOUploadURLRequest struct {
 
 func (x *CreateBareMetalISOUploadURLRequest) Reset() {
 	*x = CreateBareMetalISOUploadURLRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[29]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2374,7 +2730,7 @@ func (x *CreateBareMetalISOUploadURLRequest) String() string {
 func (*CreateBareMetalISOUploadURLRequest) ProtoMessage() {}
 
 func (x *CreateBareMetalISOUploadURLRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[29]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2387,7 +2743,7 @@ func (x *CreateBareMetalISOUploadURLRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use CreateBareMetalISOUploadURLRequest.ProtoReflect.Descriptor instead.
 func (*CreateBareMetalISOUploadURLRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{29}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateBareMetalISOUploadURLRequest) GetProjectName() string {
@@ -2417,7 +2773,7 @@ type CreateBareMetalISOUploadURLResponse struct {
 
 func (x *CreateBareMetalISOUploadURLResponse) Reset() {
 	*x = CreateBareMetalISOUploadURLResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[30]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2429,7 +2785,7 @@ func (x *CreateBareMetalISOUploadURLResponse) String() string {
 func (*CreateBareMetalISOUploadURLResponse) ProtoMessage() {}
 
 func (x *CreateBareMetalISOUploadURLResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[30]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2442,7 +2798,7 @@ func (x *CreateBareMetalISOUploadURLResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use CreateBareMetalISOUploadURLResponse.ProtoReflect.Descriptor instead.
 func (*CreateBareMetalISOUploadURLResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{30}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CreateBareMetalISOUploadURLResponse) GetUploadUrl() string {
@@ -2496,7 +2852,7 @@ type ISOFile struct {
 
 func (x *ISOFile) Reset() {
 	*x = ISOFile{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[31]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2508,7 +2864,7 @@ func (x *ISOFile) String() string {
 func (*ISOFile) ProtoMessage() {}
 
 func (x *ISOFile) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[31]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2521,7 +2877,7 @@ func (x *ISOFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ISOFile.ProtoReflect.Descriptor instead.
 func (*ISOFile) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{31}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ISOFile) GetObjectKey() string {
@@ -2596,7 +2952,7 @@ type ListBareMetalISOsRequest struct {
 
 func (x *ListBareMetalISOsRequest) Reset() {
 	*x = ListBareMetalISOsRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[32]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2608,7 +2964,7 @@ func (x *ListBareMetalISOsRequest) String() string {
 func (*ListBareMetalISOsRequest) ProtoMessage() {}
 
 func (x *ListBareMetalISOsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[32]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2621,7 +2977,7 @@ func (x *ListBareMetalISOsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBareMetalISOsRequest.ProtoReflect.Descriptor instead.
 func (*ListBareMetalISOsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{32}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListBareMetalISOsRequest) GetProjectName() string {
@@ -2644,7 +3000,7 @@ type CreateBareMetalISOFromURLRequest struct {
 
 func (x *CreateBareMetalISOFromURLRequest) Reset() {
 	*x = CreateBareMetalISOFromURLRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[33]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2656,7 +3012,7 @@ func (x *CreateBareMetalISOFromURLRequest) String() string {
 func (*CreateBareMetalISOFromURLRequest) ProtoMessage() {}
 
 func (x *CreateBareMetalISOFromURLRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[33]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2669,7 +3025,7 @@ func (x *CreateBareMetalISOFromURLRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBareMetalISOFromURLRequest.ProtoReflect.Descriptor instead.
 func (*CreateBareMetalISOFromURLRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{33}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CreateBareMetalISOFromURLRequest) GetProjectName() string {
@@ -2707,7 +3063,7 @@ type CreateBareMetalISOFromURLResponse struct {
 
 func (x *CreateBareMetalISOFromURLResponse) Reset() {
 	*x = CreateBareMetalISOFromURLResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[34]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2719,7 +3075,7 @@ func (x *CreateBareMetalISOFromURLResponse) String() string {
 func (*CreateBareMetalISOFromURLResponse) ProtoMessage() {}
 
 func (x *CreateBareMetalISOFromURLResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[34]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2732,7 +3088,7 @@ func (x *CreateBareMetalISOFromURLResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CreateBareMetalISOFromURLResponse.ProtoReflect.Descriptor instead.
 func (*CreateBareMetalISOFromURLResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{34}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CreateBareMetalISOFromURLResponse) GetObjectKey() string {
@@ -2760,7 +3116,7 @@ type ListBareMetalISOsResponse struct {
 
 func (x *ListBareMetalISOsResponse) Reset() {
 	*x = ListBareMetalISOsResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[35]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2772,7 +3128,7 @@ func (x *ListBareMetalISOsResponse) String() string {
 func (*ListBareMetalISOsResponse) ProtoMessage() {}
 
 func (x *ListBareMetalISOsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[35]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2785,7 +3141,7 @@ func (x *ListBareMetalISOsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBareMetalISOsResponse.ProtoReflect.Descriptor instead.
 func (*ListBareMetalISOsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{35}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListBareMetalISOsResponse) GetIsos() []*ISOFile {
@@ -2812,7 +3168,7 @@ type DeleteBareMetalISORequest struct {
 
 func (x *DeleteBareMetalISORequest) Reset() {
 	*x = DeleteBareMetalISORequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[36]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2824,7 +3180,7 @@ func (x *DeleteBareMetalISORequest) String() string {
 func (*DeleteBareMetalISORequest) ProtoMessage() {}
 
 func (x *DeleteBareMetalISORequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[36]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2837,7 +3193,7 @@ func (x *DeleteBareMetalISORequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBareMetalISORequest.ProtoReflect.Descriptor instead.
 func (*DeleteBareMetalISORequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{36}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *DeleteBareMetalISORequest) GetProjectName() string {
@@ -2862,7 +3218,7 @@ type DeleteBareMetalISOResponse struct {
 
 func (x *DeleteBareMetalISOResponse) Reset() {
 	*x = DeleteBareMetalISOResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[37]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2874,7 +3230,7 @@ func (x *DeleteBareMetalISOResponse) String() string {
 func (*DeleteBareMetalISOResponse) ProtoMessage() {}
 
 func (x *DeleteBareMetalISOResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[37]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2887,7 +3243,7 @@ func (x *DeleteBareMetalISOResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBareMetalISOResponse.ProtoReflect.Descriptor instead.
 func (*DeleteBareMetalISOResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{37}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{38}
 }
 
 type GetBareMetalVirtualMediaRequest struct {
@@ -2899,7 +3255,7 @@ type GetBareMetalVirtualMediaRequest struct {
 
 func (x *GetBareMetalVirtualMediaRequest) Reset() {
 	*x = GetBareMetalVirtualMediaRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[38]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2911,7 +3267,7 @@ func (x *GetBareMetalVirtualMediaRequest) String() string {
 func (*GetBareMetalVirtualMediaRequest) ProtoMessage() {}
 
 func (x *GetBareMetalVirtualMediaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[38]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2924,7 +3280,7 @@ func (x *GetBareMetalVirtualMediaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBareMetalVirtualMediaRequest.ProtoReflect.Descriptor instead.
 func (*GetBareMetalVirtualMediaRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{38}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetBareMetalVirtualMediaRequest) GetName() string {
@@ -2947,7 +3303,7 @@ type GetBareMetalVirtualMediaResponse struct {
 
 func (x *GetBareMetalVirtualMediaResponse) Reset() {
 	*x = GetBareMetalVirtualMediaResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[39]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2959,7 +3315,7 @@ func (x *GetBareMetalVirtualMediaResponse) String() string {
 func (*GetBareMetalVirtualMediaResponse) ProtoMessage() {}
 
 func (x *GetBareMetalVirtualMediaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[39]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2972,7 +3328,7 @@ func (x *GetBareMetalVirtualMediaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBareMetalVirtualMediaResponse.ProtoReflect.Descriptor instead.
 func (*GetBareMetalVirtualMediaResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{39}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetBareMetalVirtualMediaResponse) GetInserted() bool {
@@ -3007,7 +3363,7 @@ type AttachBareMetalISORequest struct {
 
 func (x *AttachBareMetalISORequest) Reset() {
 	*x = AttachBareMetalISORequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[40]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3019,7 +3375,7 @@ func (x *AttachBareMetalISORequest) String() string {
 func (*AttachBareMetalISORequest) ProtoMessage() {}
 
 func (x *AttachBareMetalISORequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[40]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3032,7 +3388,7 @@ func (x *AttachBareMetalISORequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachBareMetalISORequest.ProtoReflect.Descriptor instead.
 func (*AttachBareMetalISORequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{40}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *AttachBareMetalISORequest) GetName() string {
@@ -3058,7 +3414,7 @@ type AttachBareMetalISOResponse struct {
 
 func (x *AttachBareMetalISOResponse) Reset() {
 	*x = AttachBareMetalISOResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[41]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3070,7 +3426,7 @@ func (x *AttachBareMetalISOResponse) String() string {
 func (*AttachBareMetalISOResponse) ProtoMessage() {}
 
 func (x *AttachBareMetalISOResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[41]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3083,7 +3439,7 @@ func (x *AttachBareMetalISOResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachBareMetalISOResponse.ProtoReflect.Descriptor instead.
 func (*AttachBareMetalISOResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{41}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *AttachBareMetalISOResponse) GetInstance() *BareMetalInstance {
@@ -3102,7 +3458,7 @@ type DetachBareMetalISORequest struct {
 
 func (x *DetachBareMetalISORequest) Reset() {
 	*x = DetachBareMetalISORequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[42]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3114,7 +3470,7 @@ func (x *DetachBareMetalISORequest) String() string {
 func (*DetachBareMetalISORequest) ProtoMessage() {}
 
 func (x *DetachBareMetalISORequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[42]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3127,7 +3483,7 @@ func (x *DetachBareMetalISORequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachBareMetalISORequest.ProtoReflect.Descriptor instead.
 func (*DetachBareMetalISORequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{42}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *DetachBareMetalISORequest) GetName() string {
@@ -3146,7 +3502,7 @@ type DetachBareMetalISOResponse struct {
 
 func (x *DetachBareMetalISOResponse) Reset() {
 	*x = DetachBareMetalISOResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[43]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3158,7 +3514,7 @@ func (x *DetachBareMetalISOResponse) String() string {
 func (*DetachBareMetalISOResponse) ProtoMessage() {}
 
 func (x *DetachBareMetalISOResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[43]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3171,7 +3527,7 @@ func (x *DetachBareMetalISOResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachBareMetalISOResponse.ProtoReflect.Descriptor instead.
 func (*DetachBareMetalISOResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{43}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *DetachBareMetalISOResponse) GetInstance() *BareMetalInstance {
@@ -3191,7 +3547,7 @@ type SetBareMetalBootDeviceRequest struct {
 
 func (x *SetBareMetalBootDeviceRequest) Reset() {
 	*x = SetBareMetalBootDeviceRequest{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[44]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3203,7 +3559,7 @@ func (x *SetBareMetalBootDeviceRequest) String() string {
 func (*SetBareMetalBootDeviceRequest) ProtoMessage() {}
 
 func (x *SetBareMetalBootDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[44]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3216,7 +3572,7 @@ func (x *SetBareMetalBootDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBareMetalBootDeviceRequest.ProtoReflect.Descriptor instead.
 func (*SetBareMetalBootDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{44}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SetBareMetalBootDeviceRequest) GetName() string {
@@ -3242,7 +3598,7 @@ type SetBareMetalBootDeviceResponse struct {
 
 func (x *SetBareMetalBootDeviceResponse) Reset() {
 	*x = SetBareMetalBootDeviceResponse{}
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[45]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3254,7 +3610,7 @@ func (x *SetBareMetalBootDeviceResponse) String() string {
 func (*SetBareMetalBootDeviceResponse) ProtoMessage() {}
 
 func (x *SetBareMetalBootDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[45]
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3267,7 +3623,7 @@ func (x *SetBareMetalBootDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBareMetalBootDeviceResponse.ProtoReflect.Descriptor instead.
 func (*SetBareMetalBootDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{45}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SetBareMetalBootDeviceResponse) GetInstance() *BareMetalInstance {
@@ -3277,19 +3633,207 @@ func (x *SetBareMetalBootDeviceResponse) GetInstance() *BareMetalInstance {
 	return nil
 }
 
+type ListSanitizationCertificatesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectName   string                 `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	PageToken     string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSanitizationCertificatesRequest) Reset() {
+	*x = ListSanitizationCertificatesRequest{}
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSanitizationCertificatesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSanitizationCertificatesRequest) ProtoMessage() {}
+
+func (x *ListSanitizationCertificatesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSanitizationCertificatesRequest.ProtoReflect.Descriptor instead.
+func (*ListSanitizationCertificatesRequest) Descriptor() ([]byte, []int) {
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *ListSanitizationCertificatesRequest) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
+}
+
+func (x *ListSanitizationCertificatesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListSanitizationCertificatesResponse struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Certificates  []*SanitizationCertificate `protobuf:"bytes,1,rep,name=certificates,proto3" json:"certificates,omitempty"`
+	NextPageToken string                     `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSanitizationCertificatesResponse) Reset() {
+	*x = ListSanitizationCertificatesResponse{}
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSanitizationCertificatesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSanitizationCertificatesResponse) ProtoMessage() {}
+
+func (x *ListSanitizationCertificatesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSanitizationCertificatesResponse.ProtoReflect.Descriptor instead.
+func (*ListSanitizationCertificatesResponse) Descriptor() ([]byte, []int) {
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *ListSanitizationCertificatesResponse) GetCertificates() []*SanitizationCertificate {
+	if x != nil {
+		return x.Certificates
+	}
+	return nil
+}
+
+func (x *ListSanitizationCertificatesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type SanitizationCertificate struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	LeaseId        string                 `protobuf:"bytes,1,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
+	LeaseName      string                 `protobuf:"bytes,2,opt,name=lease_name,json=leaseName,proto3" json:"lease_name,omitempty"`
+	ReleasedUnix   int64                  `protobuf:"varint,3,opt,name=released_unix,json=releasedUnix,proto3" json:"released_unix,omitempty"`
+	VerifiedUnix   int64                  `protobuf:"varint,4,opt,name=verified_unix,json=verifiedUnix,proto3" json:"verified_unix,omitempty"`
+	EvidenceSha256 string                 `protobuf:"bytes,5,opt,name=evidence_sha256,json=evidenceSha256,proto3" json:"evidence_sha256,omitempty"`
+	DriveCount     int32                  `protobuf:"varint,6,opt,name=drive_count,json=driveCount,proto3" json:"drive_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SanitizationCertificate) Reset() {
+	*x = SanitizationCertificate{}
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SanitizationCertificate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SanitizationCertificate) ProtoMessage() {}
+
+func (x *SanitizationCertificate) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_baremetal_v1_baremetal_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SanitizationCertificate.ProtoReflect.Descriptor instead.
+func (*SanitizationCertificate) Descriptor() ([]byte, []int) {
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *SanitizationCertificate) GetLeaseId() string {
+	if x != nil {
+		return x.LeaseId
+	}
+	return ""
+}
+
+func (x *SanitizationCertificate) GetLeaseName() string {
+	if x != nil {
+		return x.LeaseName
+	}
+	return ""
+}
+
+func (x *SanitizationCertificate) GetReleasedUnix() int64 {
+	if x != nil {
+		return x.ReleasedUnix
+	}
+	return 0
+}
+
+func (x *SanitizationCertificate) GetVerifiedUnix() int64 {
+	if x != nil {
+		return x.VerifiedUnix
+	}
+	return 0
+}
+
+func (x *SanitizationCertificate) GetEvidenceSha256() string {
+	if x != nil {
+		return x.EvidenceSha256
+	}
+	return ""
+}
+
+func (x *SanitizationCertificate) GetDriveCount() int32 {
+	if x != nil {
+		return x.DriveCount
+	}
+	return 0
+}
+
 var File_aes_baremetal_v1_baremetal_proto protoreflect.FileDescriptor
 
 const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\n" +
-	" aes/baremetal/v1/baremetal.proto\x12\x10aes.baremetal.v1\x1a\x1caes/compute/v1/compute.proto\x1a\x1baes/ops/v1/operations.proto\"\x8e\t\n" +
+	" aes/baremetal/v1/baremetal.proto\x12\x10aes.baremetal.v1\x1a\"aes/baremetal/v1/sales_types.proto\x1a\x1caes/compute/v1/compute.proto\x1a\x1baes/ops/v1/operations.proto\"\xc2\x0f\n" +
 	"\x11BareMetalInstance\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fproject_name\x18\x02 \x01(\tR\vprojectName\x12'\n" +
 	"\x0fdatacenter_name\x18\x03 \x01(\tR\x0edatacenterName\x12#\n" +
 	"\rinstance_type\x18\x04 \x01(\tR\finstanceType\x12\x1b\n" +
 	"\thost_name\x18\x05 \x01(\tR\bhostName\x12\x14\n" +
-	"\x05state\x18\x06 \x01(\tR\x05state\x12)\n" +
-	"\x10redfish_endpoint\x18\a \x01(\tR\x0fredfishEndpoint\x12(\n" +
+	"\x05state\x18\x06 \x01(\tR\x05state\x12-\n" +
+	"\x10redfish_endpoint\x18\a \x01(\tB\x02\x18\x01R\x0fredfishEndpoint\x12(\n" +
 	"\x10create_time_unix\x18\b \x01(\x03R\x0ecreateTimeUnix\x12(\n" +
 	"\x10update_time_unix\x18\t \x01(\x03R\x0eupdateTimeUnix\x12G\n" +
 	"\x06labels\x18\n" +
@@ -3309,13 +3853,49 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\vpower_state\x18\x17 \x01(\tR\n" +
 	"powerState\x12%\n" +
 	"\x0epublic_gateway\x18\x18 \x01(\tR\rpublicGateway\x12*\n" +
-	"\x11public_prefix_len\x18\x19 \x01(\x05R\x0fpublicPrefixLen\x1a9\n" +
+	"\x11public_prefix_len\x18\x19 \x01(\x05R\x0fpublicPrefixLen\x12\x19\n" +
+	"\blease_id\x18\x1a \x01(\tR\aleaseId\x12\x18\n" +
+	"\aadopted\x18\x1b \x01(\bR\aadopted\x12?\n" +
+	"\bcontrols\x18\x1c \x01(\v2#.aes.baremetal.v1.BareMetalControlsR\bcontrols\x12L\n" +
+	"\n" +
+	"commitment\x18\x1d \x01(\v2,.aes.baremetal.v1.BareMetalCommitmentSummaryR\n" +
+	"commitment\x12\x1d\n" +
+	"\n" +
+	"order_name\x18\x1e \x01(\tR\torderName\x12\x19\n" +
+	"\bsku_name\x18\x1f \x01(\tR\askuName\x12!\n" +
+	"\fpayment_hold\x18  \x01(\bR\vpaymentHold\x12*\n" +
+	"\x11payment_hold_date\x18! \x01(\tR\x0fpaymentHoldDate\x12#\n" +
+	"\rrescue_active\x18\" \x01(\bR\frescueActive\x12[\n" +
+	"\x12network_attachment\x18# \x01(\v2,.aes.baremetal.v1.BareMetalNetworkAttachmentR\x11networkAttachment\x12.\n" +
+	"\x13public_link_address\x18$ \x01(\tR\x11publicLinkAddress\x12,\n" +
+	"\x12public_ipv6_prefix\x18% \x01(\tR\x10publicIpv6Prefix\x127\n" +
+	"\x18public_ipv6_link_address\x18& \x01(\tR\x15publicIpv6LinkAddress\x12.\n" +
+	"\x13public_ipv6_gateway\x18' \x01(\tR\x11publicIpv6Gateway\x12%\n" +
+	"\x0enetwork_notice\x18( \x01(\tR\rnetworkNotice\x12\"\n" +
+	"\rssh_key_names\x18) \x03(\tR\vsshKeyNames\x12\"\n" +
+	"\ruser_data_set\x18* \x01(\bR\vuserDataSet\x12)\n" +
+	"\x10reinstall_notice\x18+ \x01(\tR\x0freinstallNotice\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +
 	"\x10AnnotationsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe8\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8e\x03\n" +
+	"\x11BareMetalControls\x12\x14\n" +
+	"\x05power\x18\x01 \x01(\bR\x05power\x12\x18\n" +
+	"\aconsole\x18\x02 \x01(\bR\aconsole\x12#\n" +
+	"\rvirtual_media\x18\x03 \x01(\bR\fvirtualMedia\x12\x1f\n" +
+	"\vboot_device\x18\x04 \x01(\bR\n" +
+	"bootDevice\x12\x16\n" +
+	"\x06rescue\x18\x05 \x01(\bR\x06rescue\x12\x1c\n" +
+	"\treinstall\x18\x06 \x01(\bR\treinstall\x12\x18\n" +
+	"\arelease\x18\a \x01(\bR\arelease\x12\x1f\n" +
+	"\vend_service\x18\b \x01(\bR\n" +
+	"endService\x12%\n" +
+	"\x0elimited_reason\x18\t \x01(\tR\rlimitedReason\x12)\n" +
+	"\x10autorenew_toggle\x18\n" +
+	" \x01(\bR\x0fautorenewToggle\x12@\n" +
+	"\x1creinstall_unavailable_reason\x18\v \x01(\tR\x1areinstallUnavailableReason\"\xe8\x03\n" +
 	"\x12AvailableBareMetal\x12\x1b\n" +
 	"\thost_name\x18\x01 \x01(\tR\bhostName\x12'\n" +
 	"\x0fdatacenter_name\x18\x02 \x01(\tR\x0edatacenterName\x12\x1d\n" +
@@ -3371,12 +3951,13 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x14\n" +
 	"\x05total\x18\x03 \x01(\x05R\x05total\x12\x1c\n" +
 	"\tavailable\x18\x04 \x01(\x05R\tavailable\x12\x16\n" +
-	"\x06leased\x18\x05 \x01(\x05R\x06leased\"\xc5\x01\n" +
+	"\x06leased\x18\x05 \x01(\x05R\x06leased\"\xa2\x02\n" +
 	"\x15QuoteBareMetalRequest\x12\x1b\n" +
 	"\thost_name\x18\x01 \x01(\tR\bhostName\x12>\n" +
 	"\fbilling_mode\x18\x02 \x01(\x0e2\x1b.aes.compute.v1.BillingModeR\vbillingMode\x12\x1a\n" +
 	"\bcurrency\x18\x03 \x01(\tR\bcurrency\x123\n" +
-	"\x16public_ipv4_prefix_len\x18\x04 \x01(\x05R\x13publicIpv4PrefixLen\"\xaa\x02\n" +
+	"\x16public_ipv4_prefix_len\x18\x04 \x01(\x05R\x13publicIpv4PrefixLen\x12[\n" +
+	"\x12network_attachment\x18\x05 \x01(\v2,.aes.baremetal.v1.BareMetalNetworkAttachmentR\x11networkAttachment\"\x87\x03\n" +
 	"\x16QuoteBareMetalResponse\x12.\n" +
 	"\x13monthly_price_minor\x18\x01 \x01(\x03R\x11monthlyPriceMinor\x12*\n" +
 	"\x11hourly_rate_minor\x18\x02 \x01(\x03R\x0fhourlyRateMinor\x12!\n" +
@@ -3385,7 +3966,8 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x12\x1d\n" +
 	"\n" +
 	"ipv4_count\x18\x06 \x01(\x05R\tipv4Count\x12,\n" +
-	"\x12ipv4_monthly_minor\x18\a \x01(\x03R\x10ipv4MonthlyMinor\"\xaf\x06\n" +
+	"\x12ipv4_monthly_minor\x18\a \x01(\x03R\x10ipv4MonthlyMinor\x12[\n" +
+	"\x12network_attachment\x18\b \x01(\v2,.aes.baremetal.v1.BareMetalNetworkAttachmentR\x11networkAttachment\"\x8c\a\n" +
 	"\x1eCreateBareMetalInstanceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fproject_name\x18\x02 \x01(\tR\vprojectName\x12\x1b\n" +
@@ -3402,7 +3984,8 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\x0elinux_username\x18\f \x01(\tR\rlinuxUsername\x12\"\n" +
 	"\rssh_key_names\x18\r \x03(\tR\vsshKeyNames\x12\x1b\n" +
 	"\tuser_data\x18\x0e \x01(\tR\buserData\x123\n" +
-	"\x16public_ipv4_prefix_len\x18\x0f \x01(\x05R\x13publicIpv4PrefixLen\x1a9\n" +
+	"\x16public_ipv4_prefix_len\x18\x0f \x01(\x05R\x13publicIpv4PrefixLen\x12[\n" +
+	"\x12network_attachment\x18\x10 \x01(\v2,.aes.baremetal.v1.BareMetalNetworkAttachmentR\x11networkAttachment\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +
@@ -3438,7 +4021,7 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12>\n" +
 	"\x06action\x18\x02 \x01(\x0e2&.aes.baremetal.v1.BareMetalPowerActionR\x06action\"\\\n" +
 	"\x19SetBareMetalPowerResponse\x12?\n" +
-	"\binstance\x18\x01 \x01(\v2#.aes.baremetal.v1.BareMetalInstanceR\binstance\"\xf8\x01\n" +
+	"\binstance\x18\x01 \x01(\v2#.aes.baremetal.v1.BareMetalInstanceR\binstance\"\xa2\x02\n" +
 	"\x19ReinstallBareMetalRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\bos_image\x18\x02 \x01(\tR\aosImage\x12(\n" +
@@ -3446,16 +4029,19 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\bhostname\x18\x04 \x01(\tR\bhostname\x12%\n" +
 	"\x0elinux_username\x18\x05 \x01(\tR\rlinuxUsername\x12\"\n" +
 	"\rssh_key_names\x18\x06 \x03(\tR\vsshKeyNames\x12\x1b\n" +
-	"\tuser_data\x18\a \x01(\tR\buserData\"]\n" +
+	"\tuser_data\x18\a \x01(\tR\buserData\x12(\n" +
+	"\x10remove_user_data\x18\b \x01(\bR\x0eremoveUserData\"]\n" +
 	"\x1aReinstallBareMetalResponse\x12?\n" +
 	"\binstance\x18\x01 \x01(\v2#.aes.baremetal.v1.BareMetalInstanceR\binstance\"3\n" +
 	"\x1dGetBareMetalConsoleURLRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x8c\x01\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"\xab\x01\n" +
 	"\x1eGetBareMetalConsoleURLResponse\x12\x1f\n" +
 	"\vconsole_url\x18\x01 \x01(\tR\n" +
 	"consoleUrl\x12&\n" +
 	"\x0fexpires_at_unix\x18\x02 \x01(\x03R\rexpiresAtUnix\x12!\n" +
-	"\fvnc_password\x18\x03 \x01(\tR\vvncPassword\"_\n" +
+	"\fvnc_password\x18\x03 \x01(\tR\vvncPassword\x12\x1d\n" +
+	"\n" +
+	"viewer_url\x18\x04 \x01(\tR\tviewerUrl\"_\n" +
 	"\x1fEnterBareMetalRescueModeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12(\n" +
 	"\x10rescue_image_url\x18\x02 \x01(\tR\x0erescueImageUrl\"c\n" +
@@ -3526,7 +4112,23 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12=\n" +
 	"\x06device\x18\x02 \x01(\x0e2%.aes.baremetal.v1.BareMetalBootDeviceR\x06device\"a\n" +
 	"\x1eSetBareMetalBootDeviceResponse\x12?\n" +
-	"\binstance\x18\x01 \x01(\v2#.aes.baremetal.v1.BareMetalInstanceR\binstance*\xa4\x01\n" +
+	"\binstance\x18\x01 \x01(\v2#.aes.baremetal.v1.BareMetalInstanceR\binstance\"g\n" +
+	"#ListSanitizationCertificatesRequest\x12!\n" +
+	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"\x9d\x01\n" +
+	"$ListSanitizationCertificatesResponse\x12M\n" +
+	"\fcertificates\x18\x01 \x03(\v2).aes.baremetal.v1.SanitizationCertificateR\fcertificates\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xe7\x01\n" +
+	"\x17SanitizationCertificate\x12\x19\n" +
+	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12\x1d\n" +
+	"\n" +
+	"lease_name\x18\x02 \x01(\tR\tleaseName\x12#\n" +
+	"\rreleased_unix\x18\x03 \x01(\x03R\freleasedUnix\x12#\n" +
+	"\rverified_unix\x18\x04 \x01(\x03R\fverifiedUnix\x12'\n" +
+	"\x0fevidence_sha256\x18\x05 \x01(\tR\x0eevidenceSha256\x12\x1f\n" +
+	"\vdrive_count\x18\x06 \x01(\x05R\n" +
+	"driveCount*\xa4\x01\n" +
 	"\x14BareMetalPowerAction\x12'\n" +
 	"#BARE_METAL_POWER_ACTION_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aBARE_METAL_POWER_ACTION_ON\x10\x01\x12\x1f\n" +
@@ -3545,12 +4147,13 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\"BARE_METAL_BOOT_DEVICE_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bBARE_METAL_BOOT_DEVICE_DISK\x10\x01\x12 \n" +
 	"\x1cBARE_METAL_BOOT_DEVICE_CDROM\x10\x02\x12\x1e\n" +
-	"\x1aBARE_METAL_BOOT_DEVICE_PXE\x10\x032\x8d\x14\n" +
-	"\x10BareMetalService\x12{\n" +
-	"\x16ListAvailableBareMetal\x12/.aes.baremetal.v1.ListAvailableBareMetalRequest\x1a0.aes.baremetal.v1.ListAvailableBareMetalResponse\x12{\n" +
-	"\x16ListBareMetalInventory\x12/.aes.baremetal.v1.ListBareMetalInventoryRequest\x1a0.aes.baremetal.v1.ListBareMetalInventoryResponse\x12c\n" +
-	"\x0eQuoteBareMetal\x12'.aes.baremetal.v1.QuoteBareMetalRequest\x1a(.aes.baremetal.v1.QuoteBareMetalResponse\x12~\n" +
-	"\x17CreateBareMetalInstance\x120.aes.baremetal.v1.CreateBareMetalInstanceRequest\x1a1.aes.baremetal.v1.CreateBareMetalInstanceResponse\x12u\n" +
+	"\x1aBARE_METAL_BOOT_DEVICE_PXE\x10\x032\xb4\x15\n" +
+	"\x10BareMetalService\x12\x8d\x01\n" +
+	"\x1cListSanitizationCertificates\x125.aes.baremetal.v1.ListSanitizationCertificatesRequest\x1a6.aes.baremetal.v1.ListSanitizationCertificatesResponse\x12\x80\x01\n" +
+	"\x16ListAvailableBareMetal\x12/.aes.baremetal.v1.ListAvailableBareMetalRequest\x1a0.aes.baremetal.v1.ListAvailableBareMetalResponse\"\x03\x88\x02\x01\x12\x80\x01\n" +
+	"\x16ListBareMetalInventory\x12/.aes.baremetal.v1.ListBareMetalInventoryRequest\x1a0.aes.baremetal.v1.ListBareMetalInventoryResponse\"\x03\x88\x02\x01\x12h\n" +
+	"\x0eQuoteBareMetal\x12'.aes.baremetal.v1.QuoteBareMetalRequest\x1a(.aes.baremetal.v1.QuoteBareMetalResponse\"\x03\x88\x02\x01\x12\x83\x01\n" +
+	"\x17CreateBareMetalInstance\x120.aes.baremetal.v1.CreateBareMetalInstanceRequest\x1a1.aes.baremetal.v1.CreateBareMetalInstanceResponse\"\x03\x88\x02\x01\x12u\n" +
 	"\x14GetBareMetalInstance\x12-.aes.baremetal.v1.GetBareMetalInstanceRequest\x1a..aes.baremetal.v1.GetBareMetalInstanceResponse\x12{\n" +
 	"\x16ListBareMetalInstances\x12/.aes.baremetal.v1.ListBareMetalInstancesRequest\x1a0.aes.baremetal.v1.ListBareMetalInstancesResponse\x12\x81\x01\n" +
 	"\x18ReleaseBareMetalInstance\x121.aes.baremetal.v1.ReleaseBareMetalInstanceRequest\x1a2.aes.baremetal.v1.ReleaseBareMetalInstanceResponse\x12l\n" +
@@ -3583,140 +4186,155 @@ func file_aes_baremetal_v1_baremetal_proto_rawDescGZIP() []byte {
 }
 
 var file_aes_baremetal_v1_baremetal_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_aes_baremetal_v1_baremetal_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_aes_baremetal_v1_baremetal_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_aes_baremetal_v1_baremetal_proto_goTypes = []any{
-	(BareMetalPowerAction)(0),                   // 0: aes.baremetal.v1.BareMetalPowerAction
-	(BareMetalFulfillment)(0),                   // 1: aes.baremetal.v1.BareMetalFulfillment
-	(BareMetalAvailability)(0),                  // 2: aes.baremetal.v1.BareMetalAvailability
-	(BareMetalBootDevice)(0),                    // 3: aes.baremetal.v1.BareMetalBootDevice
-	(*BareMetalInstance)(nil),                   // 4: aes.baremetal.v1.BareMetalInstance
-	(*AvailableBareMetal)(nil),                  // 5: aes.baremetal.v1.AvailableBareMetal
-	(*ListAvailableBareMetalRequest)(nil),       // 6: aes.baremetal.v1.ListAvailableBareMetalRequest
-	(*ListAvailableBareMetalResponse)(nil),      // 7: aes.baremetal.v1.ListAvailableBareMetalResponse
-	(*BareMetalNode)(nil),                       // 8: aes.baremetal.v1.BareMetalNode
-	(*ListBareMetalInventoryRequest)(nil),       // 9: aes.baremetal.v1.ListBareMetalInventoryRequest
-	(*ListBareMetalInventoryResponse)(nil),      // 10: aes.baremetal.v1.ListBareMetalInventoryResponse
-	(*QuoteBareMetalRequest)(nil),               // 11: aes.baremetal.v1.QuoteBareMetalRequest
-	(*QuoteBareMetalResponse)(nil),              // 12: aes.baremetal.v1.QuoteBareMetalResponse
-	(*CreateBareMetalInstanceRequest)(nil),      // 13: aes.baremetal.v1.CreateBareMetalInstanceRequest
-	(*CreateBareMetalInstanceResponse)(nil),     // 14: aes.baremetal.v1.CreateBareMetalInstanceResponse
-	(*GetBareMetalInstanceRequest)(nil),         // 15: aes.baremetal.v1.GetBareMetalInstanceRequest
-	(*GetBareMetalInstanceResponse)(nil),        // 16: aes.baremetal.v1.GetBareMetalInstanceResponse
-	(*ListBareMetalInstancesRequest)(nil),       // 17: aes.baremetal.v1.ListBareMetalInstancesRequest
-	(*ListBareMetalInstancesResponse)(nil),      // 18: aes.baremetal.v1.ListBareMetalInstancesResponse
-	(*ReleaseBareMetalInstanceRequest)(nil),     // 19: aes.baremetal.v1.ReleaseBareMetalInstanceRequest
-	(*ReleaseBareMetalInstanceResponse)(nil),    // 20: aes.baremetal.v1.ReleaseBareMetalInstanceResponse
-	(*RenewBareMetalNowRequest)(nil),            // 21: aes.baremetal.v1.RenewBareMetalNowRequest
-	(*RenewBareMetalNowResponse)(nil),           // 22: aes.baremetal.v1.RenewBareMetalNowResponse
-	(*SetBareMetalPowerRequest)(nil),            // 23: aes.baremetal.v1.SetBareMetalPowerRequest
-	(*SetBareMetalPowerResponse)(nil),           // 24: aes.baremetal.v1.SetBareMetalPowerResponse
-	(*ReinstallBareMetalRequest)(nil),           // 25: aes.baremetal.v1.ReinstallBareMetalRequest
-	(*ReinstallBareMetalResponse)(nil),          // 26: aes.baremetal.v1.ReinstallBareMetalResponse
-	(*GetBareMetalConsoleURLRequest)(nil),       // 27: aes.baremetal.v1.GetBareMetalConsoleURLRequest
-	(*GetBareMetalConsoleURLResponse)(nil),      // 28: aes.baremetal.v1.GetBareMetalConsoleURLResponse
-	(*EnterBareMetalRescueModeRequest)(nil),     // 29: aes.baremetal.v1.EnterBareMetalRescueModeRequest
-	(*EnterBareMetalRescueModeResponse)(nil),    // 30: aes.baremetal.v1.EnterBareMetalRescueModeResponse
-	(*ExitBareMetalRescueModeRequest)(nil),      // 31: aes.baremetal.v1.ExitBareMetalRescueModeRequest
-	(*ExitBareMetalRescueModeResponse)(nil),     // 32: aes.baremetal.v1.ExitBareMetalRescueModeResponse
-	(*CreateBareMetalISOUploadURLRequest)(nil),  // 33: aes.baremetal.v1.CreateBareMetalISOUploadURLRequest
-	(*CreateBareMetalISOUploadURLResponse)(nil), // 34: aes.baremetal.v1.CreateBareMetalISOUploadURLResponse
-	(*ISOFile)(nil),                             // 35: aes.baremetal.v1.ISOFile
-	(*ListBareMetalISOsRequest)(nil),            // 36: aes.baremetal.v1.ListBareMetalISOsRequest
-	(*CreateBareMetalISOFromURLRequest)(nil),    // 37: aes.baremetal.v1.CreateBareMetalISOFromURLRequest
-	(*CreateBareMetalISOFromURLResponse)(nil),   // 38: aes.baremetal.v1.CreateBareMetalISOFromURLResponse
-	(*ListBareMetalISOsResponse)(nil),           // 39: aes.baremetal.v1.ListBareMetalISOsResponse
-	(*DeleteBareMetalISORequest)(nil),           // 40: aes.baremetal.v1.DeleteBareMetalISORequest
-	(*DeleteBareMetalISOResponse)(nil),          // 41: aes.baremetal.v1.DeleteBareMetalISOResponse
-	(*GetBareMetalVirtualMediaRequest)(nil),     // 42: aes.baremetal.v1.GetBareMetalVirtualMediaRequest
-	(*GetBareMetalVirtualMediaResponse)(nil),    // 43: aes.baremetal.v1.GetBareMetalVirtualMediaResponse
-	(*AttachBareMetalISORequest)(nil),           // 44: aes.baremetal.v1.AttachBareMetalISORequest
-	(*AttachBareMetalISOResponse)(nil),          // 45: aes.baremetal.v1.AttachBareMetalISOResponse
-	(*DetachBareMetalISORequest)(nil),           // 46: aes.baremetal.v1.DetachBareMetalISORequest
-	(*DetachBareMetalISOResponse)(nil),          // 47: aes.baremetal.v1.DetachBareMetalISOResponse
-	(*SetBareMetalBootDeviceRequest)(nil),       // 48: aes.baremetal.v1.SetBareMetalBootDeviceRequest
-	(*SetBareMetalBootDeviceResponse)(nil),      // 49: aes.baremetal.v1.SetBareMetalBootDeviceResponse
-	nil,                                         // 50: aes.baremetal.v1.BareMetalInstance.LabelsEntry
-	nil,                                         // 51: aes.baremetal.v1.BareMetalInstance.AnnotationsEntry
-	nil,                                         // 52: aes.baremetal.v1.CreateBareMetalInstanceRequest.LabelsEntry
-	nil,                                         // 53: aes.baremetal.v1.CreateBareMetalInstanceRequest.AnnotationsEntry
-	(v1.BillingMode)(0),                         // 54: aes.compute.v1.BillingMode
-	(*v11.Operation)(nil),                       // 55: aes.ops.v1.Operation
+	(BareMetalPowerAction)(0),                    // 0: aes.baremetal.v1.BareMetalPowerAction
+	(BareMetalFulfillment)(0),                    // 1: aes.baremetal.v1.BareMetalFulfillment
+	(BareMetalAvailability)(0),                   // 2: aes.baremetal.v1.BareMetalAvailability
+	(BareMetalBootDevice)(0),                     // 3: aes.baremetal.v1.BareMetalBootDevice
+	(*BareMetalInstance)(nil),                    // 4: aes.baremetal.v1.BareMetalInstance
+	(*BareMetalControls)(nil),                    // 5: aes.baremetal.v1.BareMetalControls
+	(*AvailableBareMetal)(nil),                   // 6: aes.baremetal.v1.AvailableBareMetal
+	(*ListAvailableBareMetalRequest)(nil),        // 7: aes.baremetal.v1.ListAvailableBareMetalRequest
+	(*ListAvailableBareMetalResponse)(nil),       // 8: aes.baremetal.v1.ListAvailableBareMetalResponse
+	(*BareMetalNode)(nil),                        // 9: aes.baremetal.v1.BareMetalNode
+	(*ListBareMetalInventoryRequest)(nil),        // 10: aes.baremetal.v1.ListBareMetalInventoryRequest
+	(*ListBareMetalInventoryResponse)(nil),       // 11: aes.baremetal.v1.ListBareMetalInventoryResponse
+	(*QuoteBareMetalRequest)(nil),                // 12: aes.baremetal.v1.QuoteBareMetalRequest
+	(*QuoteBareMetalResponse)(nil),               // 13: aes.baremetal.v1.QuoteBareMetalResponse
+	(*CreateBareMetalInstanceRequest)(nil),       // 14: aes.baremetal.v1.CreateBareMetalInstanceRequest
+	(*CreateBareMetalInstanceResponse)(nil),      // 15: aes.baremetal.v1.CreateBareMetalInstanceResponse
+	(*GetBareMetalInstanceRequest)(nil),          // 16: aes.baremetal.v1.GetBareMetalInstanceRequest
+	(*GetBareMetalInstanceResponse)(nil),         // 17: aes.baremetal.v1.GetBareMetalInstanceResponse
+	(*ListBareMetalInstancesRequest)(nil),        // 18: aes.baremetal.v1.ListBareMetalInstancesRequest
+	(*ListBareMetalInstancesResponse)(nil),       // 19: aes.baremetal.v1.ListBareMetalInstancesResponse
+	(*ReleaseBareMetalInstanceRequest)(nil),      // 20: aes.baremetal.v1.ReleaseBareMetalInstanceRequest
+	(*ReleaseBareMetalInstanceResponse)(nil),     // 21: aes.baremetal.v1.ReleaseBareMetalInstanceResponse
+	(*RenewBareMetalNowRequest)(nil),             // 22: aes.baremetal.v1.RenewBareMetalNowRequest
+	(*RenewBareMetalNowResponse)(nil),            // 23: aes.baremetal.v1.RenewBareMetalNowResponse
+	(*SetBareMetalPowerRequest)(nil),             // 24: aes.baremetal.v1.SetBareMetalPowerRequest
+	(*SetBareMetalPowerResponse)(nil),            // 25: aes.baremetal.v1.SetBareMetalPowerResponse
+	(*ReinstallBareMetalRequest)(nil),            // 26: aes.baremetal.v1.ReinstallBareMetalRequest
+	(*ReinstallBareMetalResponse)(nil),           // 27: aes.baremetal.v1.ReinstallBareMetalResponse
+	(*GetBareMetalConsoleURLRequest)(nil),        // 28: aes.baremetal.v1.GetBareMetalConsoleURLRequest
+	(*GetBareMetalConsoleURLResponse)(nil),       // 29: aes.baremetal.v1.GetBareMetalConsoleURLResponse
+	(*EnterBareMetalRescueModeRequest)(nil),      // 30: aes.baremetal.v1.EnterBareMetalRescueModeRequest
+	(*EnterBareMetalRescueModeResponse)(nil),     // 31: aes.baremetal.v1.EnterBareMetalRescueModeResponse
+	(*ExitBareMetalRescueModeRequest)(nil),       // 32: aes.baremetal.v1.ExitBareMetalRescueModeRequest
+	(*ExitBareMetalRescueModeResponse)(nil),      // 33: aes.baremetal.v1.ExitBareMetalRescueModeResponse
+	(*CreateBareMetalISOUploadURLRequest)(nil),   // 34: aes.baremetal.v1.CreateBareMetalISOUploadURLRequest
+	(*CreateBareMetalISOUploadURLResponse)(nil),  // 35: aes.baremetal.v1.CreateBareMetalISOUploadURLResponse
+	(*ISOFile)(nil),                              // 36: aes.baremetal.v1.ISOFile
+	(*ListBareMetalISOsRequest)(nil),             // 37: aes.baremetal.v1.ListBareMetalISOsRequest
+	(*CreateBareMetalISOFromURLRequest)(nil),     // 38: aes.baremetal.v1.CreateBareMetalISOFromURLRequest
+	(*CreateBareMetalISOFromURLResponse)(nil),    // 39: aes.baremetal.v1.CreateBareMetalISOFromURLResponse
+	(*ListBareMetalISOsResponse)(nil),            // 40: aes.baremetal.v1.ListBareMetalISOsResponse
+	(*DeleteBareMetalISORequest)(nil),            // 41: aes.baremetal.v1.DeleteBareMetalISORequest
+	(*DeleteBareMetalISOResponse)(nil),           // 42: aes.baremetal.v1.DeleteBareMetalISOResponse
+	(*GetBareMetalVirtualMediaRequest)(nil),      // 43: aes.baremetal.v1.GetBareMetalVirtualMediaRequest
+	(*GetBareMetalVirtualMediaResponse)(nil),     // 44: aes.baremetal.v1.GetBareMetalVirtualMediaResponse
+	(*AttachBareMetalISORequest)(nil),            // 45: aes.baremetal.v1.AttachBareMetalISORequest
+	(*AttachBareMetalISOResponse)(nil),           // 46: aes.baremetal.v1.AttachBareMetalISOResponse
+	(*DetachBareMetalISORequest)(nil),            // 47: aes.baremetal.v1.DetachBareMetalISORequest
+	(*DetachBareMetalISOResponse)(nil),           // 48: aes.baremetal.v1.DetachBareMetalISOResponse
+	(*SetBareMetalBootDeviceRequest)(nil),        // 49: aes.baremetal.v1.SetBareMetalBootDeviceRequest
+	(*SetBareMetalBootDeviceResponse)(nil),       // 50: aes.baremetal.v1.SetBareMetalBootDeviceResponse
+	(*ListSanitizationCertificatesRequest)(nil),  // 51: aes.baremetal.v1.ListSanitizationCertificatesRequest
+	(*ListSanitizationCertificatesResponse)(nil), // 52: aes.baremetal.v1.ListSanitizationCertificatesResponse
+	(*SanitizationCertificate)(nil),              // 53: aes.baremetal.v1.SanitizationCertificate
+	nil,                                          // 54: aes.baremetal.v1.BareMetalInstance.LabelsEntry
+	nil,                                          // 55: aes.baremetal.v1.BareMetalInstance.AnnotationsEntry
+	nil,                                          // 56: aes.baremetal.v1.CreateBareMetalInstanceRequest.LabelsEntry
+	nil,                                          // 57: aes.baremetal.v1.CreateBareMetalInstanceRequest.AnnotationsEntry
+	(v1.BillingMode)(0),                          // 58: aes.compute.v1.BillingMode
+	(*BareMetalCommitmentSummary)(nil),           // 59: aes.baremetal.v1.BareMetalCommitmentSummary
+	(*BareMetalNetworkAttachment)(nil),           // 60: aes.baremetal.v1.BareMetalNetworkAttachment
+	(*v11.Operation)(nil),                        // 61: aes.ops.v1.Operation
 }
 var file_aes_baremetal_v1_baremetal_proto_depIdxs = []int32{
-	50, // 0: aes.baremetal.v1.BareMetalInstance.labels:type_name -> aes.baremetal.v1.BareMetalInstance.LabelsEntry
-	51, // 1: aes.baremetal.v1.BareMetalInstance.annotations:type_name -> aes.baremetal.v1.BareMetalInstance.AnnotationsEntry
-	54, // 2: aes.baremetal.v1.BareMetalInstance.billing_mode:type_name -> aes.compute.v1.BillingMode
-	1,  // 3: aes.baremetal.v1.AvailableBareMetal.fulfillment:type_name -> aes.baremetal.v1.BareMetalFulfillment
-	5,  // 4: aes.baremetal.v1.ListAvailableBareMetalResponse.hosts:type_name -> aes.baremetal.v1.AvailableBareMetal
-	2,  // 5: aes.baremetal.v1.BareMetalNode.availability:type_name -> aes.baremetal.v1.BareMetalAvailability
-	1,  // 6: aes.baremetal.v1.BareMetalNode.fulfillment:type_name -> aes.baremetal.v1.BareMetalFulfillment
-	8,  // 7: aes.baremetal.v1.ListBareMetalInventoryResponse.nodes:type_name -> aes.baremetal.v1.BareMetalNode
-	54, // 8: aes.baremetal.v1.QuoteBareMetalRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
-	52, // 9: aes.baremetal.v1.CreateBareMetalInstanceRequest.labels:type_name -> aes.baremetal.v1.CreateBareMetalInstanceRequest.LabelsEntry
-	53, // 10: aes.baremetal.v1.CreateBareMetalInstanceRequest.annotations:type_name -> aes.baremetal.v1.CreateBareMetalInstanceRequest.AnnotationsEntry
-	54, // 11: aes.baremetal.v1.CreateBareMetalInstanceRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
-	4,  // 12: aes.baremetal.v1.CreateBareMetalInstanceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 13: aes.baremetal.v1.GetBareMetalInstanceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 14: aes.baremetal.v1.ListBareMetalInstancesResponse.bare_metal_instances:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 15: aes.baremetal.v1.RenewBareMetalNowResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	0,  // 16: aes.baremetal.v1.SetBareMetalPowerRequest.action:type_name -> aes.baremetal.v1.BareMetalPowerAction
-	4,  // 17: aes.baremetal.v1.SetBareMetalPowerResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 18: aes.baremetal.v1.ReinstallBareMetalResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 19: aes.baremetal.v1.EnterBareMetalRescueModeResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 20: aes.baremetal.v1.ExitBareMetalRescueModeResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	55, // 21: aes.baremetal.v1.CreateBareMetalISOFromURLResponse.operation:type_name -> aes.ops.v1.Operation
-	35, // 22: aes.baremetal.v1.ListBareMetalISOsResponse.isos:type_name -> aes.baremetal.v1.ISOFile
-	4,  // 23: aes.baremetal.v1.AttachBareMetalISOResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 24: aes.baremetal.v1.DetachBareMetalISOResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	3,  // 25: aes.baremetal.v1.SetBareMetalBootDeviceRequest.device:type_name -> aes.baremetal.v1.BareMetalBootDevice
-	4,  // 26: aes.baremetal.v1.SetBareMetalBootDeviceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	6,  // 27: aes.baremetal.v1.BareMetalService.ListAvailableBareMetal:input_type -> aes.baremetal.v1.ListAvailableBareMetalRequest
-	9,  // 28: aes.baremetal.v1.BareMetalService.ListBareMetalInventory:input_type -> aes.baremetal.v1.ListBareMetalInventoryRequest
-	11, // 29: aes.baremetal.v1.BareMetalService.QuoteBareMetal:input_type -> aes.baremetal.v1.QuoteBareMetalRequest
-	13, // 30: aes.baremetal.v1.BareMetalService.CreateBareMetalInstance:input_type -> aes.baremetal.v1.CreateBareMetalInstanceRequest
-	15, // 31: aes.baremetal.v1.BareMetalService.GetBareMetalInstance:input_type -> aes.baremetal.v1.GetBareMetalInstanceRequest
-	17, // 32: aes.baremetal.v1.BareMetalService.ListBareMetalInstances:input_type -> aes.baremetal.v1.ListBareMetalInstancesRequest
-	19, // 33: aes.baremetal.v1.BareMetalService.ReleaseBareMetalInstance:input_type -> aes.baremetal.v1.ReleaseBareMetalInstanceRequest
-	21, // 34: aes.baremetal.v1.BareMetalService.RenewBareMetalNow:input_type -> aes.baremetal.v1.RenewBareMetalNowRequest
-	23, // 35: aes.baremetal.v1.BareMetalService.SetBareMetalPower:input_type -> aes.baremetal.v1.SetBareMetalPowerRequest
-	25, // 36: aes.baremetal.v1.BareMetalService.ReinstallBareMetal:input_type -> aes.baremetal.v1.ReinstallBareMetalRequest
-	27, // 37: aes.baremetal.v1.BareMetalService.GetBareMetalConsoleURL:input_type -> aes.baremetal.v1.GetBareMetalConsoleURLRequest
-	29, // 38: aes.baremetal.v1.BareMetalService.EnterBareMetalRescueMode:input_type -> aes.baremetal.v1.EnterBareMetalRescueModeRequest
-	31, // 39: aes.baremetal.v1.BareMetalService.ExitBareMetalRescueMode:input_type -> aes.baremetal.v1.ExitBareMetalRescueModeRequest
-	33, // 40: aes.baremetal.v1.BareMetalService.CreateBareMetalISOUploadURL:input_type -> aes.baremetal.v1.CreateBareMetalISOUploadURLRequest
-	36, // 41: aes.baremetal.v1.BareMetalService.ListBareMetalISOs:input_type -> aes.baremetal.v1.ListBareMetalISOsRequest
-	37, // 42: aes.baremetal.v1.BareMetalService.CreateBareMetalISOFromURL:input_type -> aes.baremetal.v1.CreateBareMetalISOFromURLRequest
-	40, // 43: aes.baremetal.v1.BareMetalService.DeleteBareMetalISO:input_type -> aes.baremetal.v1.DeleteBareMetalISORequest
-	44, // 44: aes.baremetal.v1.BareMetalService.AttachBareMetalISO:input_type -> aes.baremetal.v1.AttachBareMetalISORequest
-	42, // 45: aes.baremetal.v1.BareMetalService.GetBareMetalVirtualMedia:input_type -> aes.baremetal.v1.GetBareMetalVirtualMediaRequest
-	46, // 46: aes.baremetal.v1.BareMetalService.DetachBareMetalISO:input_type -> aes.baremetal.v1.DetachBareMetalISORequest
-	48, // 47: aes.baremetal.v1.BareMetalService.SetBareMetalBootDevice:input_type -> aes.baremetal.v1.SetBareMetalBootDeviceRequest
-	7,  // 48: aes.baremetal.v1.BareMetalService.ListAvailableBareMetal:output_type -> aes.baremetal.v1.ListAvailableBareMetalResponse
-	10, // 49: aes.baremetal.v1.BareMetalService.ListBareMetalInventory:output_type -> aes.baremetal.v1.ListBareMetalInventoryResponse
-	12, // 50: aes.baremetal.v1.BareMetalService.QuoteBareMetal:output_type -> aes.baremetal.v1.QuoteBareMetalResponse
-	14, // 51: aes.baremetal.v1.BareMetalService.CreateBareMetalInstance:output_type -> aes.baremetal.v1.CreateBareMetalInstanceResponse
-	16, // 52: aes.baremetal.v1.BareMetalService.GetBareMetalInstance:output_type -> aes.baremetal.v1.GetBareMetalInstanceResponse
-	18, // 53: aes.baremetal.v1.BareMetalService.ListBareMetalInstances:output_type -> aes.baremetal.v1.ListBareMetalInstancesResponse
-	20, // 54: aes.baremetal.v1.BareMetalService.ReleaseBareMetalInstance:output_type -> aes.baremetal.v1.ReleaseBareMetalInstanceResponse
-	22, // 55: aes.baremetal.v1.BareMetalService.RenewBareMetalNow:output_type -> aes.baremetal.v1.RenewBareMetalNowResponse
-	24, // 56: aes.baremetal.v1.BareMetalService.SetBareMetalPower:output_type -> aes.baremetal.v1.SetBareMetalPowerResponse
-	26, // 57: aes.baremetal.v1.BareMetalService.ReinstallBareMetal:output_type -> aes.baremetal.v1.ReinstallBareMetalResponse
-	28, // 58: aes.baremetal.v1.BareMetalService.GetBareMetalConsoleURL:output_type -> aes.baremetal.v1.GetBareMetalConsoleURLResponse
-	30, // 59: aes.baremetal.v1.BareMetalService.EnterBareMetalRescueMode:output_type -> aes.baremetal.v1.EnterBareMetalRescueModeResponse
-	32, // 60: aes.baremetal.v1.BareMetalService.ExitBareMetalRescueMode:output_type -> aes.baremetal.v1.ExitBareMetalRescueModeResponse
-	34, // 61: aes.baremetal.v1.BareMetalService.CreateBareMetalISOUploadURL:output_type -> aes.baremetal.v1.CreateBareMetalISOUploadURLResponse
-	39, // 62: aes.baremetal.v1.BareMetalService.ListBareMetalISOs:output_type -> aes.baremetal.v1.ListBareMetalISOsResponse
-	38, // 63: aes.baremetal.v1.BareMetalService.CreateBareMetalISOFromURL:output_type -> aes.baremetal.v1.CreateBareMetalISOFromURLResponse
-	41, // 64: aes.baremetal.v1.BareMetalService.DeleteBareMetalISO:output_type -> aes.baremetal.v1.DeleteBareMetalISOResponse
-	45, // 65: aes.baremetal.v1.BareMetalService.AttachBareMetalISO:output_type -> aes.baremetal.v1.AttachBareMetalISOResponse
-	43, // 66: aes.baremetal.v1.BareMetalService.GetBareMetalVirtualMedia:output_type -> aes.baremetal.v1.GetBareMetalVirtualMediaResponse
-	47, // 67: aes.baremetal.v1.BareMetalService.DetachBareMetalISO:output_type -> aes.baremetal.v1.DetachBareMetalISOResponse
-	49, // 68: aes.baremetal.v1.BareMetalService.SetBareMetalBootDevice:output_type -> aes.baremetal.v1.SetBareMetalBootDeviceResponse
-	48, // [48:69] is the sub-list for method output_type
-	27, // [27:48] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	54, // 0: aes.baremetal.v1.BareMetalInstance.labels:type_name -> aes.baremetal.v1.BareMetalInstance.LabelsEntry
+	55, // 1: aes.baremetal.v1.BareMetalInstance.annotations:type_name -> aes.baremetal.v1.BareMetalInstance.AnnotationsEntry
+	58, // 2: aes.baremetal.v1.BareMetalInstance.billing_mode:type_name -> aes.compute.v1.BillingMode
+	5,  // 3: aes.baremetal.v1.BareMetalInstance.controls:type_name -> aes.baremetal.v1.BareMetalControls
+	59, // 4: aes.baremetal.v1.BareMetalInstance.commitment:type_name -> aes.baremetal.v1.BareMetalCommitmentSummary
+	60, // 5: aes.baremetal.v1.BareMetalInstance.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	1,  // 6: aes.baremetal.v1.AvailableBareMetal.fulfillment:type_name -> aes.baremetal.v1.BareMetalFulfillment
+	6,  // 7: aes.baremetal.v1.ListAvailableBareMetalResponse.hosts:type_name -> aes.baremetal.v1.AvailableBareMetal
+	2,  // 8: aes.baremetal.v1.BareMetalNode.availability:type_name -> aes.baremetal.v1.BareMetalAvailability
+	1,  // 9: aes.baremetal.v1.BareMetalNode.fulfillment:type_name -> aes.baremetal.v1.BareMetalFulfillment
+	9,  // 10: aes.baremetal.v1.ListBareMetalInventoryResponse.nodes:type_name -> aes.baremetal.v1.BareMetalNode
+	58, // 11: aes.baremetal.v1.QuoteBareMetalRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
+	60, // 12: aes.baremetal.v1.QuoteBareMetalRequest.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	60, // 13: aes.baremetal.v1.QuoteBareMetalResponse.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	56, // 14: aes.baremetal.v1.CreateBareMetalInstanceRequest.labels:type_name -> aes.baremetal.v1.CreateBareMetalInstanceRequest.LabelsEntry
+	57, // 15: aes.baremetal.v1.CreateBareMetalInstanceRequest.annotations:type_name -> aes.baremetal.v1.CreateBareMetalInstanceRequest.AnnotationsEntry
+	58, // 16: aes.baremetal.v1.CreateBareMetalInstanceRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
+	60, // 17: aes.baremetal.v1.CreateBareMetalInstanceRequest.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	4,  // 18: aes.baremetal.v1.CreateBareMetalInstanceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	4,  // 19: aes.baremetal.v1.GetBareMetalInstanceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	4,  // 20: aes.baremetal.v1.ListBareMetalInstancesResponse.bare_metal_instances:type_name -> aes.baremetal.v1.BareMetalInstance
+	4,  // 21: aes.baremetal.v1.RenewBareMetalNowResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	0,  // 22: aes.baremetal.v1.SetBareMetalPowerRequest.action:type_name -> aes.baremetal.v1.BareMetalPowerAction
+	4,  // 23: aes.baremetal.v1.SetBareMetalPowerResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	4,  // 24: aes.baremetal.v1.ReinstallBareMetalResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	4,  // 25: aes.baremetal.v1.EnterBareMetalRescueModeResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	4,  // 26: aes.baremetal.v1.ExitBareMetalRescueModeResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	61, // 27: aes.baremetal.v1.CreateBareMetalISOFromURLResponse.operation:type_name -> aes.ops.v1.Operation
+	36, // 28: aes.baremetal.v1.ListBareMetalISOsResponse.isos:type_name -> aes.baremetal.v1.ISOFile
+	4,  // 29: aes.baremetal.v1.AttachBareMetalISOResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	4,  // 30: aes.baremetal.v1.DetachBareMetalISOResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	3,  // 31: aes.baremetal.v1.SetBareMetalBootDeviceRequest.device:type_name -> aes.baremetal.v1.BareMetalBootDevice
+	4,  // 32: aes.baremetal.v1.SetBareMetalBootDeviceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	53, // 33: aes.baremetal.v1.ListSanitizationCertificatesResponse.certificates:type_name -> aes.baremetal.v1.SanitizationCertificate
+	51, // 34: aes.baremetal.v1.BareMetalService.ListSanitizationCertificates:input_type -> aes.baremetal.v1.ListSanitizationCertificatesRequest
+	7,  // 35: aes.baremetal.v1.BareMetalService.ListAvailableBareMetal:input_type -> aes.baremetal.v1.ListAvailableBareMetalRequest
+	10, // 36: aes.baremetal.v1.BareMetalService.ListBareMetalInventory:input_type -> aes.baremetal.v1.ListBareMetalInventoryRequest
+	12, // 37: aes.baremetal.v1.BareMetalService.QuoteBareMetal:input_type -> aes.baremetal.v1.QuoteBareMetalRequest
+	14, // 38: aes.baremetal.v1.BareMetalService.CreateBareMetalInstance:input_type -> aes.baremetal.v1.CreateBareMetalInstanceRequest
+	16, // 39: aes.baremetal.v1.BareMetalService.GetBareMetalInstance:input_type -> aes.baremetal.v1.GetBareMetalInstanceRequest
+	18, // 40: aes.baremetal.v1.BareMetalService.ListBareMetalInstances:input_type -> aes.baremetal.v1.ListBareMetalInstancesRequest
+	20, // 41: aes.baremetal.v1.BareMetalService.ReleaseBareMetalInstance:input_type -> aes.baremetal.v1.ReleaseBareMetalInstanceRequest
+	22, // 42: aes.baremetal.v1.BareMetalService.RenewBareMetalNow:input_type -> aes.baremetal.v1.RenewBareMetalNowRequest
+	24, // 43: aes.baremetal.v1.BareMetalService.SetBareMetalPower:input_type -> aes.baremetal.v1.SetBareMetalPowerRequest
+	26, // 44: aes.baremetal.v1.BareMetalService.ReinstallBareMetal:input_type -> aes.baremetal.v1.ReinstallBareMetalRequest
+	28, // 45: aes.baremetal.v1.BareMetalService.GetBareMetalConsoleURL:input_type -> aes.baremetal.v1.GetBareMetalConsoleURLRequest
+	30, // 46: aes.baremetal.v1.BareMetalService.EnterBareMetalRescueMode:input_type -> aes.baremetal.v1.EnterBareMetalRescueModeRequest
+	32, // 47: aes.baremetal.v1.BareMetalService.ExitBareMetalRescueMode:input_type -> aes.baremetal.v1.ExitBareMetalRescueModeRequest
+	34, // 48: aes.baremetal.v1.BareMetalService.CreateBareMetalISOUploadURL:input_type -> aes.baremetal.v1.CreateBareMetalISOUploadURLRequest
+	37, // 49: aes.baremetal.v1.BareMetalService.ListBareMetalISOs:input_type -> aes.baremetal.v1.ListBareMetalISOsRequest
+	38, // 50: aes.baremetal.v1.BareMetalService.CreateBareMetalISOFromURL:input_type -> aes.baremetal.v1.CreateBareMetalISOFromURLRequest
+	41, // 51: aes.baremetal.v1.BareMetalService.DeleteBareMetalISO:input_type -> aes.baremetal.v1.DeleteBareMetalISORequest
+	45, // 52: aes.baremetal.v1.BareMetalService.AttachBareMetalISO:input_type -> aes.baremetal.v1.AttachBareMetalISORequest
+	43, // 53: aes.baremetal.v1.BareMetalService.GetBareMetalVirtualMedia:input_type -> aes.baremetal.v1.GetBareMetalVirtualMediaRequest
+	47, // 54: aes.baremetal.v1.BareMetalService.DetachBareMetalISO:input_type -> aes.baremetal.v1.DetachBareMetalISORequest
+	49, // 55: aes.baremetal.v1.BareMetalService.SetBareMetalBootDevice:input_type -> aes.baremetal.v1.SetBareMetalBootDeviceRequest
+	52, // 56: aes.baremetal.v1.BareMetalService.ListSanitizationCertificates:output_type -> aes.baremetal.v1.ListSanitizationCertificatesResponse
+	8,  // 57: aes.baremetal.v1.BareMetalService.ListAvailableBareMetal:output_type -> aes.baremetal.v1.ListAvailableBareMetalResponse
+	11, // 58: aes.baremetal.v1.BareMetalService.ListBareMetalInventory:output_type -> aes.baremetal.v1.ListBareMetalInventoryResponse
+	13, // 59: aes.baremetal.v1.BareMetalService.QuoteBareMetal:output_type -> aes.baremetal.v1.QuoteBareMetalResponse
+	15, // 60: aes.baremetal.v1.BareMetalService.CreateBareMetalInstance:output_type -> aes.baremetal.v1.CreateBareMetalInstanceResponse
+	17, // 61: aes.baremetal.v1.BareMetalService.GetBareMetalInstance:output_type -> aes.baremetal.v1.GetBareMetalInstanceResponse
+	19, // 62: aes.baremetal.v1.BareMetalService.ListBareMetalInstances:output_type -> aes.baremetal.v1.ListBareMetalInstancesResponse
+	21, // 63: aes.baremetal.v1.BareMetalService.ReleaseBareMetalInstance:output_type -> aes.baremetal.v1.ReleaseBareMetalInstanceResponse
+	23, // 64: aes.baremetal.v1.BareMetalService.RenewBareMetalNow:output_type -> aes.baremetal.v1.RenewBareMetalNowResponse
+	25, // 65: aes.baremetal.v1.BareMetalService.SetBareMetalPower:output_type -> aes.baremetal.v1.SetBareMetalPowerResponse
+	27, // 66: aes.baremetal.v1.BareMetalService.ReinstallBareMetal:output_type -> aes.baremetal.v1.ReinstallBareMetalResponse
+	29, // 67: aes.baremetal.v1.BareMetalService.GetBareMetalConsoleURL:output_type -> aes.baremetal.v1.GetBareMetalConsoleURLResponse
+	31, // 68: aes.baremetal.v1.BareMetalService.EnterBareMetalRescueMode:output_type -> aes.baremetal.v1.EnterBareMetalRescueModeResponse
+	33, // 69: aes.baremetal.v1.BareMetalService.ExitBareMetalRescueMode:output_type -> aes.baremetal.v1.ExitBareMetalRescueModeResponse
+	35, // 70: aes.baremetal.v1.BareMetalService.CreateBareMetalISOUploadURL:output_type -> aes.baremetal.v1.CreateBareMetalISOUploadURLResponse
+	40, // 71: aes.baremetal.v1.BareMetalService.ListBareMetalISOs:output_type -> aes.baremetal.v1.ListBareMetalISOsResponse
+	39, // 72: aes.baremetal.v1.BareMetalService.CreateBareMetalISOFromURL:output_type -> aes.baremetal.v1.CreateBareMetalISOFromURLResponse
+	42, // 73: aes.baremetal.v1.BareMetalService.DeleteBareMetalISO:output_type -> aes.baremetal.v1.DeleteBareMetalISOResponse
+	46, // 74: aes.baremetal.v1.BareMetalService.AttachBareMetalISO:output_type -> aes.baremetal.v1.AttachBareMetalISOResponse
+	44, // 75: aes.baremetal.v1.BareMetalService.GetBareMetalVirtualMedia:output_type -> aes.baremetal.v1.GetBareMetalVirtualMediaResponse
+	48, // 76: aes.baremetal.v1.BareMetalService.DetachBareMetalISO:output_type -> aes.baremetal.v1.DetachBareMetalISOResponse
+	50, // 77: aes.baremetal.v1.BareMetalService.SetBareMetalBootDevice:output_type -> aes.baremetal.v1.SetBareMetalBootDeviceResponse
+	56, // [56:78] is the sub-list for method output_type
+	34, // [34:56] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_aes_baremetal_v1_baremetal_proto_init() }
@@ -3724,13 +4342,14 @@ func file_aes_baremetal_v1_baremetal_proto_init() {
 	if File_aes_baremetal_v1_baremetal_proto != nil {
 		return
 	}
+	file_aes_baremetal_v1_sales_types_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_baremetal_v1_baremetal_proto_rawDesc), len(file_aes_baremetal_v1_baremetal_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   50,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

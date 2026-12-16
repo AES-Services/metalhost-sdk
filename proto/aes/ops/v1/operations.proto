@@ -61,8 +61,8 @@ message CreateOperationRequest {
   // User-facing hostname (DNS-1123 label, ≤63 chars). Used as the guest's cloud-init hostname.
   // When empty, falls back to the VM's resource id slug.
   string vm_hostname = 23;
-  // Allocate a public IPv4 from the DC's pool for the VM public NIC workflow. Default false;
-  // v6 is always reachable from the network's /64 without burning a public v4.
+  // Allocate a public IPv4 from the DC's pool and bind it to the VM's private address.
+  // Default false; the VM has an IPv6 address either way.
   bool vm_assign_public_ipv4 = 24;
   // User-facing labels stamped at create time so GetVM/ListVMs surface them. Same merge
   // semantics as VM label updates for later mutations.
@@ -129,7 +129,7 @@ message CreateOperationRequest {
   string iso_object_key = 48;
   string iso_filename = 49;
   // VM networking at provision time. vm_security_groups: security groups to attach at
-  // create; vm_private_only: no public NIC at all (no public v4/v6).
+  // create; vm_private_only: no public IPv4, no default SSH rule, IPv6 internet access off.
   repeated string vm_security_groups = 50;
   bool vm_private_only = 51;
   // Live-migration-specific (kind=vm_migrate). Passed alongside vm_name. Empty target =
@@ -171,6 +171,22 @@ message CreateOperationRequest {
   int64 vm_expected_public_ip_generation = 64;
   // VM create: add the default inbound SSH firewall rule (VMNetworkSpec.allow_ssh).
   bool vm_allow_ssh = 65;
+  // Operator maintenance context for host_drain; persisted with its receipt.
+  string maintenance_window = 66;
+  // Reserved for the in-process admin deletion boundary. Public Operations
+  // callers cannot supply this policy, including platform-admin callers.
+  AdminVMDeletePolicy admin_vm_delete_policy = 67;
+  // Explicit customer stop opt-in, validated and pinned at durable acceptance.
+  bool vm_release_public_ipv4 = 68;
+  string vm_expected_public_ipv4_etag = 69;
+}
+
+// Part of the immutable canonical command/outbox payload and request hash.
+message AdminVMDeletePolicy {
+  bool zero_grace = 1;
+  int64 expected_version = 2;
+  string reason = 3;
+  string request_id = 4;
 }
 
 message CreateOperationResponse {
@@ -191,14 +207,28 @@ message ListOperationsRequest {
   int32 page_size = 1;
   // Opaque cursor from a prior ListOperationsResponse.next_page_token.
   string page_token = 2;
-  // Required. Filters to operations whose metadata.vm_project_name (or related project key)
-  // matches. Resource name like `projects/my-project`.
+  // Required for non-admin callers. Filters to the operation owner's project.
+  // Resource name like `projects/my-project`.
   string project_name = 3;
+  // Filters apply before pagination. Unspecified state matches all states.
+  State state = 4;
+  string kind = 5;
+  // Exact canonical target resource (including host/VM metadata aliases).
+  string resource_name = 6;
+  string principal = 7;
+  string datacenter_name = 8;
+  // Empty, system, principal, or ai. Principal includes human and service
+  // principals; classification does not infer historic roles from today's IAM.
+  string started_by_class = 9;
 }
 
 message ListOperationsResponse {
   repeated Operation operations = 1;
   string next_page_token = 2;
+  // Matches for a platform-wide listing, exact up to 10000 and 10001 when more match.
+  // Project-scoped listings leave it zero; computed_at_unix zero means no count was taken.
+  int64 total_count = 3;
+  int64 computed_at_unix = 4;
 }
 
 message CancelOperationRequest {
@@ -248,4 +278,13 @@ message Operation {
   string failure_reason = 11;
   // Operator diagnostic detail. Always empty for customer callers.
   string internal_error = 12;
+  // Effective policy deadline for Temporal operations. Zero for controller-owned
+  // network work, which does not run under the generic timeout worker.
+  int64 deadline_unix = 13;
+  // Admin diagnostics: successors already inserted for this retry chain,
+  // including failed starts. Not populated in the customer projection.
+  int32 retry_count_used = 14;
+  // Current configured chain budget; zero disables generic retries. A positive
+  // budget does not override kind/owner-specific recovery restrictions.
+  int32 retry_limit = 15;
 }

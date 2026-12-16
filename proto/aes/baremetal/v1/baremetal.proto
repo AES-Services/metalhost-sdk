@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package aes.baremetal.v1;
 
+import "aes/baremetal/v1/sales_types.proto";
 import "aes/compute/v1/compute.proto";
 import "aes/ops/v1/operations.proto";
 
@@ -20,19 +21,34 @@ import "aes/ops/v1/operations.proto";
 // machine. Metalhost marks the host leased and returns access info (Redfish endpoint for OS
 // install). ReleaseBareMetalInstance returns it to the available pool.
 service BareMetalService {
+  // Verified returns for the requesting project. No raw logs or hardware identifiers.
+  rpc ListSanitizationCertificates(ListSanitizationCertificatesRequest) returns (ListSanitizationCertificatesResponse);
   // ListAvailableBareMetal returns published, unleased, priced hosts the caller can lease, with
   // discovered specs + monthly price. No BMC/serial identifiers are exposed.
-  rpc ListAvailableBareMetal(ListAvailableBareMetalRequest) returns (ListAvailableBareMetalResponse);
+  // Deprecated: replaced by BareMetalCatalogService.ListBareMetalSkus.
+  rpc ListAvailableBareMetal(ListAvailableBareMetalRequest) returns (ListAvailableBareMetalResponse) {
+    option deprecated = true;
+  }
   // ListBareMetalInventory returns EVERY published bare-metal host on the platform — available
   // AND leased — each tagged with its availability, so a browser can show the full fleet (leased
   // nodes greyed out). PUBLIC + unauthenticated (see publicMetalhostProcedures): exposes only
   // model/specs/price/DC/status — never the lessee, BMC, or serials.
-  rpc ListBareMetalInventory(ListBareMetalInventoryRequest) returns (ListBareMetalInventoryResponse);
+  // Deprecated: replaced by BareMetalCatalogService.ListBareMetalSkus.
+  rpc ListBareMetalInventory(ListBareMetalInventoryRequest) returns (ListBareMetalInventoryResponse) {
+    option deprecated = true;
+  }
   // QuoteBareMetal previews the cost of leasing a host under a billing mode (hourly rate, and the
   // prepay due now for a MONTHLY_* term at its discount). Mirrors ComputeService.QuoteVirtualMachine.
-  rpc QuoteBareMetal(QuoteBareMetalRequest) returns (QuoteBareMetalResponse);
+  // Deprecated: replaced by BareMetalOrderService.PreviewBareMetalOrder.
+  rpc QuoteBareMetal(QuoteBareMetalRequest) returns (QuoteBareMetalResponse) {
+    option deprecated = true;
+  }
 
-  rpc CreateBareMetalInstance(CreateBareMetalInstanceRequest) returns (CreateBareMetalInstanceResponse);
+  // Deprecated: servers are ordered from the catalog with BareMetalOrderService. Refused while
+  // ordering from the catalog is turned on.
+  rpc CreateBareMetalInstance(CreateBareMetalInstanceRequest) returns (CreateBareMetalInstanceResponse) {
+    option deprecated = true;
+  }
   rpc GetBareMetalInstance(GetBareMetalInstanceRequest) returns (GetBareMetalInstanceResponse);
   rpc ListBareMetalInstances(ListBareMetalInstancesRequest) returns (ListBareMetalInstancesResponse);
   // ReleaseBareMetalInstance ends the lease; the machine is powered down and returns to the
@@ -64,7 +80,7 @@ service BareMetalService {
   rpc EnterBareMetalRescueMode(EnterBareMetalRescueModeRequest) returns (EnterBareMetalRescueModeResponse);
   rpc ExitBareMetalRescueMode(ExitBareMetalRescueModeRequest) returns (ExitBareMetalRescueModeResponse);
 
-  // --- Bring-your-own-OS virtual media + ISO library (docs/specs/BARE_METAL_BYO_OS.md) ---
+  // --- Bring-your-own-OS virtual media + ISO library ---
   // The ISO library is per-ORG (shared across the org's projects), quota-limited. Upload once,
   // re-use across leases. CreateBareMetalISOUploadURL returns a short-lived presigned PUT URL the
   // customer uploads their install ISO to, plus the object key.
@@ -102,16 +118,19 @@ message BareMetalInstance {
   string host_name = 5;
   // PROVISIONING / ACTIVE / RELEASING / RELEASED.
   string state = 6;
-  // Redfish endpoint for this leased host. Customer uses this to BMC-control the box
-  // (PXE install, power cycle, console). Empty when the host has no Redfish configured.
-  string redfish_endpoint = 7;
+  // Always empty. It used to carry the host's Redfish endpoint, which is the BMC's address on
+  // the datacenter's management network. The BMC is reached only through Metalhost:
+  // SetBareMetalPower, GetBareMetalConsoleURL, SetBareMetalBootDevice and the ISO calls.
+  string redfish_endpoint = 7 [deprecated = true];
   int64 create_time_unix = 8;
   int64 update_time_unix = 9;
   map<string, string> labels = 10;
   map<string, string> annotations = 11;
   // Billing (mirrors VM semantics). billing_mode HOURLY or MONTHLY_*; commitment_end_at_unix +
   // autorenew are set for MONTHLY_*. monthly_price_minor is the per-server price snapshotted at
-  // lease time (the hourly rate billed is monthly_price_minor/730).
+  // lease time (the hourly rate billed is monthly_price_minor/730). COMMITTED is a server on a
+  // contract from an order: it is billed by the contract in `commitment`, and
+  // commitment_end_at_unix and autorenew do not apply.
   aes.compute.v1.BillingMode billing_mode = 12;
   int64 commitment_end_at_unix = 13;
   bool autorenew = 14;
@@ -134,6 +153,74 @@ message BareMetalInstance {
   // (e.g. /24). The managed install uses these too. Empty/0 when the DC has none set.
   string public_gateway = 24;
   int32 public_prefix_len = 25;
+  // Stable identifier of this lease. A server name used again later gets a new lease_id.
+  string lease_id = 26;
+  // True when the machine was already running when it was brought under Metalhost.
+  bool adopted = 27;
+  // What the customer can do with this server right now.
+  BareMetalControls controls = 28;
+  // The contract for this server. Unset for a server billed by the hour or prepaid the older way.
+  BareMetalCommitmentSummary commitment = 29;
+  // The order and catalog configuration this server came from. Empty for older servers.
+  string order_name = 30;
+  string sku_name = 31;
+  // True while the server is powered off because a payment is overdue.
+  bool payment_hold = 32;
+  // Set while a payment is overdue: the date the server will be powered off (YYYY-MM-DD, UTC).
+  string payment_hold_date = 33;
+  // True while the server is set to start the rescue system.
+  bool rescue_active = 34;
+  BareMetalNetworkAttachment network_attachment = 35;
+  // Set for a server whose public addresses are routed to it: the address, with its prefix, the
+  // server needs on its NIC beside them (e.g. "100.64.0.4/29"). public_gateway is then inside this
+  // subnet, and the public addresses are configured with their own length (/32 for one address).
+  string public_link_address = 36;
+  // The public IPv6 prefix routed to the server (a /64), empty when it has none. The installed
+  // system answers on its first address; the rest are the customer's to use.
+  string public_ipv6_prefix = 37;
+  // What the server needs beside an address of that prefix, set with it: its own address on the
+  // link, with the link's prefix (e.g. "fd00:0:0:1::4/64"), and the default gateway in the same
+  // link. The public address itself is configured as a /128.
+  string public_ipv6_link_address = 38;
+  string public_ipv6_gateway = 39;
+  // A sentence about the server's network to show its customer, empty when there is none: set after
+  // a reinstall when the server was not seen on its network, until it is seen there, it is
+  // installed again, or a day has passed. Output only; the server itself is not limited by it.
+  string network_notice = 40;
+  // The SSH keys the server was set up with (names of SSH keys of its project). A reinstall that
+  // names none installs these, and is refused when one of them has been deleted since.
+  repeated string ssh_key_names = 41;
+  // True when the server has a setup script, which every reinstall runs again unless the request
+  // replaces or removes it. The script itself is never returned.
+  bool user_data_set = 42;
+  // A sentence to show the server's customer after a reinstall that did not start and changed
+  // nothing, until another one is asked for or a day has passed. Empty otherwise. Output only.
+  string reinstall_notice = 43;
+}
+
+// What the customer can do with a server right now. The apps show only the controls set here.
+message BareMetalControls {
+  bool power = 1;
+  bool console = 2;
+  bool virtual_media = 3;
+  bool boot_device = 4;
+  bool rescue = 5;
+  bool reinstall = 6;
+  // The server can be returned with ReleaseBareMetalInstance.
+  bool release = 7;
+  // The server has a contract and is ended with EndBareMetalService.
+  bool end_service = 8;
+  // Plain sentence explaining controls that are off for now, for example while the server is being
+  // prepared. Empty when ISO, boot device and rescue are off because the server is installed from
+  // the image catalog only.
+  string limited_reason = 9;
+  // A prepaid server whose automatic renewal is on and can be turned off with SetBareMetalAutorenew.
+  // Renewal cannot be turned back on. False for servers brought under Metalhost while already running.
+  bool autorenew_toggle = 10;
+  // Plain sentence saying why reinstall is off, shown where a reinstall is started. Empty when
+  // reinstall is on, and when limited_reason already explains that no control is available. It is
+  // never a reason for another control, or for a server that cannot be returned.
+  string reinstall_unavailable_reason = 11;
 }
 
 // BareMetalPowerAction selects the BMC power operation.
@@ -245,6 +332,7 @@ message QuoteBareMetalRequest {
   string currency = 3;
   // Public IPv4 block size (32/31/30/29/28). Default 32. Folds the per-IP cost into the quote.
   int32 public_ipv4_prefix_len = 4;
+  BareMetalNetworkAttachment network_attachment = 5;
 }
 
 message QuoteBareMetalResponse {
@@ -258,6 +346,7 @@ message QuoteBareMetalResponse {
   // Public-IP breakdown: count of addresses + monthly cost per IP (so the UI can itemize host + IPs).
   int32 ipv4_count = 6;
   int64 ipv4_monthly_minor = 7;
+  BareMetalNetworkAttachment network_attachment = 8;
 }
 
 message CreateBareMetalInstanceRequest {
@@ -285,6 +374,7 @@ message CreateBareMetalInstanceRequest {
   // Public IPv4 block size as a prefix length: 32 (1 IP) / 31 / 30 / 29 / 28 (16 IPs). Default 32.
   // The block is reserved from the DC public pool at lease time; the first address is primary.
   int32 public_ipv4_prefix_len = 15;
+  BareMetalNetworkAttachment network_attachment = 16;
 }
 
 message CreateBareMetalInstanceResponse {
@@ -349,7 +439,11 @@ message ReinstallBareMetalRequest {
   string hostname = 4;
   string linux_username = 5;
   repeated string ssh_key_names = 6;
+  // A new setup script. Empty = the stored one runs again, unless remove_user_data is set.
   string user_data = 7;
+  // Delete the stored setup script, so that this reinstall and later ones run none. Not together
+  // with user_data.
+  bool remove_user_data = 8;
 }
 
 message ReinstallBareMetalResponse {
@@ -369,6 +463,10 @@ message GetBareMetalConsoleURLResponse {
   // BMC's VNC server is only reachable through Metalhost, so this is defense-in-depth behind
   // the token+cookie gate, not the primary control.
   string vnc_password = 3;
+  // Set instead of console_url when the server's console is the BMC's own HTML5 viewer,
+  // relayed by Metalhost on an address of its own. Open it in a new top-level window within
+  // 60 seconds; it is single-use and cannot be shown inside another page.
+  string viewer_url = 4;
 }
 
 message EnterBareMetalRescueModeRequest {
@@ -513,4 +611,21 @@ message SetBareMetalBootDeviceRequest {
 
 message SetBareMetalBootDeviceResponse {
   BareMetalInstance instance = 1;
+}
+
+message ListSanitizationCertificatesRequest {
+  string project_name = 1;
+  string page_token = 2;
+}
+message ListSanitizationCertificatesResponse {
+  repeated SanitizationCertificate certificates = 1;
+  string next_page_token = 2;
+}
+message SanitizationCertificate {
+  string lease_id = 1;
+  string lease_name = 2;
+  int64 released_unix = 3;
+  int64 verified_unix = 4;
+  string evidence_sha256 = 5;
+  int32 drive_count = 6;
 }

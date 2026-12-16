@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// MonitoringServiceGetProjectTrafficAnalyticsProcedure is the fully-qualified name of the
+	// MonitoringService's GetProjectTrafficAnalytics RPC.
+	MonitoringServiceGetProjectTrafficAnalyticsProcedure = "/aes.monitoring.v1.MonitoringService/GetProjectTrafficAnalytics"
 	// MonitoringServiceInstallGuestCollectorProcedure is the fully-qualified name of the
 	// MonitoringService's InstallGuestCollector RPC.
 	MonitoringServiceInstallGuestCollectorProcedure = "/aes.monitoring.v1.MonitoringService/InstallGuestCollector"
@@ -61,6 +64,7 @@ const (
 
 // MonitoringServiceClient is a client for the aes.monitoring.v1.MonitoringService service.
 type MonitoringServiceClient interface {
+	GetProjectTrafficAnalytics(context.Context, *connect.Request[v1.GetProjectTrafficAnalyticsRequest]) (*connect.Response[v1.GetProjectTrafficAnalyticsResponse], error)
 	// Explicitly authorizes installation of the platform-approved collector only.
 	InstallGuestCollector(context.Context, *connect.Request[v1.InstallGuestCollectorRequest]) (*connect.Response[v1.InstallGuestCollectorResponse], error)
 	ListMetricDescriptors(context.Context, *connect.Request[v1.ListMetricDescriptorsRequest]) (*connect.Response[v1.ListMetricDescriptorsResponse], error)
@@ -83,6 +87,12 @@ func NewMonitoringServiceClient(httpClient connect.HTTPClient, baseURL string, o
 	baseURL = strings.TrimRight(baseURL, "/")
 	monitoringServiceMethods := v1.File_aes_monitoring_v1_monitoring_proto.Services().ByName("MonitoringService").Methods()
 	return &monitoringServiceClient{
+		getProjectTrafficAnalytics: connect.NewClient[v1.GetProjectTrafficAnalyticsRequest, v1.GetProjectTrafficAnalyticsResponse](
+			httpClient,
+			baseURL+MonitoringServiceGetProjectTrafficAnalyticsProcedure,
+			connect.WithSchema(monitoringServiceMethods.ByName("GetProjectTrafficAnalytics")),
+			connect.WithClientOptions(opts...),
+		),
 		installGuestCollector: connect.NewClient[v1.InstallGuestCollectorRequest, v1.InstallGuestCollectorResponse](
 			httpClient,
 			baseURL+MonitoringServiceInstallGuestCollectorProcedure,
@@ -136,6 +146,7 @@ func NewMonitoringServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // monitoringServiceClient implements MonitoringServiceClient.
 type monitoringServiceClient struct {
+	getProjectTrafficAnalytics  *connect.Client[v1.GetProjectTrafficAnalyticsRequest, v1.GetProjectTrafficAnalyticsResponse]
 	installGuestCollector       *connect.Client[v1.InstallGuestCollectorRequest, v1.InstallGuestCollectorResponse]
 	listMetricDescriptors       *connect.Client[v1.ListMetricDescriptorsRequest, v1.ListMetricDescriptorsResponse]
 	listVMMonitoring            *connect.Client[v1.ListVMMonitoringRequest, v1.ListVMMonitoringResponse]
@@ -144,6 +155,11 @@ type monitoringServiceClient struct {
 	enableEnhancedMonitoring    *connect.Client[v1.EnableEnhancedMonitoringRequest, v1.EnableEnhancedMonitoringResponse]
 	revokeEnhancedMonitoring    *connect.Client[v1.RevokeEnhancedMonitoringRequest, v1.RevokeEnhancedMonitoringResponse]
 	setEnhancedMonitoringPaused *connect.Client[v1.SetEnhancedMonitoringPausedRequest, v1.SetEnhancedMonitoringPausedResponse]
+}
+
+// GetProjectTrafficAnalytics calls aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics.
+func (c *monitoringServiceClient) GetProjectTrafficAnalytics(ctx context.Context, req *connect.Request[v1.GetProjectTrafficAnalyticsRequest]) (*connect.Response[v1.GetProjectTrafficAnalyticsResponse], error) {
+	return c.getProjectTrafficAnalytics.CallUnary(ctx, req)
 }
 
 // InstallGuestCollector calls aes.monitoring.v1.MonitoringService.InstallGuestCollector.
@@ -189,6 +205,7 @@ func (c *monitoringServiceClient) SetEnhancedMonitoringPaused(ctx context.Contex
 
 // MonitoringServiceHandler is an implementation of the aes.monitoring.v1.MonitoringService service.
 type MonitoringServiceHandler interface {
+	GetProjectTrafficAnalytics(context.Context, *connect.Request[v1.GetProjectTrafficAnalyticsRequest]) (*connect.Response[v1.GetProjectTrafficAnalyticsResponse], error)
 	// Explicitly authorizes installation of the platform-approved collector only.
 	InstallGuestCollector(context.Context, *connect.Request[v1.InstallGuestCollectorRequest]) (*connect.Response[v1.InstallGuestCollectorResponse], error)
 	ListMetricDescriptors(context.Context, *connect.Request[v1.ListMetricDescriptorsRequest]) (*connect.Response[v1.ListMetricDescriptorsResponse], error)
@@ -207,6 +224,12 @@ type MonitoringServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewMonitoringServiceHandler(svc MonitoringServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	monitoringServiceMethods := v1.File_aes_monitoring_v1_monitoring_proto.Services().ByName("MonitoringService").Methods()
+	monitoringServiceGetProjectTrafficAnalyticsHandler := connect.NewUnaryHandler(
+		MonitoringServiceGetProjectTrafficAnalyticsProcedure,
+		svc.GetProjectTrafficAnalytics,
+		connect.WithSchema(monitoringServiceMethods.ByName("GetProjectTrafficAnalytics")),
+		connect.WithHandlerOptions(opts...),
+	)
 	monitoringServiceInstallGuestCollectorHandler := connect.NewUnaryHandler(
 		MonitoringServiceInstallGuestCollectorProcedure,
 		svc.InstallGuestCollector,
@@ -257,6 +280,8 @@ func NewMonitoringServiceHandler(svc MonitoringServiceHandler, opts ...connect.H
 	)
 	return "/aes.monitoring.v1.MonitoringService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case MonitoringServiceGetProjectTrafficAnalyticsProcedure:
+			monitoringServiceGetProjectTrafficAnalyticsHandler.ServeHTTP(w, r)
 		case MonitoringServiceInstallGuestCollectorProcedure:
 			monitoringServiceInstallGuestCollectorHandler.ServeHTTP(w, r)
 		case MonitoringServiceListMetricDescriptorsProcedure:
@@ -281,6 +306,10 @@ func NewMonitoringServiceHandler(svc MonitoringServiceHandler, opts ...connect.H
 
 // UnimplementedMonitoringServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedMonitoringServiceHandler struct{}
+
+func (UnimplementedMonitoringServiceHandler) GetProjectTrafficAnalytics(context.Context, *connect.Request[v1.GetProjectTrafficAnalyticsRequest]) (*connect.Response[v1.GetProjectTrafficAnalyticsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics is not implemented"))
+}
 
 func (UnimplementedMonitoringServiceHandler) InstallGuestCollector(context.Context, *connect.Request[v1.InstallGuestCollectorRequest]) (*connect.Response[v1.InstallGuestCollectorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.monitoring.v1.MonitoringService.InstallGuestCollector is not implemented"))
