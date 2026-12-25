@@ -142,8 +142,11 @@ const (
 	VmPublicIpv4GuestStatus_VM_PUBLIC_IPV4_GUEST_STATUS_ACTIVE_IN_GUEST VmPublicIpv4GuestStatus = 4
 	// The VM booted with the address but the guest does not answer on it.
 	VmPublicIpv4GuestStatus_VM_PUBLIC_IPV4_GUEST_STATUS_NOT_SEEN_IN_GUEST VmPublicIpv4GuestStatus = 5
-	// The VM was created before network changes applied at restart: configure the
-	// guest with guest_command. The platform can't confirm the guest's state.
+	// A restart does not configure the address: configure the guest with
+	// guest_command. The VM was created before network changes applied at restart,
+	// or with a MIME multipart cloud_init of its own, or its system was installed
+	// from an ISO, on this VM or on the one its disk came from. The platform can't
+	// confirm the guest's state.
 	VmPublicIpv4GuestStatus_VM_PUBLIC_IPV4_GUEST_STATUS_NEEDS_GUEST_CONFIGURATION VmPublicIpv4GuestStatus = 6
 )
 
@@ -1782,8 +1785,11 @@ type VmNetworkInterface struct {
 	// Last report for this interface's VPC in this datacenter. This does not
 	// replace the separate interface and guest observation generations above.
 	Reconciliation *VpcNetworkReconciliationStatus `protobuf:"bytes,10,opt,name=reconciliation,proto3" json:"reconciliation,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The settings to enter in an operating system that does not take them from cloud-init. From the
+	// VM's stored address plan, not read from the guest. Unset until the VM has a plan.
+	GuestConfig   *VmGuestNetworkConfig `protobuf:"bytes,11,opt,name=guest_config,json=guestConfig,proto3" json:"guest_config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VmNetworkInterface) Reset() {
@@ -1886,6 +1892,135 @@ func (x *VmNetworkInterface) GetReconciliation() *VpcNetworkReconciliationStatus
 	return nil
 }
 
+func (x *VmNetworkInterface) GetGuestConfig() *VmGuestNetworkConfig {
+	if x != nil {
+		return x.GuestConfig
+	}
+	return nil
+}
+
+// VmGuestNetworkConfig is how the guest configures one network interface by hand.
+type VmGuestNetworkConfig struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// DHCP gives the guest this address, the gateway and the DNS servers. It gives nothing else below.
+	Ipv4Address      string   `protobuf:"bytes,1,opt,name=ipv4_address,json=ipv4Address,proto3" json:"ipv4_address,omitempty"`
+	Ipv4PrefixLength int32    `protobuf:"varint,2,opt,name=ipv4_prefix_length,json=ipv4PrefixLength,proto3" json:"ipv4_prefix_length,omitempty"`
+	Ipv4Gateway      string   `protobuf:"bytes,3,opt,name=ipv4_gateway,json=ipv4Gateway,proto3" json:"ipv4_gateway,omitempty"`
+	DnsServers       []string `protobuf:"bytes,4,rep,name=dns_servers,json=dnsServers,proto3" json:"dns_servers,omitempty"`
+	Mtu              int32    `protobuf:"varint,5,opt,name=mtu,proto3" json:"mtu,omitempty"`
+	// Empty when the VM has no IPv6 address. Router advertisements and DHCPv6 are off.
+	Ipv6Address      string `protobuf:"bytes,6,opt,name=ipv6_address,json=ipv6Address,proto3" json:"ipv6_address,omitempty"`
+	Ipv6PrefixLength int32  `protobuf:"varint,7,opt,name=ipv6_prefix_length,json=ipv6PrefixLength,proto3" json:"ipv6_prefix_length,omitempty"`
+	Ipv6Gateway      string `protobuf:"bytes,8,opt,name=ipv6_gateway,json=ipv6Gateway,proto3" json:"ipv6_gateway,omitempty"`
+	// The gateway is outside the VM's prefix: its route has to be marked on-link.
+	Ipv6GatewayOnLink bool `protobuf:"varint,9,opt,name=ipv6_gateway_on_link,json=ipv6GatewayOnLink,proto3" json:"ipv6_gateway_on_link,omitempty"`
+	// Further private IPv4 addresses of the interface, each to be set as a /32. A dedicated public
+	// IPv4 maps to one of them; a shared public IPv4 needs no guest setting.
+	Ipv4AliasAddresses []string `protobuf:"bytes,10,rep,name=ipv4_alias_addresses,json=ipv4AliasAddresses,proto3" json:"ipv4_alias_addresses,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *VmGuestNetworkConfig) Reset() {
+	*x = VmGuestNetworkConfig{}
+	mi := &file_aes_network_v1_network_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VmGuestNetworkConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VmGuestNetworkConfig) ProtoMessage() {}
+
+func (x *VmGuestNetworkConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_network_v1_network_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VmGuestNetworkConfig.ProtoReflect.Descriptor instead.
+func (*VmGuestNetworkConfig) Descriptor() ([]byte, []int) {
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *VmGuestNetworkConfig) GetIpv4Address() string {
+	if x != nil {
+		return x.Ipv4Address
+	}
+	return ""
+}
+
+func (x *VmGuestNetworkConfig) GetIpv4PrefixLength() int32 {
+	if x != nil {
+		return x.Ipv4PrefixLength
+	}
+	return 0
+}
+
+func (x *VmGuestNetworkConfig) GetIpv4Gateway() string {
+	if x != nil {
+		return x.Ipv4Gateway
+	}
+	return ""
+}
+
+func (x *VmGuestNetworkConfig) GetDnsServers() []string {
+	if x != nil {
+		return x.DnsServers
+	}
+	return nil
+}
+
+func (x *VmGuestNetworkConfig) GetMtu() int32 {
+	if x != nil {
+		return x.Mtu
+	}
+	return 0
+}
+
+func (x *VmGuestNetworkConfig) GetIpv6Address() string {
+	if x != nil {
+		return x.Ipv6Address
+	}
+	return ""
+}
+
+func (x *VmGuestNetworkConfig) GetIpv6PrefixLength() int32 {
+	if x != nil {
+		return x.Ipv6PrefixLength
+	}
+	return 0
+}
+
+func (x *VmGuestNetworkConfig) GetIpv6Gateway() string {
+	if x != nil {
+		return x.Ipv6Gateway
+	}
+	return ""
+}
+
+func (x *VmGuestNetworkConfig) GetIpv6GatewayOnLink() bool {
+	if x != nil {
+		return x.Ipv6GatewayOnLink
+	}
+	return false
+}
+
+func (x *VmGuestNetworkConfig) GetIpv4AliasAddresses() []string {
+	if x != nil {
+		return x.Ipv4AliasAddresses
+	}
+	return nil
+}
+
 type VpcNetworkReconciliationStatus struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// These generations belong to the VPC/datacenter, not the VM interface.
@@ -1910,7 +2045,7 @@ type VpcNetworkReconciliationStatus struct {
 
 func (x *VpcNetworkReconciliationStatus) Reset() {
 	*x = VpcNetworkReconciliationStatus{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[27]
+	mi := &file_aes_network_v1_network_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1922,7 +2057,7 @@ func (x *VpcNetworkReconciliationStatus) String() string {
 func (*VpcNetworkReconciliationStatus) ProtoMessage() {}
 
 func (x *VpcNetworkReconciliationStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[27]
+	mi := &file_aes_network_v1_network_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1935,7 +2070,7 @@ func (x *VpcNetworkReconciliationStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VpcNetworkReconciliationStatus.ProtoReflect.Descriptor instead.
 func (*VpcNetworkReconciliationStatus) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{27}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *VpcNetworkReconciliationStatus) GetDesiredGeneration() int64 {
@@ -1990,7 +2125,7 @@ type GetVmNetworkInterfacesRequest struct {
 
 func (x *GetVmNetworkInterfacesRequest) Reset() {
 	*x = GetVmNetworkInterfacesRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[28]
+	mi := &file_aes_network_v1_network_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2002,7 +2137,7 @@ func (x *GetVmNetworkInterfacesRequest) String() string {
 func (*GetVmNetworkInterfacesRequest) ProtoMessage() {}
 
 func (x *GetVmNetworkInterfacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[28]
+	mi := &file_aes_network_v1_network_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2015,7 +2150,7 @@ func (x *GetVmNetworkInterfacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVmNetworkInterfacesRequest.ProtoReflect.Descriptor instead.
 func (*GetVmNetworkInterfacesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{28}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetVmNetworkInterfacesRequest) GetProjectName() string {
@@ -2041,7 +2176,7 @@ type GetVmNetworkInterfacesResponse struct {
 
 func (x *GetVmNetworkInterfacesResponse) Reset() {
 	*x = GetVmNetworkInterfacesResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[29]
+	mi := &file_aes_network_v1_network_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2053,7 +2188,7 @@ func (x *GetVmNetworkInterfacesResponse) String() string {
 func (*GetVmNetworkInterfacesResponse) ProtoMessage() {}
 
 func (x *GetVmNetworkInterfacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[29]
+	mi := &file_aes_network_v1_network_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2066,7 +2201,7 @@ func (x *GetVmNetworkInterfacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVmNetworkInterfacesResponse.ProtoReflect.Descriptor instead.
 func (*GetVmNetworkInterfacesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{29}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetVmNetworkInterfacesResponse) GetInterfaces() []*VmNetworkInterface {
@@ -2089,7 +2224,7 @@ type AddVmIpv4AliasRequest struct {
 
 func (x *AddVmIpv4AliasRequest) Reset() {
 	*x = AddVmIpv4AliasRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[30]
+	mi := &file_aes_network_v1_network_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2101,7 +2236,7 @@ func (x *AddVmIpv4AliasRequest) String() string {
 func (*AddVmIpv4AliasRequest) ProtoMessage() {}
 
 func (x *AddVmIpv4AliasRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[30]
+	mi := &file_aes_network_v1_network_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2114,7 +2249,7 @@ func (x *AddVmIpv4AliasRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVmIpv4AliasRequest.ProtoReflect.Descriptor instead.
 func (*AddVmIpv4AliasRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{30}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AddVmIpv4AliasRequest) GetProjectName() string {
@@ -2164,7 +2299,7 @@ type AddVmIpv4AliasResponse struct {
 
 func (x *AddVmIpv4AliasResponse) Reset() {
 	*x = AddVmIpv4AliasResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[31]
+	mi := &file_aes_network_v1_network_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2176,7 +2311,7 @@ func (x *AddVmIpv4AliasResponse) String() string {
 func (*AddVmIpv4AliasResponse) ProtoMessage() {}
 
 func (x *AddVmIpv4AliasResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[31]
+	mi := &file_aes_network_v1_network_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2189,7 +2324,7 @@ func (x *AddVmIpv4AliasResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVmIpv4AliasResponse.ProtoReflect.Descriptor instead.
 func (*AddVmIpv4AliasResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{31}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AddVmIpv4AliasResponse) GetOperationName() string {
@@ -2228,7 +2363,7 @@ type SetVmDefaultPublicIpRequest struct {
 
 func (x *SetVmDefaultPublicIpRequest) Reset() {
 	*x = SetVmDefaultPublicIpRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[32]
+	mi := &file_aes_network_v1_network_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2375,7 @@ func (x *SetVmDefaultPublicIpRequest) String() string {
 func (*SetVmDefaultPublicIpRequest) ProtoMessage() {}
 
 func (x *SetVmDefaultPublicIpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[32]
+	mi := &file_aes_network_v1_network_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2388,7 @@ func (x *SetVmDefaultPublicIpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVmDefaultPublicIpRequest.ProtoReflect.Descriptor instead.
 func (*SetVmDefaultPublicIpRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{32}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SetVmDefaultPublicIpRequest) GetProjectName() string {
@@ -2314,7 +2449,7 @@ type SetVmDefaultPublicIpResponse struct {
 
 func (x *SetVmDefaultPublicIpResponse) Reset() {
 	*x = SetVmDefaultPublicIpResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[33]
+	mi := &file_aes_network_v1_network_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2326,7 +2461,7 @@ func (x *SetVmDefaultPublicIpResponse) String() string {
 func (*SetVmDefaultPublicIpResponse) ProtoMessage() {}
 
 func (x *SetVmDefaultPublicIpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[33]
+	mi := &file_aes_network_v1_network_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2339,7 +2474,7 @@ func (x *SetVmDefaultPublicIpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVmDefaultPublicIpResponse.ProtoReflect.Descriptor instead.
 func (*SetVmDefaultPublicIpResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{33}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SetVmDefaultPublicIpResponse) GetOperationName() string {
@@ -2362,7 +2497,7 @@ type LoadBalancerHealthCheck struct {
 
 func (x *LoadBalancerHealthCheck) Reset() {
 	*x = LoadBalancerHealthCheck{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[34]
+	mi := &file_aes_network_v1_network_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2374,7 +2509,7 @@ func (x *LoadBalancerHealthCheck) String() string {
 func (*LoadBalancerHealthCheck) ProtoMessage() {}
 
 func (x *LoadBalancerHealthCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[34]
+	mi := &file_aes_network_v1_network_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2387,7 +2522,7 @@ func (x *LoadBalancerHealthCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadBalancerHealthCheck.ProtoReflect.Descriptor instead.
 func (*LoadBalancerHealthCheck) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{34}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *LoadBalancerHealthCheck) GetPort() int32 {
@@ -2439,7 +2574,7 @@ type LoadBalancerListener struct {
 
 func (x *LoadBalancerListener) Reset() {
 	*x = LoadBalancerListener{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[35]
+	mi := &file_aes_network_v1_network_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2451,7 +2586,7 @@ func (x *LoadBalancerListener) String() string {
 func (*LoadBalancerListener) ProtoMessage() {}
 
 func (x *LoadBalancerListener) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[35]
+	mi := &file_aes_network_v1_network_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2464,7 +2599,7 @@ func (x *LoadBalancerListener) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadBalancerListener.ProtoReflect.Descriptor instead.
 func (*LoadBalancerListener) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{35}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *LoadBalancerListener) GetPort() int32 {
@@ -2527,7 +2662,7 @@ type LoadBalancer struct {
 
 func (x *LoadBalancer) Reset() {
 	*x = LoadBalancer{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[36]
+	mi := &file_aes_network_v1_network_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2539,7 +2674,7 @@ func (x *LoadBalancer) String() string {
 func (*LoadBalancer) ProtoMessage() {}
 
 func (x *LoadBalancer) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[36]
+	mi := &file_aes_network_v1_network_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2552,7 +2687,7 @@ func (x *LoadBalancer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadBalancer.ProtoReflect.Descriptor instead.
 func (*LoadBalancer) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{36}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *LoadBalancer) GetName() string {
@@ -2691,7 +2826,7 @@ type LoadBalancerBackendHealth struct {
 
 func (x *LoadBalancerBackendHealth) Reset() {
 	*x = LoadBalancerBackendHealth{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[37]
+	mi := &file_aes_network_v1_network_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2703,7 +2838,7 @@ func (x *LoadBalancerBackendHealth) String() string {
 func (*LoadBalancerBackendHealth) ProtoMessage() {}
 
 func (x *LoadBalancerBackendHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[37]
+	mi := &file_aes_network_v1_network_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2716,7 +2851,7 @@ func (x *LoadBalancerBackendHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadBalancerBackendHealth.ProtoReflect.Descriptor instead.
 func (*LoadBalancerBackendHealth) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{37}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *LoadBalancerBackendHealth) GetInterfaceId() string {
@@ -2772,7 +2907,7 @@ type CreateLoadBalancerRequest struct {
 
 func (x *CreateLoadBalancerRequest) Reset() {
 	*x = CreateLoadBalancerRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[38]
+	mi := &file_aes_network_v1_network_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2784,7 +2919,7 @@ func (x *CreateLoadBalancerRequest) String() string {
 func (*CreateLoadBalancerRequest) ProtoMessage() {}
 
 func (x *CreateLoadBalancerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[38]
+	mi := &file_aes_network_v1_network_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2797,7 +2932,7 @@ func (x *CreateLoadBalancerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLoadBalancerRequest.ProtoReflect.Descriptor instead.
 func (*CreateLoadBalancerRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{38}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CreateLoadBalancerRequest) GetProjectName() string {
@@ -2866,7 +3001,7 @@ type CreateLoadBalancerResponse struct {
 
 func (x *CreateLoadBalancerResponse) Reset() {
 	*x = CreateLoadBalancerResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[39]
+	mi := &file_aes_network_v1_network_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2878,7 +3013,7 @@ func (x *CreateLoadBalancerResponse) String() string {
 func (*CreateLoadBalancerResponse) ProtoMessage() {}
 
 func (x *CreateLoadBalancerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[39]
+	mi := &file_aes_network_v1_network_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2891,7 +3026,7 @@ func (x *CreateLoadBalancerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLoadBalancerResponse.ProtoReflect.Descriptor instead.
 func (*CreateLoadBalancerResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{39}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CreateLoadBalancerResponse) GetLoadBalancer() *LoadBalancer {
@@ -2917,7 +3052,7 @@ type GetLoadBalancerRequest struct {
 
 func (x *GetLoadBalancerRequest) Reset() {
 	*x = GetLoadBalancerRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[40]
+	mi := &file_aes_network_v1_network_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2929,7 +3064,7 @@ func (x *GetLoadBalancerRequest) String() string {
 func (*GetLoadBalancerRequest) ProtoMessage() {}
 
 func (x *GetLoadBalancerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[40]
+	mi := &file_aes_network_v1_network_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2942,7 +3077,7 @@ func (x *GetLoadBalancerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLoadBalancerRequest.ProtoReflect.Descriptor instead.
 func (*GetLoadBalancerRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{40}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetLoadBalancerRequest) GetName() string {
@@ -2961,7 +3096,7 @@ type GetLoadBalancerResponse struct {
 
 func (x *GetLoadBalancerResponse) Reset() {
 	*x = GetLoadBalancerResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[41]
+	mi := &file_aes_network_v1_network_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2973,7 +3108,7 @@ func (x *GetLoadBalancerResponse) String() string {
 func (*GetLoadBalancerResponse) ProtoMessage() {}
 
 func (x *GetLoadBalancerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[41]
+	mi := &file_aes_network_v1_network_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2986,7 +3121,7 @@ func (x *GetLoadBalancerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLoadBalancerResponse.ProtoReflect.Descriptor instead.
 func (*GetLoadBalancerResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{41}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetLoadBalancerResponse) GetLoadBalancer() *LoadBalancer {
@@ -3008,7 +3143,7 @@ type ListLoadBalancersRequest struct {
 
 func (x *ListLoadBalancersRequest) Reset() {
 	*x = ListLoadBalancersRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[42]
+	mi := &file_aes_network_v1_network_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3020,7 +3155,7 @@ func (x *ListLoadBalancersRequest) String() string {
 func (*ListLoadBalancersRequest) ProtoMessage() {}
 
 func (x *ListLoadBalancersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[42]
+	mi := &file_aes_network_v1_network_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3033,7 +3168,7 @@ func (x *ListLoadBalancersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLoadBalancersRequest.ProtoReflect.Descriptor instead.
 func (*ListLoadBalancersRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{42}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListLoadBalancersRequest) GetProjectName() string {
@@ -3074,7 +3209,7 @@ type ListLoadBalancersResponse struct {
 
 func (x *ListLoadBalancersResponse) Reset() {
 	*x = ListLoadBalancersResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[43]
+	mi := &file_aes_network_v1_network_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3086,7 +3221,7 @@ func (x *ListLoadBalancersResponse) String() string {
 func (*ListLoadBalancersResponse) ProtoMessage() {}
 
 func (x *ListLoadBalancersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[43]
+	mi := &file_aes_network_v1_network_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3099,7 +3234,7 @@ func (x *ListLoadBalancersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLoadBalancersResponse.ProtoReflect.Descriptor instead.
 func (*ListLoadBalancersResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{43}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListLoadBalancersResponse) GetLoadBalancers() []*LoadBalancer {
@@ -3131,7 +3266,7 @@ type UpdateLoadBalancerRequest struct {
 
 func (x *UpdateLoadBalancerRequest) Reset() {
 	*x = UpdateLoadBalancerRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[44]
+	mi := &file_aes_network_v1_network_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3143,7 +3278,7 @@ func (x *UpdateLoadBalancerRequest) String() string {
 func (*UpdateLoadBalancerRequest) ProtoMessage() {}
 
 func (x *UpdateLoadBalancerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[44]
+	mi := &file_aes_network_v1_network_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3156,7 +3291,7 @@ func (x *UpdateLoadBalancerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLoadBalancerRequest.ProtoReflect.Descriptor instead.
 func (*UpdateLoadBalancerRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{44}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *UpdateLoadBalancerRequest) GetName() string {
@@ -3218,7 +3353,7 @@ type UpdateLoadBalancerResponse struct {
 
 func (x *UpdateLoadBalancerResponse) Reset() {
 	*x = UpdateLoadBalancerResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[45]
+	mi := &file_aes_network_v1_network_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3230,7 +3365,7 @@ func (x *UpdateLoadBalancerResponse) String() string {
 func (*UpdateLoadBalancerResponse) ProtoMessage() {}
 
 func (x *UpdateLoadBalancerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[45]
+	mi := &file_aes_network_v1_network_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3243,7 +3378,7 @@ func (x *UpdateLoadBalancerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLoadBalancerResponse.ProtoReflect.Descriptor instead.
 func (*UpdateLoadBalancerResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{45}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *UpdateLoadBalancerResponse) GetLoadBalancer() *LoadBalancer {
@@ -3271,7 +3406,7 @@ type DeleteLoadBalancerRequest struct {
 
 func (x *DeleteLoadBalancerRequest) Reset() {
 	*x = DeleteLoadBalancerRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[46]
+	mi := &file_aes_network_v1_network_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3283,7 +3418,7 @@ func (x *DeleteLoadBalancerRequest) String() string {
 func (*DeleteLoadBalancerRequest) ProtoMessage() {}
 
 func (x *DeleteLoadBalancerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[46]
+	mi := &file_aes_network_v1_network_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3296,7 +3431,7 @@ func (x *DeleteLoadBalancerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteLoadBalancerRequest.ProtoReflect.Descriptor instead.
 func (*DeleteLoadBalancerRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{46}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DeleteLoadBalancerRequest) GetName() string {
@@ -3329,7 +3464,7 @@ type DeleteLoadBalancerResponse struct {
 
 func (x *DeleteLoadBalancerResponse) Reset() {
 	*x = DeleteLoadBalancerResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[47]
+	mi := &file_aes_network_v1_network_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3341,7 +3476,7 @@ func (x *DeleteLoadBalancerResponse) String() string {
 func (*DeleteLoadBalancerResponse) ProtoMessage() {}
 
 func (x *DeleteLoadBalancerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[47]
+	mi := &file_aes_network_v1_network_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3354,7 +3489,7 @@ func (x *DeleteLoadBalancerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteLoadBalancerResponse.ProtoReflect.Descriptor instead.
 func (*DeleteLoadBalancerResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{47}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DeleteLoadBalancerResponse) GetOperationName() string {
@@ -3384,7 +3519,7 @@ type VmInternetPolicy struct {
 
 func (x *VmInternetPolicy) Reset() {
 	*x = VmInternetPolicy{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[48]
+	mi := &file_aes_network_v1_network_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3396,7 +3531,7 @@ func (x *VmInternetPolicy) String() string {
 func (*VmInternetPolicy) ProtoMessage() {}
 
 func (x *VmInternetPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[48]
+	mi := &file_aes_network_v1_network_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3409,7 +3544,7 @@ func (x *VmInternetPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VmInternetPolicy.ProtoReflect.Descriptor instead.
 func (*VmInternetPolicy) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{48}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *VmInternetPolicy) GetTargetVm() string {
@@ -3457,7 +3592,7 @@ type GetVmInternetPolicyRequest struct {
 
 func (x *GetVmInternetPolicyRequest) Reset() {
 	*x = GetVmInternetPolicyRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[49]
+	mi := &file_aes_network_v1_network_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3469,7 +3604,7 @@ func (x *GetVmInternetPolicyRequest) String() string {
 func (*GetVmInternetPolicyRequest) ProtoMessage() {}
 
 func (x *GetVmInternetPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[49]
+	mi := &file_aes_network_v1_network_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3482,7 +3617,7 @@ func (x *GetVmInternetPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVmInternetPolicyRequest.ProtoReflect.Descriptor instead.
 func (*GetVmInternetPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{49}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetVmInternetPolicyRequest) GetProjectName() string {
@@ -3508,7 +3643,7 @@ type GetVmInternetPolicyResponse struct {
 
 func (x *GetVmInternetPolicyResponse) Reset() {
 	*x = GetVmInternetPolicyResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[50]
+	mi := &file_aes_network_v1_network_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3520,7 +3655,7 @@ func (x *GetVmInternetPolicyResponse) String() string {
 func (*GetVmInternetPolicyResponse) ProtoMessage() {}
 
 func (x *GetVmInternetPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[50]
+	mi := &file_aes_network_v1_network_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3533,7 +3668,7 @@ func (x *GetVmInternetPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVmInternetPolicyResponse.ProtoReflect.Descriptor instead.
 func (*GetVmInternetPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{50}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetVmInternetPolicyResponse) GetPolicy() *VmInternetPolicy {
@@ -3560,7 +3695,7 @@ type UpdateVmInternetPolicyRequest struct {
 
 func (x *UpdateVmInternetPolicyRequest) Reset() {
 	*x = UpdateVmInternetPolicyRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[51]
+	mi := &file_aes_network_v1_network_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3572,7 +3707,7 @@ func (x *UpdateVmInternetPolicyRequest) String() string {
 func (*UpdateVmInternetPolicyRequest) ProtoMessage() {}
 
 func (x *UpdateVmInternetPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[51]
+	mi := &file_aes_network_v1_network_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3585,7 +3720,7 @@ func (x *UpdateVmInternetPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateVmInternetPolicyRequest.ProtoReflect.Descriptor instead.
 func (*UpdateVmInternetPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{51}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *UpdateVmInternetPolicyRequest) GetProjectName() string {
@@ -3639,7 +3774,7 @@ type UpdateVmInternetPolicyResponse struct {
 
 func (x *UpdateVmInternetPolicyResponse) Reset() {
 	*x = UpdateVmInternetPolicyResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[52]
+	mi := &file_aes_network_v1_network_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3651,7 +3786,7 @@ func (x *UpdateVmInternetPolicyResponse) String() string {
 func (*UpdateVmInternetPolicyResponse) ProtoMessage() {}
 
 func (x *UpdateVmInternetPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[52]
+	mi := &file_aes_network_v1_network_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3664,7 +3799,7 @@ func (x *UpdateVmInternetPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateVmInternetPolicyResponse.ProtoReflect.Descriptor instead.
 func (*UpdateVmInternetPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{52}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *UpdateVmInternetPolicyResponse) GetOperationName() string {
@@ -3723,7 +3858,7 @@ type Network struct {
 
 func (x *Network) Reset() {
 	*x = Network{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[53]
+	mi := &file_aes_network_v1_network_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3735,7 +3870,7 @@ func (x *Network) String() string {
 func (*Network) ProtoMessage() {}
 
 func (x *Network) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[53]
+	mi := &file_aes_network_v1_network_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3748,7 +3883,7 @@ func (x *Network) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Network.ProtoReflect.Descriptor instead.
 func (*Network) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{53}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *Network) GetName() string {
@@ -3889,7 +4024,7 @@ type AttachVpcSubnetRequest struct {
 
 func (x *AttachVpcSubnetRequest) Reset() {
 	*x = AttachVpcSubnetRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[54]
+	mi := &file_aes_network_v1_network_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3901,7 +4036,7 @@ func (x *AttachVpcSubnetRequest) String() string {
 func (*AttachVpcSubnetRequest) ProtoMessage() {}
 
 func (x *AttachVpcSubnetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[54]
+	mi := &file_aes_network_v1_network_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3914,7 +4049,7 @@ func (x *AttachVpcSubnetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachVpcSubnetRequest.ProtoReflect.Descriptor instead.
 func (*AttachVpcSubnetRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{54}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *AttachVpcSubnetRequest) GetSubnetName() string {
@@ -3947,7 +4082,7 @@ type AttachVpcSubnetResponse struct {
 
 func (x *AttachVpcSubnetResponse) Reset() {
 	*x = AttachVpcSubnetResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[55]
+	mi := &file_aes_network_v1_network_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3959,7 +4094,7 @@ func (x *AttachVpcSubnetResponse) String() string {
 func (*AttachVpcSubnetResponse) ProtoMessage() {}
 
 func (x *AttachVpcSubnetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[55]
+	mi := &file_aes_network_v1_network_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3972,7 +4107,7 @@ func (x *AttachVpcSubnetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachVpcSubnetResponse.ProtoReflect.Descriptor instead.
 func (*AttachVpcSubnetResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{55}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AttachVpcSubnetResponse) GetOperationName() string {
@@ -4002,7 +4137,7 @@ type DetachVpcDatacenterRequest struct {
 
 func (x *DetachVpcDatacenterRequest) Reset() {
 	*x = DetachVpcDatacenterRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[56]
+	mi := &file_aes_network_v1_network_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4014,7 +4149,7 @@ func (x *DetachVpcDatacenterRequest) String() string {
 func (*DetachVpcDatacenterRequest) ProtoMessage() {}
 
 func (x *DetachVpcDatacenterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[56]
+	mi := &file_aes_network_v1_network_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4027,7 +4162,7 @@ func (x *DetachVpcDatacenterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachVpcDatacenterRequest.ProtoReflect.Descriptor instead.
 func (*DetachVpcDatacenterRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{56}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *DetachVpcDatacenterRequest) GetVpcName() string {
@@ -4075,7 +4210,7 @@ type DetachVpcDatacenterResponse struct {
 
 func (x *DetachVpcDatacenterResponse) Reset() {
 	*x = DetachVpcDatacenterResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[57]
+	mi := &file_aes_network_v1_network_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4087,7 +4222,7 @@ func (x *DetachVpcDatacenterResponse) String() string {
 func (*DetachVpcDatacenterResponse) ProtoMessage() {}
 
 func (x *DetachVpcDatacenterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[57]
+	mi := &file_aes_network_v1_network_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4100,7 +4235,7 @@ func (x *DetachVpcDatacenterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachVpcDatacenterResponse.ProtoReflect.Descriptor instead.
 func (*DetachVpcDatacenterResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{57}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *DetachVpcDatacenterResponse) GetOperationName() string {
@@ -4142,7 +4277,7 @@ type CreateNetworkRequest struct {
 
 func (x *CreateNetworkRequest) Reset() {
 	*x = CreateNetworkRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[58]
+	mi := &file_aes_network_v1_network_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4154,7 +4289,7 @@ func (x *CreateNetworkRequest) String() string {
 func (*CreateNetworkRequest) ProtoMessage() {}
 
 func (x *CreateNetworkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[58]
+	mi := &file_aes_network_v1_network_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4167,7 +4302,7 @@ func (x *CreateNetworkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateNetworkRequest.ProtoReflect.Descriptor instead.
 func (*CreateNetworkRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{58}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *CreateNetworkRequest) GetProjectName() string {
@@ -4259,7 +4394,7 @@ type CreateNetworkResponse struct {
 
 func (x *CreateNetworkResponse) Reset() {
 	*x = CreateNetworkResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[59]
+	mi := &file_aes_network_v1_network_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4271,7 +4406,7 @@ func (x *CreateNetworkResponse) String() string {
 func (*CreateNetworkResponse) ProtoMessage() {}
 
 func (x *CreateNetworkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[59]
+	mi := &file_aes_network_v1_network_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4284,7 +4419,7 @@ func (x *CreateNetworkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateNetworkResponse.ProtoReflect.Descriptor instead.
 func (*CreateNetworkResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{59}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CreateNetworkResponse) GetNetwork() *Network {
@@ -4313,7 +4448,7 @@ type ListNetworksRequest struct {
 
 func (x *ListNetworksRequest) Reset() {
 	*x = ListNetworksRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[60]
+	mi := &file_aes_network_v1_network_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4325,7 +4460,7 @@ func (x *ListNetworksRequest) String() string {
 func (*ListNetworksRequest) ProtoMessage() {}
 
 func (x *ListNetworksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[60]
+	mi := &file_aes_network_v1_network_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4338,7 +4473,7 @@ func (x *ListNetworksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNetworksRequest.ProtoReflect.Descriptor instead.
 func (*ListNetworksRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{60}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ListNetworksRequest) GetProjectName() string {
@@ -4372,7 +4507,7 @@ type ListNetworksResponse struct {
 
 func (x *ListNetworksResponse) Reset() {
 	*x = ListNetworksResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[61]
+	mi := &file_aes_network_v1_network_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4384,7 +4519,7 @@ func (x *ListNetworksResponse) String() string {
 func (*ListNetworksResponse) ProtoMessage() {}
 
 func (x *ListNetworksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[61]
+	mi := &file_aes_network_v1_network_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4397,7 +4532,7 @@ func (x *ListNetworksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNetworksResponse.ProtoReflect.Descriptor instead.
 func (*ListNetworksResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{61}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ListNetworksResponse) GetNetworks() []*Network {
@@ -4441,7 +4576,7 @@ type PortMapping struct {
 
 func (x *PortMapping) Reset() {
 	*x = PortMapping{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[62]
+	mi := &file_aes_network_v1_network_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4453,7 +4588,7 @@ func (x *PortMapping) String() string {
 func (*PortMapping) ProtoMessage() {}
 
 func (x *PortMapping) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[62]
+	mi := &file_aes_network_v1_network_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4466,7 +4601,7 @@ func (x *PortMapping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortMapping.ProtoReflect.Descriptor instead.
 func (*PortMapping) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{62}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *PortMapping) GetPort() int32 {
@@ -4544,7 +4679,7 @@ type PublicIp struct {
 
 func (x *PublicIp) Reset() {
 	*x = PublicIp{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[63]
+	mi := &file_aes_network_v1_network_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4556,7 +4691,7 @@ func (x *PublicIp) String() string {
 func (*PublicIp) ProtoMessage() {}
 
 func (x *PublicIp) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[63]
+	mi := &file_aes_network_v1_network_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4569,7 +4704,7 @@ func (x *PublicIp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicIp.ProtoReflect.Descriptor instead.
 func (*PublicIp) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{63}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *PublicIp) GetName() string {
@@ -4714,7 +4849,7 @@ type PublicIpBinding struct {
 
 func (x *PublicIpBinding) Reset() {
 	*x = PublicIpBinding{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[64]
+	mi := &file_aes_network_v1_network_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4726,7 +4861,7 @@ func (x *PublicIpBinding) String() string {
 func (*PublicIpBinding) ProtoMessage() {}
 
 func (x *PublicIpBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[64]
+	mi := &file_aes_network_v1_network_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4739,7 +4874,7 @@ func (x *PublicIpBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicIpBinding.ProtoReflect.Descriptor instead.
 func (*PublicIpBinding) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{64}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *PublicIpBinding) GetId() string {
@@ -4793,7 +4928,7 @@ type GetPublicIpRequest struct {
 
 func (x *GetPublicIpRequest) Reset() {
 	*x = GetPublicIpRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[65]
+	mi := &file_aes_network_v1_network_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4805,7 +4940,7 @@ func (x *GetPublicIpRequest) String() string {
 func (*GetPublicIpRequest) ProtoMessage() {}
 
 func (x *GetPublicIpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[65]
+	mi := &file_aes_network_v1_network_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4818,7 +4953,7 @@ func (x *GetPublicIpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicIpRequest.ProtoReflect.Descriptor instead.
 func (*GetPublicIpRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{65}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *GetPublicIpRequest) GetName() string {
@@ -4837,7 +4972,7 @@ type GetPublicIpResponse struct {
 
 func (x *GetPublicIpResponse) Reset() {
 	*x = GetPublicIpResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[66]
+	mi := &file_aes_network_v1_network_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4849,7 +4984,7 @@ func (x *GetPublicIpResponse) String() string {
 func (*GetPublicIpResponse) ProtoMessage() {}
 
 func (x *GetPublicIpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[66]
+	mi := &file_aes_network_v1_network_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4862,7 +4997,7 @@ func (x *GetPublicIpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicIpResponse.ProtoReflect.Descriptor instead.
 func (*GetPublicIpResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{66}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *GetPublicIpResponse) GetPublicIp() *PublicIp {
@@ -4893,7 +5028,7 @@ type ListPublicIpsRequest struct {
 
 func (x *ListPublicIpsRequest) Reset() {
 	*x = ListPublicIpsRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[67]
+	mi := &file_aes_network_v1_network_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4905,7 +5040,7 @@ func (x *ListPublicIpsRequest) String() string {
 func (*ListPublicIpsRequest) ProtoMessage() {}
 
 func (x *ListPublicIpsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[67]
+	mi := &file_aes_network_v1_network_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4918,7 +5053,7 @@ func (x *ListPublicIpsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPublicIpsRequest.ProtoReflect.Descriptor instead.
 func (*ListPublicIpsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{67}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ListPublicIpsRequest) GetProjectName() string {
@@ -4974,7 +5109,7 @@ type ListPublicIpsResponse struct {
 
 func (x *ListPublicIpsResponse) Reset() {
 	*x = ListPublicIpsResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[68]
+	mi := &file_aes_network_v1_network_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4986,7 +5121,7 @@ func (x *ListPublicIpsResponse) String() string {
 func (*ListPublicIpsResponse) ProtoMessage() {}
 
 func (x *ListPublicIpsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[68]
+	mi := &file_aes_network_v1_network_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4999,7 +5134,7 @@ func (x *ListPublicIpsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPublicIpsResponse.ProtoReflect.Descriptor instead.
 func (*ListPublicIpsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{68}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ListPublicIpsResponse) GetPublicIps() []*PublicIp {
@@ -5030,7 +5165,7 @@ type ReservePublicIpRequest struct {
 
 func (x *ReservePublicIpRequest) Reset() {
 	*x = ReservePublicIpRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[69]
+	mi := &file_aes_network_v1_network_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5042,7 +5177,7 @@ func (x *ReservePublicIpRequest) String() string {
 func (*ReservePublicIpRequest) ProtoMessage() {}
 
 func (x *ReservePublicIpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[69]
+	mi := &file_aes_network_v1_network_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5055,7 +5190,7 @@ func (x *ReservePublicIpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReservePublicIpRequest.ProtoReflect.Descriptor instead.
 func (*ReservePublicIpRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{69}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ReservePublicIpRequest) GetProjectName() string {
@@ -5111,7 +5246,7 @@ type ReservePublicIpResponse struct {
 
 func (x *ReservePublicIpResponse) Reset() {
 	*x = ReservePublicIpResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[70]
+	mi := &file_aes_network_v1_network_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5123,7 +5258,7 @@ func (x *ReservePublicIpResponse) String() string {
 func (*ReservePublicIpResponse) ProtoMessage() {}
 
 func (x *ReservePublicIpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[70]
+	mi := &file_aes_network_v1_network_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5136,7 +5271,7 @@ func (x *ReservePublicIpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReservePublicIpResponse.ProtoReflect.Descriptor instead.
 func (*ReservePublicIpResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{70}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ReservePublicIpResponse) GetPublicIp() *PublicIp {
@@ -5167,7 +5302,7 @@ type AttachPublicIpRequest struct {
 
 func (x *AttachPublicIpRequest) Reset() {
 	*x = AttachPublicIpRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[71]
+	mi := &file_aes_network_v1_network_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5179,7 +5314,7 @@ func (x *AttachPublicIpRequest) String() string {
 func (*AttachPublicIpRequest) ProtoMessage() {}
 
 func (x *AttachPublicIpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[71]
+	mi := &file_aes_network_v1_network_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5192,7 +5327,7 @@ func (x *AttachPublicIpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachPublicIpRequest.ProtoReflect.Descriptor instead.
 func (*AttachPublicIpRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{71}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *AttachPublicIpRequest) GetName() string {
@@ -5239,7 +5374,7 @@ type AttachPublicIpResponse struct {
 
 func (x *AttachPublicIpResponse) Reset() {
 	*x = AttachPublicIpResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[72]
+	mi := &file_aes_network_v1_network_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5251,7 +5386,7 @@ func (x *AttachPublicIpResponse) String() string {
 func (*AttachPublicIpResponse) ProtoMessage() {}
 
 func (x *AttachPublicIpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[72]
+	mi := &file_aes_network_v1_network_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5264,7 +5399,7 @@ func (x *AttachPublicIpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachPublicIpResponse.ProtoReflect.Descriptor instead.
 func (*AttachPublicIpResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{72}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *AttachPublicIpResponse) GetOperationName() string {
@@ -5292,7 +5427,7 @@ type DetachPublicIpRequest struct {
 
 func (x *DetachPublicIpRequest) Reset() {
 	*x = DetachPublicIpRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[73]
+	mi := &file_aes_network_v1_network_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5304,7 +5439,7 @@ func (x *DetachPublicIpRequest) String() string {
 func (*DetachPublicIpRequest) ProtoMessage() {}
 
 func (x *DetachPublicIpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[73]
+	mi := &file_aes_network_v1_network_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5317,7 +5452,7 @@ func (x *DetachPublicIpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachPublicIpRequest.ProtoReflect.Descriptor instead.
 func (*DetachPublicIpRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{73}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *DetachPublicIpRequest) GetName() string {
@@ -5378,7 +5513,7 @@ type DetachPublicIpResponse struct {
 
 func (x *DetachPublicIpResponse) Reset() {
 	*x = DetachPublicIpResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[74]
+	mi := &file_aes_network_v1_network_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5390,7 +5525,7 @@ func (x *DetachPublicIpResponse) String() string {
 func (*DetachPublicIpResponse) ProtoMessage() {}
 
 func (x *DetachPublicIpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[74]
+	mi := &file_aes_network_v1_network_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5403,7 +5538,7 @@ func (x *DetachPublicIpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachPublicIpResponse.ProtoReflect.Descriptor instead.
 func (*DetachPublicIpResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{74}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *DetachPublicIpResponse) GetOperationName() string {
@@ -5426,7 +5561,7 @@ type ReleasePublicIpRequest struct {
 
 func (x *ReleasePublicIpRequest) Reset() {
 	*x = ReleasePublicIpRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[75]
+	mi := &file_aes_network_v1_network_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5438,7 +5573,7 @@ func (x *ReleasePublicIpRequest) String() string {
 func (*ReleasePublicIpRequest) ProtoMessage() {}
 
 func (x *ReleasePublicIpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[75]
+	mi := &file_aes_network_v1_network_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5451,7 +5586,7 @@ func (x *ReleasePublicIpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleasePublicIpRequest.ProtoReflect.Descriptor instead.
 func (*ReleasePublicIpRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{75}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ReleasePublicIpRequest) GetName() string {
@@ -5485,7 +5620,7 @@ type ReleasePublicIpResponse struct {
 
 func (x *ReleasePublicIpResponse) Reset() {
 	*x = ReleasePublicIpResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[76]
+	mi := &file_aes_network_v1_network_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5497,7 +5632,7 @@ func (x *ReleasePublicIpResponse) String() string {
 func (*ReleasePublicIpResponse) ProtoMessage() {}
 
 func (x *ReleasePublicIpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[76]
+	mi := &file_aes_network_v1_network_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5510,7 +5645,7 @@ func (x *ReleasePublicIpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleasePublicIpResponse.ProtoReflect.Descriptor instead.
 func (*ReleasePublicIpResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{76}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ReleasePublicIpResponse) GetOperationName() string {
@@ -5569,7 +5704,7 @@ type FirewallRule struct {
 
 func (x *FirewallRule) Reset() {
 	*x = FirewallRule{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[77]
+	mi := &file_aes_network_v1_network_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5581,7 +5716,7 @@ func (x *FirewallRule) String() string {
 func (*FirewallRule) ProtoMessage() {}
 
 func (x *FirewallRule) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[77]
+	mi := &file_aes_network_v1_network_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5594,7 +5729,7 @@ func (x *FirewallRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallRule.ProtoReflect.Descriptor instead.
 func (*FirewallRule) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{77}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *FirewallRule) GetName() string {
@@ -5773,7 +5908,7 @@ type CreateFirewallRuleRequest struct {
 
 func (x *CreateFirewallRuleRequest) Reset() {
 	*x = CreateFirewallRuleRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[78]
+	mi := &file_aes_network_v1_network_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5785,7 +5920,7 @@ func (x *CreateFirewallRuleRequest) String() string {
 func (*CreateFirewallRuleRequest) ProtoMessage() {}
 
 func (x *CreateFirewallRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[78]
+	mi := &file_aes_network_v1_network_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5798,7 +5933,7 @@ func (x *CreateFirewallRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFirewallRuleRequest.ProtoReflect.Descriptor instead.
 func (*CreateFirewallRuleRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{78}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *CreateFirewallRuleRequest) GetProjectName() string {
@@ -5932,7 +6067,7 @@ type CreateFirewallRuleResponse struct {
 
 func (x *CreateFirewallRuleResponse) Reset() {
 	*x = CreateFirewallRuleResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[79]
+	mi := &file_aes_network_v1_network_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5944,7 +6079,7 @@ func (x *CreateFirewallRuleResponse) String() string {
 func (*CreateFirewallRuleResponse) ProtoMessage() {}
 
 func (x *CreateFirewallRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[79]
+	mi := &file_aes_network_v1_network_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5957,7 +6092,7 @@ func (x *CreateFirewallRuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFirewallRuleResponse.ProtoReflect.Descriptor instead.
 func (*CreateFirewallRuleResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{79}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *CreateFirewallRuleResponse) GetRule() *FirewallRule {
@@ -5990,7 +6125,7 @@ type ListFirewallRulesRequest struct {
 
 func (x *ListFirewallRulesRequest) Reset() {
 	*x = ListFirewallRulesRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[80]
+	mi := &file_aes_network_v1_network_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6002,7 +6137,7 @@ func (x *ListFirewallRulesRequest) String() string {
 func (*ListFirewallRulesRequest) ProtoMessage() {}
 
 func (x *ListFirewallRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[80]
+	mi := &file_aes_network_v1_network_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6015,7 +6150,7 @@ func (x *ListFirewallRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFirewallRulesRequest.ProtoReflect.Descriptor instead.
 func (*ListFirewallRulesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{80}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *ListFirewallRulesRequest) GetProjectName() string {
@@ -6056,7 +6191,7 @@ type ListFirewallRulesResponse struct {
 
 func (x *ListFirewallRulesResponse) Reset() {
 	*x = ListFirewallRulesResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[81]
+	mi := &file_aes_network_v1_network_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6068,7 +6203,7 @@ func (x *ListFirewallRulesResponse) String() string {
 func (*ListFirewallRulesResponse) ProtoMessage() {}
 
 func (x *ListFirewallRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[81]
+	mi := &file_aes_network_v1_network_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6081,7 +6216,7 @@ func (x *ListFirewallRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFirewallRulesResponse.ProtoReflect.Descriptor instead.
 func (*ListFirewallRulesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{81}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *ListFirewallRulesResponse) GetFirewallRules() []*FirewallRule {
@@ -6109,7 +6244,7 @@ type DeleteFirewallRuleRequest struct {
 
 func (x *DeleteFirewallRuleRequest) Reset() {
 	*x = DeleteFirewallRuleRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[82]
+	mi := &file_aes_network_v1_network_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6121,7 +6256,7 @@ func (x *DeleteFirewallRuleRequest) String() string {
 func (*DeleteFirewallRuleRequest) ProtoMessage() {}
 
 func (x *DeleteFirewallRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[82]
+	mi := &file_aes_network_v1_network_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6134,7 +6269,7 @@ func (x *DeleteFirewallRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFirewallRuleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteFirewallRuleRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{82}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *DeleteFirewallRuleRequest) GetName() string {
@@ -6162,7 +6297,7 @@ type DeleteFirewallRuleResponse struct {
 
 func (x *DeleteFirewallRuleResponse) Reset() {
 	*x = DeleteFirewallRuleResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[83]
+	mi := &file_aes_network_v1_network_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6174,7 +6309,7 @@ func (x *DeleteFirewallRuleResponse) String() string {
 func (*DeleteFirewallRuleResponse) ProtoMessage() {}
 
 func (x *DeleteFirewallRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[83]
+	mi := &file_aes_network_v1_network_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6187,7 +6322,7 @@ func (x *DeleteFirewallRuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFirewallRuleResponse.ProtoReflect.Descriptor instead.
 func (*DeleteFirewallRuleResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{83}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *DeleteFirewallRuleResponse) GetOperationName() string {
@@ -6224,7 +6359,7 @@ type SecurityGroup struct {
 
 func (x *SecurityGroup) Reset() {
 	*x = SecurityGroup{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[84]
+	mi := &file_aes_network_v1_network_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6236,7 +6371,7 @@ func (x *SecurityGroup) String() string {
 func (*SecurityGroup) ProtoMessage() {}
 
 func (x *SecurityGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[84]
+	mi := &file_aes_network_v1_network_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6249,7 +6384,7 @@ func (x *SecurityGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityGroup.ProtoReflect.Descriptor instead.
 func (*SecurityGroup) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{84}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SecurityGroup) GetName() string {
@@ -6372,7 +6507,7 @@ type SecurityGroupRule struct {
 
 func (x *SecurityGroupRule) Reset() {
 	*x = SecurityGroupRule{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[85]
+	mi := &file_aes_network_v1_network_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6384,7 +6519,7 @@ func (x *SecurityGroupRule) String() string {
 func (*SecurityGroupRule) ProtoMessage() {}
 
 func (x *SecurityGroupRule) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[85]
+	mi := &file_aes_network_v1_network_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6397,7 +6532,7 @@ func (x *SecurityGroupRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityGroupRule.ProtoReflect.Descriptor instead.
 func (*SecurityGroupRule) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{85}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *SecurityGroupRule) GetId() string {
@@ -6525,7 +6660,7 @@ type CreateSecurityGroupRequest struct {
 
 func (x *CreateSecurityGroupRequest) Reset() {
 	*x = CreateSecurityGroupRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[86]
+	mi := &file_aes_network_v1_network_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6537,7 +6672,7 @@ func (x *CreateSecurityGroupRequest) String() string {
 func (*CreateSecurityGroupRequest) ProtoMessage() {}
 
 func (x *CreateSecurityGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[86]
+	mi := &file_aes_network_v1_network_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6550,7 +6685,7 @@ func (x *CreateSecurityGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSecurityGroupRequest.ProtoReflect.Descriptor instead.
 func (*CreateSecurityGroupRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{86}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *CreateSecurityGroupRequest) GetProjectName() string {
@@ -6604,7 +6739,7 @@ type CreateSecurityGroupResponse struct {
 
 func (x *CreateSecurityGroupResponse) Reset() {
 	*x = CreateSecurityGroupResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[87]
+	mi := &file_aes_network_v1_network_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6616,7 +6751,7 @@ func (x *CreateSecurityGroupResponse) String() string {
 func (*CreateSecurityGroupResponse) ProtoMessage() {}
 
 func (x *CreateSecurityGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[87]
+	mi := &file_aes_network_v1_network_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6629,7 +6764,7 @@ func (x *CreateSecurityGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSecurityGroupResponse.ProtoReflect.Descriptor instead.
 func (*CreateSecurityGroupResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{87}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *CreateSecurityGroupResponse) GetSecurityGroup() *SecurityGroup {
@@ -6648,7 +6783,7 @@ type GetSecurityGroupRequest struct {
 
 func (x *GetSecurityGroupRequest) Reset() {
 	*x = GetSecurityGroupRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[88]
+	mi := &file_aes_network_v1_network_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6660,7 +6795,7 @@ func (x *GetSecurityGroupRequest) String() string {
 func (*GetSecurityGroupRequest) ProtoMessage() {}
 
 func (x *GetSecurityGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[88]
+	mi := &file_aes_network_v1_network_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6673,7 +6808,7 @@ func (x *GetSecurityGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSecurityGroupRequest.ProtoReflect.Descriptor instead.
 func (*GetSecurityGroupRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{88}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *GetSecurityGroupRequest) GetName() string {
@@ -6692,7 +6827,7 @@ type GetSecurityGroupResponse struct {
 
 func (x *GetSecurityGroupResponse) Reset() {
 	*x = GetSecurityGroupResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[89]
+	mi := &file_aes_network_v1_network_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6704,7 +6839,7 @@ func (x *GetSecurityGroupResponse) String() string {
 func (*GetSecurityGroupResponse) ProtoMessage() {}
 
 func (x *GetSecurityGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[89]
+	mi := &file_aes_network_v1_network_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6717,7 +6852,7 @@ func (x *GetSecurityGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSecurityGroupResponse.ProtoReflect.Descriptor instead.
 func (*GetSecurityGroupResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{89}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *GetSecurityGroupResponse) GetSecurityGroup() *SecurityGroup {
@@ -6738,7 +6873,7 @@ type ListSecurityGroupsRequest struct {
 
 func (x *ListSecurityGroupsRequest) Reset() {
 	*x = ListSecurityGroupsRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[90]
+	mi := &file_aes_network_v1_network_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6750,7 +6885,7 @@ func (x *ListSecurityGroupsRequest) String() string {
 func (*ListSecurityGroupsRequest) ProtoMessage() {}
 
 func (x *ListSecurityGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[90]
+	mi := &file_aes_network_v1_network_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6763,7 +6898,7 @@ func (x *ListSecurityGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecurityGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListSecurityGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{90}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *ListSecurityGroupsRequest) GetProjectName() string {
@@ -6797,7 +6932,7 @@ type ListSecurityGroupsResponse struct {
 
 func (x *ListSecurityGroupsResponse) Reset() {
 	*x = ListSecurityGroupsResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[91]
+	mi := &file_aes_network_v1_network_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6809,7 +6944,7 @@ func (x *ListSecurityGroupsResponse) String() string {
 func (*ListSecurityGroupsResponse) ProtoMessage() {}
 
 func (x *ListSecurityGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[91]
+	mi := &file_aes_network_v1_network_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6822,7 +6957,7 @@ func (x *ListSecurityGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecurityGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListSecurityGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{91}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *ListSecurityGroupsResponse) GetSecurityGroups() []*SecurityGroup {
@@ -6858,7 +6993,7 @@ type UpdateSecurityGroupRequest struct {
 
 func (x *UpdateSecurityGroupRequest) Reset() {
 	*x = UpdateSecurityGroupRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[92]
+	mi := &file_aes_network_v1_network_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6870,7 +7005,7 @@ func (x *UpdateSecurityGroupRequest) String() string {
 func (*UpdateSecurityGroupRequest) ProtoMessage() {}
 
 func (x *UpdateSecurityGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[92]
+	mi := &file_aes_network_v1_network_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6883,7 +7018,7 @@ func (x *UpdateSecurityGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSecurityGroupRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSecurityGroupRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{92}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *UpdateSecurityGroupRequest) GetName() string {
@@ -6939,7 +7074,7 @@ type UpdateSecurityGroupResponse struct {
 
 func (x *UpdateSecurityGroupResponse) Reset() {
 	*x = UpdateSecurityGroupResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[93]
+	mi := &file_aes_network_v1_network_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6951,7 +7086,7 @@ func (x *UpdateSecurityGroupResponse) String() string {
 func (*UpdateSecurityGroupResponse) ProtoMessage() {}
 
 func (x *UpdateSecurityGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[93]
+	mi := &file_aes_network_v1_network_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6964,7 +7099,7 @@ func (x *UpdateSecurityGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSecurityGroupResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSecurityGroupResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{93}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *UpdateSecurityGroupResponse) GetSecurityGroup() *SecurityGroup {
@@ -6990,7 +7125,7 @@ type DeleteSecurityGroupRequest struct {
 
 func (x *DeleteSecurityGroupRequest) Reset() {
 	*x = DeleteSecurityGroupRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[94]
+	mi := &file_aes_network_v1_network_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7002,7 +7137,7 @@ func (x *DeleteSecurityGroupRequest) String() string {
 func (*DeleteSecurityGroupRequest) ProtoMessage() {}
 
 func (x *DeleteSecurityGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[94]
+	mi := &file_aes_network_v1_network_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7015,7 +7150,7 @@ func (x *DeleteSecurityGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSecurityGroupRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSecurityGroupRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{94}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *DeleteSecurityGroupRequest) GetName() string {
@@ -7033,7 +7168,7 @@ type DeleteSecurityGroupResponse struct {
 
 func (x *DeleteSecurityGroupResponse) Reset() {
 	*x = DeleteSecurityGroupResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[95]
+	mi := &file_aes_network_v1_network_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7045,7 +7180,7 @@ func (x *DeleteSecurityGroupResponse) String() string {
 func (*DeleteSecurityGroupResponse) ProtoMessage() {}
 
 func (x *DeleteSecurityGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[95]
+	mi := &file_aes_network_v1_network_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7058,7 +7193,7 @@ func (x *DeleteSecurityGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSecurityGroupResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSecurityGroupResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{95}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{96}
 }
 
 type AddVmToSecurityGroupRequest struct {
@@ -7073,7 +7208,7 @@ type AddVmToSecurityGroupRequest struct {
 
 func (x *AddVmToSecurityGroupRequest) Reset() {
 	*x = AddVmToSecurityGroupRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[96]
+	mi := &file_aes_network_v1_network_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7085,7 +7220,7 @@ func (x *AddVmToSecurityGroupRequest) String() string {
 func (*AddVmToSecurityGroupRequest) ProtoMessage() {}
 
 func (x *AddVmToSecurityGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[96]
+	mi := &file_aes_network_v1_network_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7098,7 +7233,7 @@ func (x *AddVmToSecurityGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVmToSecurityGroupRequest.ProtoReflect.Descriptor instead.
 func (*AddVmToSecurityGroupRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{96}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *AddVmToSecurityGroupRequest) GetSecurityGroup() string {
@@ -7132,7 +7267,7 @@ type AddVmToSecurityGroupResponse struct {
 
 func (x *AddVmToSecurityGroupResponse) Reset() {
 	*x = AddVmToSecurityGroupResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[97]
+	mi := &file_aes_network_v1_network_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7144,7 +7279,7 @@ func (x *AddVmToSecurityGroupResponse) String() string {
 func (*AddVmToSecurityGroupResponse) ProtoMessage() {}
 
 func (x *AddVmToSecurityGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[97]
+	mi := &file_aes_network_v1_network_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7157,7 +7292,7 @@ func (x *AddVmToSecurityGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVmToSecurityGroupResponse.ProtoReflect.Descriptor instead.
 func (*AddVmToSecurityGroupResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{97}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *AddVmToSecurityGroupResponse) GetSecurityGroup() *SecurityGroup {
@@ -7186,7 +7321,7 @@ type RemoveVmFromSecurityGroupRequest struct {
 
 func (x *RemoveVmFromSecurityGroupRequest) Reset() {
 	*x = RemoveVmFromSecurityGroupRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[98]
+	mi := &file_aes_network_v1_network_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7198,7 +7333,7 @@ func (x *RemoveVmFromSecurityGroupRequest) String() string {
 func (*RemoveVmFromSecurityGroupRequest) ProtoMessage() {}
 
 func (x *RemoveVmFromSecurityGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[98]
+	mi := &file_aes_network_v1_network_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7211,7 +7346,7 @@ func (x *RemoveVmFromSecurityGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveVmFromSecurityGroupRequest.ProtoReflect.Descriptor instead.
 func (*RemoveVmFromSecurityGroupRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{98}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *RemoveVmFromSecurityGroupRequest) GetSecurityGroup() string {
@@ -7245,7 +7380,7 @@ type RemoveVmFromSecurityGroupResponse struct {
 
 func (x *RemoveVmFromSecurityGroupResponse) Reset() {
 	*x = RemoveVmFromSecurityGroupResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[99]
+	mi := &file_aes_network_v1_network_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7257,7 +7392,7 @@ func (x *RemoveVmFromSecurityGroupResponse) String() string {
 func (*RemoveVmFromSecurityGroupResponse) ProtoMessage() {}
 
 func (x *RemoveVmFromSecurityGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[99]
+	mi := &file_aes_network_v1_network_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7270,7 +7405,7 @@ func (x *RemoveVmFromSecurityGroupResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use RemoveVmFromSecurityGroupResponse.ProtoReflect.Descriptor instead.
 func (*RemoveVmFromSecurityGroupResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{99}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *RemoveVmFromSecurityGroupResponse) GetSecurityGroup() *SecurityGroup {
@@ -7304,8 +7439,10 @@ type VmPublicIpv4 struct {
 	Reserved bool `protobuf:"varint,8,opt,name=reserved,proto3" json:"reserved,omitempty"`
 	// For a dedicated address not yet configured at boot: Linux commands for the
 	// guest. APPLIES_AT_NEXT_RESTART: adds it to the running guest until the
-	// restart applies it. NEEDS_GUEST_CONFIGURATION: also makes later restarts
-	// apply the VM's network changes.
+	// restart applies it. NEEDS_GUEST_CONFIGURATION: adds it to the running guest,
+	// and also makes later restarts apply the VM's network changes, except in a
+	// system installed from an ISO: enter private_ipv4 in that system's own network
+	// settings to keep it.
 	GuestCommand  string `protobuf:"bytes,9,opt,name=guest_command,json=guestCommand,proto3" json:"guest_command,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7313,7 +7450,7 @@ type VmPublicIpv4 struct {
 
 func (x *VmPublicIpv4) Reset() {
 	*x = VmPublicIpv4{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[100]
+	mi := &file_aes_network_v1_network_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7325,7 +7462,7 @@ func (x *VmPublicIpv4) String() string {
 func (*VmPublicIpv4) ProtoMessage() {}
 
 func (x *VmPublicIpv4) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[100]
+	mi := &file_aes_network_v1_network_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7338,7 +7475,7 @@ func (x *VmPublicIpv4) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VmPublicIpv4.ProtoReflect.Descriptor instead.
 func (*VmPublicIpv4) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{100}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *VmPublicIpv4) GetName() string {
@@ -7414,7 +7551,7 @@ type GetVmPublicAccessRequest struct {
 
 func (x *GetVmPublicAccessRequest) Reset() {
 	*x = GetVmPublicAccessRequest{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[101]
+	mi := &file_aes_network_v1_network_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7426,7 +7563,7 @@ func (x *GetVmPublicAccessRequest) String() string {
 func (*GetVmPublicAccessRequest) ProtoMessage() {}
 
 func (x *GetVmPublicAccessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[101]
+	mi := &file_aes_network_v1_network_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7439,7 +7576,7 @@ func (x *GetVmPublicAccessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVmPublicAccessRequest.ProtoReflect.Descriptor instead.
 func (*GetVmPublicAccessRequest) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{101}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *GetVmPublicAccessRequest) GetProjectName() string {
@@ -7478,7 +7615,7 @@ type GetVmPublicAccessResponse struct {
 
 func (x *GetVmPublicAccessResponse) Reset() {
 	*x = GetVmPublicAccessResponse{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[102]
+	mi := &file_aes_network_v1_network_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7490,7 +7627,7 @@ func (x *GetVmPublicAccessResponse) String() string {
 func (*GetVmPublicAccessResponse) ProtoMessage() {}
 
 func (x *GetVmPublicAccessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[102]
+	mi := &file_aes_network_v1_network_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7503,7 +7640,7 @@ func (x *GetVmPublicAccessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVmPublicAccessResponse.ProtoReflect.Descriptor instead.
 func (*GetVmPublicAccessResponse) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{102}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *GetVmPublicAccessResponse) GetIpv4Etag() string {
@@ -7586,7 +7723,7 @@ type AddVmPublicIpv4Request struct {
 
 func (x *AddVmPublicIpv4Request) Reset() {
 	*x = AddVmPublicIpv4Request{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[103]
+	mi := &file_aes_network_v1_network_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7598,7 +7735,7 @@ func (x *AddVmPublicIpv4Request) String() string {
 func (*AddVmPublicIpv4Request) ProtoMessage() {}
 
 func (x *AddVmPublicIpv4Request) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[103]
+	mi := &file_aes_network_v1_network_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7611,7 +7748,7 @@ func (x *AddVmPublicIpv4Request) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVmPublicIpv4Request.ProtoReflect.Descriptor instead.
 func (*AddVmPublicIpv4Request) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{103}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *AddVmPublicIpv4Request) GetProjectName() string {
@@ -7659,7 +7796,7 @@ type AddVmPublicIpv4Response struct {
 
 func (x *AddVmPublicIpv4Response) Reset() {
 	*x = AddVmPublicIpv4Response{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[104]
+	mi := &file_aes_network_v1_network_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7671,7 +7808,7 @@ func (x *AddVmPublicIpv4Response) String() string {
 func (*AddVmPublicIpv4Response) ProtoMessage() {}
 
 func (x *AddVmPublicIpv4Response) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[104]
+	mi := &file_aes_network_v1_network_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7684,7 +7821,7 @@ func (x *AddVmPublicIpv4Response) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVmPublicIpv4Response.ProtoReflect.Descriptor instead.
 func (*AddVmPublicIpv4Response) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{104}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *AddVmPublicIpv4Response) GetOperationName() string {
@@ -7718,7 +7855,7 @@ type RemoveVmPublicIpv4Request struct {
 
 func (x *RemoveVmPublicIpv4Request) Reset() {
 	*x = RemoveVmPublicIpv4Request{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[105]
+	mi := &file_aes_network_v1_network_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7730,7 +7867,7 @@ func (x *RemoveVmPublicIpv4Request) String() string {
 func (*RemoveVmPublicIpv4Request) ProtoMessage() {}
 
 func (x *RemoveVmPublicIpv4Request) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[105]
+	mi := &file_aes_network_v1_network_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7743,7 +7880,7 @@ func (x *RemoveVmPublicIpv4Request) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveVmPublicIpv4Request.ProtoReflect.Descriptor instead.
 func (*RemoveVmPublicIpv4Request) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{105}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *RemoveVmPublicIpv4Request) GetProjectName() string {
@@ -7797,7 +7934,7 @@ type RemoveVmPublicIpv4Response struct {
 
 func (x *RemoveVmPublicIpv4Response) Reset() {
 	*x = RemoveVmPublicIpv4Response{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[106]
+	mi := &file_aes_network_v1_network_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7809,7 +7946,7 @@ func (x *RemoveVmPublicIpv4Response) String() string {
 func (*RemoveVmPublicIpv4Response) ProtoMessage() {}
 
 func (x *RemoveVmPublicIpv4Response) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[106]
+	mi := &file_aes_network_v1_network_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7822,7 +7959,7 @@ func (x *RemoveVmPublicIpv4Response) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveVmPublicIpv4Response.ProtoReflect.Descriptor instead.
 func (*RemoveVmPublicIpv4Response) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{106}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *RemoveVmPublicIpv4Response) GetOperationName() string {
@@ -7848,7 +7985,7 @@ type UpdateVmPublicIpv4Request struct {
 
 func (x *UpdateVmPublicIpv4Request) Reset() {
 	*x = UpdateVmPublicIpv4Request{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[107]
+	mi := &file_aes_network_v1_network_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7860,7 +7997,7 @@ func (x *UpdateVmPublicIpv4Request) String() string {
 func (*UpdateVmPublicIpv4Request) ProtoMessage() {}
 
 func (x *UpdateVmPublicIpv4Request) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[107]
+	mi := &file_aes_network_v1_network_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7873,7 +8010,7 @@ func (x *UpdateVmPublicIpv4Request) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateVmPublicIpv4Request.ProtoReflect.Descriptor instead.
 func (*UpdateVmPublicIpv4Request) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{107}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *UpdateVmPublicIpv4Request) GetProjectName() string {
@@ -7927,7 +8064,7 @@ type UpdateVmPublicIpv4Response struct {
 
 func (x *UpdateVmPublicIpv4Response) Reset() {
 	*x = UpdateVmPublicIpv4Response{}
-	mi := &file_aes_network_v1_network_proto_msgTypes[108]
+	mi := &file_aes_network_v1_network_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7939,7 +8076,7 @@ func (x *UpdateVmPublicIpv4Response) String() string {
 func (*UpdateVmPublicIpv4Response) ProtoMessage() {}
 
 func (x *UpdateVmPublicIpv4Response) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_network_v1_network_proto_msgTypes[108]
+	mi := &file_aes_network_v1_network_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7952,7 +8089,7 @@ func (x *UpdateVmPublicIpv4Response) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateVmPublicIpv4Response.ProtoReflect.Descriptor instead.
 func (*UpdateVmPublicIpv4Response) Descriptor() ([]byte, []int) {
-	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{108}
+	return file_aes_network_v1_network_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *UpdateVmPublicIpv4Response) GetOperationName() string {
@@ -8088,7 +8225,7 @@ const file_aes_network_v1_network_proto_rawDesc = "" +
 	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12#\n" +
 	"\raddress_range\x18\x02 \x01(\tR\faddressRange\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12\x14\n" +
-	"\x05state\x18\x04 \x01(\tR\x05state\"\xd3\x03\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\"\x9c\x04\n" +
 	"\x12VmNetworkInterface\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04slot\x18\x02 \x01(\x05R\x04slot\x12\x1f\n" +
@@ -8103,7 +8240,21 @@ const file_aes_network_v1_network_proto_rawDesc = "" +
 	"\taddresses\x18\b \x03(\v2 .aes.network.v1.VmNetworkAddressR\taddresses\x12.\n" +
 	"\x13default_source_ipv4\x18\t \x01(\tR\x11defaultSourceIpv4\x12V\n" +
 	"\x0ereconciliation\x18\n" +
-	" \x01(\v2..aes.network.v1.VpcNetworkReconciliationStatusR\x0ereconciliation\"\xa1\x02\n" +
+	" \x01(\v2..aes.network.v1.VpcNetworkReconciliationStatusR\x0ereconciliation\x12G\n" +
+	"\fguest_config\x18\v \x01(\v2$.aes.network.v1.VmGuestNetworkConfigR\vguestConfig\"\x94\x03\n" +
+	"\x14VmGuestNetworkConfig\x12!\n" +
+	"\fipv4_address\x18\x01 \x01(\tR\vipv4Address\x12,\n" +
+	"\x12ipv4_prefix_length\x18\x02 \x01(\x05R\x10ipv4PrefixLength\x12!\n" +
+	"\fipv4_gateway\x18\x03 \x01(\tR\vipv4Gateway\x12\x1f\n" +
+	"\vdns_servers\x18\x04 \x03(\tR\n" +
+	"dnsServers\x12\x10\n" +
+	"\x03mtu\x18\x05 \x01(\x05R\x03mtu\x12!\n" +
+	"\fipv6_address\x18\x06 \x01(\tR\vipv6Address\x12,\n" +
+	"\x12ipv6_prefix_length\x18\a \x01(\x05R\x10ipv6PrefixLength\x12!\n" +
+	"\fipv6_gateway\x18\b \x01(\tR\vipv6Gateway\x12/\n" +
+	"\x14ipv6_gateway_on_link\x18\t \x01(\bR\x11ipv6GatewayOnLink\x120\n" +
+	"\x14ipv4_alias_addresses\x18\n" +
+	" \x03(\tR\x12ipv4AliasAddresses\"\xa1\x02\n" +
 	"\x1eVpcNetworkReconciliationStatus\x12-\n" +
 	"\x12desired_generation\x18\x01 \x01(\x03R\x11desiredGeneration\x12/\n" +
 	"\x13reported_generation\x18\x02 \x01(\x03R\x12reportedGeneration\x12\x14\n" +
@@ -8740,7 +8891,7 @@ func file_aes_network_v1_network_proto_rawDescGZIP() []byte {
 }
 
 var file_aes_network_v1_network_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_aes_network_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 125)
+var file_aes_network_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 126)
 var file_aes_network_v1_network_proto_goTypes = []any{
 	(PublicIpUsageType)(0),                    // 0: aes.network.v1.PublicIpUsageType
 	(VmPublicIpv4Mode)(0),                     // 1: aes.network.v1.VmPublicIpv4Mode
@@ -8772,112 +8923,113 @@ var file_aes_network_v1_network_proto_goTypes = []any{
 	(*RemoveVmIpv4AliasResponse)(nil),         // 27: aes.network.v1.RemoveVmIpv4AliasResponse
 	(*VmNetworkAddress)(nil),                  // 28: aes.network.v1.VmNetworkAddress
 	(*VmNetworkInterface)(nil),                // 29: aes.network.v1.VmNetworkInterface
-	(*VpcNetworkReconciliationStatus)(nil),    // 30: aes.network.v1.VpcNetworkReconciliationStatus
-	(*GetVmNetworkInterfacesRequest)(nil),     // 31: aes.network.v1.GetVmNetworkInterfacesRequest
-	(*GetVmNetworkInterfacesResponse)(nil),    // 32: aes.network.v1.GetVmNetworkInterfacesResponse
-	(*AddVmIpv4AliasRequest)(nil),             // 33: aes.network.v1.AddVmIpv4AliasRequest
-	(*AddVmIpv4AliasResponse)(nil),            // 34: aes.network.v1.AddVmIpv4AliasResponse
-	(*SetVmDefaultPublicIpRequest)(nil),       // 35: aes.network.v1.SetVmDefaultPublicIpRequest
-	(*SetVmDefaultPublicIpResponse)(nil),      // 36: aes.network.v1.SetVmDefaultPublicIpResponse
-	(*LoadBalancerHealthCheck)(nil),           // 37: aes.network.v1.LoadBalancerHealthCheck
-	(*LoadBalancerListener)(nil),              // 38: aes.network.v1.LoadBalancerListener
-	(*LoadBalancer)(nil),                      // 39: aes.network.v1.LoadBalancer
-	(*LoadBalancerBackendHealth)(nil),         // 40: aes.network.v1.LoadBalancerBackendHealth
-	(*CreateLoadBalancerRequest)(nil),         // 41: aes.network.v1.CreateLoadBalancerRequest
-	(*CreateLoadBalancerResponse)(nil),        // 42: aes.network.v1.CreateLoadBalancerResponse
-	(*GetLoadBalancerRequest)(nil),            // 43: aes.network.v1.GetLoadBalancerRequest
-	(*GetLoadBalancerResponse)(nil),           // 44: aes.network.v1.GetLoadBalancerResponse
-	(*ListLoadBalancersRequest)(nil),          // 45: aes.network.v1.ListLoadBalancersRequest
-	(*ListLoadBalancersResponse)(nil),         // 46: aes.network.v1.ListLoadBalancersResponse
-	(*UpdateLoadBalancerRequest)(nil),         // 47: aes.network.v1.UpdateLoadBalancerRequest
-	(*UpdateLoadBalancerResponse)(nil),        // 48: aes.network.v1.UpdateLoadBalancerResponse
-	(*DeleteLoadBalancerRequest)(nil),         // 49: aes.network.v1.DeleteLoadBalancerRequest
-	(*DeleteLoadBalancerResponse)(nil),        // 50: aes.network.v1.DeleteLoadBalancerResponse
-	(*VmInternetPolicy)(nil),                  // 51: aes.network.v1.VmInternetPolicy
-	(*GetVmInternetPolicyRequest)(nil),        // 52: aes.network.v1.GetVmInternetPolicyRequest
-	(*GetVmInternetPolicyResponse)(nil),       // 53: aes.network.v1.GetVmInternetPolicyResponse
-	(*UpdateVmInternetPolicyRequest)(nil),     // 54: aes.network.v1.UpdateVmInternetPolicyRequest
-	(*UpdateVmInternetPolicyResponse)(nil),    // 55: aes.network.v1.UpdateVmInternetPolicyResponse
-	(*Network)(nil),                           // 56: aes.network.v1.Network
-	(*AttachVpcSubnetRequest)(nil),            // 57: aes.network.v1.AttachVpcSubnetRequest
-	(*AttachVpcSubnetResponse)(nil),           // 58: aes.network.v1.AttachVpcSubnetResponse
-	(*DetachVpcDatacenterRequest)(nil),        // 59: aes.network.v1.DetachVpcDatacenterRequest
-	(*DetachVpcDatacenterResponse)(nil),       // 60: aes.network.v1.DetachVpcDatacenterResponse
-	(*CreateNetworkRequest)(nil),              // 61: aes.network.v1.CreateNetworkRequest
-	(*CreateNetworkResponse)(nil),             // 62: aes.network.v1.CreateNetworkResponse
-	(*ListNetworksRequest)(nil),               // 63: aes.network.v1.ListNetworksRequest
-	(*ListNetworksResponse)(nil),              // 64: aes.network.v1.ListNetworksResponse
-	(*PortMapping)(nil),                       // 65: aes.network.v1.PortMapping
-	(*PublicIp)(nil),                          // 66: aes.network.v1.PublicIp
-	(*PublicIpBinding)(nil),                   // 67: aes.network.v1.PublicIpBinding
-	(*GetPublicIpRequest)(nil),                // 68: aes.network.v1.GetPublicIpRequest
-	(*GetPublicIpResponse)(nil),               // 69: aes.network.v1.GetPublicIpResponse
-	(*ListPublicIpsRequest)(nil),              // 70: aes.network.v1.ListPublicIpsRequest
-	(*ListPublicIpsResponse)(nil),             // 71: aes.network.v1.ListPublicIpsResponse
-	(*ReservePublicIpRequest)(nil),            // 72: aes.network.v1.ReservePublicIpRequest
-	(*ReservePublicIpResponse)(nil),           // 73: aes.network.v1.ReservePublicIpResponse
-	(*AttachPublicIpRequest)(nil),             // 74: aes.network.v1.AttachPublicIpRequest
-	(*AttachPublicIpResponse)(nil),            // 75: aes.network.v1.AttachPublicIpResponse
-	(*DetachPublicIpRequest)(nil),             // 76: aes.network.v1.DetachPublicIpRequest
-	(*DetachPublicIpResponse)(nil),            // 77: aes.network.v1.DetachPublicIpResponse
-	(*ReleasePublicIpRequest)(nil),            // 78: aes.network.v1.ReleasePublicIpRequest
-	(*ReleasePublicIpResponse)(nil),           // 79: aes.network.v1.ReleasePublicIpResponse
-	(*FirewallRule)(nil),                      // 80: aes.network.v1.FirewallRule
-	(*CreateFirewallRuleRequest)(nil),         // 81: aes.network.v1.CreateFirewallRuleRequest
-	(*CreateFirewallRuleResponse)(nil),        // 82: aes.network.v1.CreateFirewallRuleResponse
-	(*ListFirewallRulesRequest)(nil),          // 83: aes.network.v1.ListFirewallRulesRequest
-	(*ListFirewallRulesResponse)(nil),         // 84: aes.network.v1.ListFirewallRulesResponse
-	(*DeleteFirewallRuleRequest)(nil),         // 85: aes.network.v1.DeleteFirewallRuleRequest
-	(*DeleteFirewallRuleResponse)(nil),        // 86: aes.network.v1.DeleteFirewallRuleResponse
-	(*SecurityGroup)(nil),                     // 87: aes.network.v1.SecurityGroup
-	(*SecurityGroupRule)(nil),                 // 88: aes.network.v1.SecurityGroupRule
-	(*CreateSecurityGroupRequest)(nil),        // 89: aes.network.v1.CreateSecurityGroupRequest
-	(*CreateSecurityGroupResponse)(nil),       // 90: aes.network.v1.CreateSecurityGroupResponse
-	(*GetSecurityGroupRequest)(nil),           // 91: aes.network.v1.GetSecurityGroupRequest
-	(*GetSecurityGroupResponse)(nil),          // 92: aes.network.v1.GetSecurityGroupResponse
-	(*ListSecurityGroupsRequest)(nil),         // 93: aes.network.v1.ListSecurityGroupsRequest
-	(*ListSecurityGroupsResponse)(nil),        // 94: aes.network.v1.ListSecurityGroupsResponse
-	(*UpdateSecurityGroupRequest)(nil),        // 95: aes.network.v1.UpdateSecurityGroupRequest
-	(*UpdateSecurityGroupResponse)(nil),       // 96: aes.network.v1.UpdateSecurityGroupResponse
-	(*DeleteSecurityGroupRequest)(nil),        // 97: aes.network.v1.DeleteSecurityGroupRequest
-	(*DeleteSecurityGroupResponse)(nil),       // 98: aes.network.v1.DeleteSecurityGroupResponse
-	(*AddVmToSecurityGroupRequest)(nil),       // 99: aes.network.v1.AddVmToSecurityGroupRequest
-	(*AddVmToSecurityGroupResponse)(nil),      // 100: aes.network.v1.AddVmToSecurityGroupResponse
-	(*RemoveVmFromSecurityGroupRequest)(nil),  // 101: aes.network.v1.RemoveVmFromSecurityGroupRequest
-	(*RemoveVmFromSecurityGroupResponse)(nil), // 102: aes.network.v1.RemoveVmFromSecurityGroupResponse
-	(*VmPublicIpv4)(nil),                      // 103: aes.network.v1.VmPublicIpv4
-	(*GetVmPublicAccessRequest)(nil),          // 104: aes.network.v1.GetVmPublicAccessRequest
-	(*GetVmPublicAccessResponse)(nil),         // 105: aes.network.v1.GetVmPublicAccessResponse
-	(*AddVmPublicIpv4Request)(nil),            // 106: aes.network.v1.AddVmPublicIpv4Request
-	(*AddVmPublicIpv4Response)(nil),           // 107: aes.network.v1.AddVmPublicIpv4Response
-	(*RemoveVmPublicIpv4Request)(nil),         // 108: aes.network.v1.RemoveVmPublicIpv4Request
-	(*RemoveVmPublicIpv4Response)(nil),        // 109: aes.network.v1.RemoveVmPublicIpv4Response
-	(*UpdateVmPublicIpv4Request)(nil),         // 110: aes.network.v1.UpdateVmPublicIpv4Request
-	(*UpdateVmPublicIpv4Response)(nil),        // 111: aes.network.v1.UpdateVmPublicIpv4Response
-	nil,                                       // 112: aes.network.v1.Network.LabelsEntry
-	nil,                                       // 113: aes.network.v1.Network.AnnotationsEntry
-	nil,                                       // 114: aes.network.v1.CreateNetworkRequest.LabelsEntry
-	nil,                                       // 115: aes.network.v1.CreateNetworkRequest.AnnotationsEntry
-	nil,                                       // 116: aes.network.v1.PublicIp.LabelsEntry
-	nil,                                       // 117: aes.network.v1.PublicIp.AnnotationsEntry
-	nil,                                       // 118: aes.network.v1.ReservePublicIpRequest.LabelsEntry
-	nil,                                       // 119: aes.network.v1.ReservePublicIpRequest.AnnotationsEntry
-	nil,                                       // 120: aes.network.v1.FirewallRule.LabelsEntry
-	nil,                                       // 121: aes.network.v1.FirewallRule.AnnotationsEntry
-	nil,                                       // 122: aes.network.v1.CreateFirewallRuleRequest.LabelsEntry
-	nil,                                       // 123: aes.network.v1.CreateFirewallRuleRequest.AnnotationsEntry
-	nil,                                       // 124: aes.network.v1.SecurityGroup.LabelsEntry
-	nil,                                       // 125: aes.network.v1.SecurityGroup.AnnotationsEntry
-	nil,                                       // 126: aes.network.v1.CreateSecurityGroupRequest.LabelsEntry
-	nil,                                       // 127: aes.network.v1.CreateSecurityGroupRequest.AnnotationsEntry
-	(*timestamppb.Timestamp)(nil),             // 128: google.protobuf.Timestamp
+	(*VmGuestNetworkConfig)(nil),              // 30: aes.network.v1.VmGuestNetworkConfig
+	(*VpcNetworkReconciliationStatus)(nil),    // 31: aes.network.v1.VpcNetworkReconciliationStatus
+	(*GetVmNetworkInterfacesRequest)(nil),     // 32: aes.network.v1.GetVmNetworkInterfacesRequest
+	(*GetVmNetworkInterfacesResponse)(nil),    // 33: aes.network.v1.GetVmNetworkInterfacesResponse
+	(*AddVmIpv4AliasRequest)(nil),             // 34: aes.network.v1.AddVmIpv4AliasRequest
+	(*AddVmIpv4AliasResponse)(nil),            // 35: aes.network.v1.AddVmIpv4AliasResponse
+	(*SetVmDefaultPublicIpRequest)(nil),       // 36: aes.network.v1.SetVmDefaultPublicIpRequest
+	(*SetVmDefaultPublicIpResponse)(nil),      // 37: aes.network.v1.SetVmDefaultPublicIpResponse
+	(*LoadBalancerHealthCheck)(nil),           // 38: aes.network.v1.LoadBalancerHealthCheck
+	(*LoadBalancerListener)(nil),              // 39: aes.network.v1.LoadBalancerListener
+	(*LoadBalancer)(nil),                      // 40: aes.network.v1.LoadBalancer
+	(*LoadBalancerBackendHealth)(nil),         // 41: aes.network.v1.LoadBalancerBackendHealth
+	(*CreateLoadBalancerRequest)(nil),         // 42: aes.network.v1.CreateLoadBalancerRequest
+	(*CreateLoadBalancerResponse)(nil),        // 43: aes.network.v1.CreateLoadBalancerResponse
+	(*GetLoadBalancerRequest)(nil),            // 44: aes.network.v1.GetLoadBalancerRequest
+	(*GetLoadBalancerResponse)(nil),           // 45: aes.network.v1.GetLoadBalancerResponse
+	(*ListLoadBalancersRequest)(nil),          // 46: aes.network.v1.ListLoadBalancersRequest
+	(*ListLoadBalancersResponse)(nil),         // 47: aes.network.v1.ListLoadBalancersResponse
+	(*UpdateLoadBalancerRequest)(nil),         // 48: aes.network.v1.UpdateLoadBalancerRequest
+	(*UpdateLoadBalancerResponse)(nil),        // 49: aes.network.v1.UpdateLoadBalancerResponse
+	(*DeleteLoadBalancerRequest)(nil),         // 50: aes.network.v1.DeleteLoadBalancerRequest
+	(*DeleteLoadBalancerResponse)(nil),        // 51: aes.network.v1.DeleteLoadBalancerResponse
+	(*VmInternetPolicy)(nil),                  // 52: aes.network.v1.VmInternetPolicy
+	(*GetVmInternetPolicyRequest)(nil),        // 53: aes.network.v1.GetVmInternetPolicyRequest
+	(*GetVmInternetPolicyResponse)(nil),       // 54: aes.network.v1.GetVmInternetPolicyResponse
+	(*UpdateVmInternetPolicyRequest)(nil),     // 55: aes.network.v1.UpdateVmInternetPolicyRequest
+	(*UpdateVmInternetPolicyResponse)(nil),    // 56: aes.network.v1.UpdateVmInternetPolicyResponse
+	(*Network)(nil),                           // 57: aes.network.v1.Network
+	(*AttachVpcSubnetRequest)(nil),            // 58: aes.network.v1.AttachVpcSubnetRequest
+	(*AttachVpcSubnetResponse)(nil),           // 59: aes.network.v1.AttachVpcSubnetResponse
+	(*DetachVpcDatacenterRequest)(nil),        // 60: aes.network.v1.DetachVpcDatacenterRequest
+	(*DetachVpcDatacenterResponse)(nil),       // 61: aes.network.v1.DetachVpcDatacenterResponse
+	(*CreateNetworkRequest)(nil),              // 62: aes.network.v1.CreateNetworkRequest
+	(*CreateNetworkResponse)(nil),             // 63: aes.network.v1.CreateNetworkResponse
+	(*ListNetworksRequest)(nil),               // 64: aes.network.v1.ListNetworksRequest
+	(*ListNetworksResponse)(nil),              // 65: aes.network.v1.ListNetworksResponse
+	(*PortMapping)(nil),                       // 66: aes.network.v1.PortMapping
+	(*PublicIp)(nil),                          // 67: aes.network.v1.PublicIp
+	(*PublicIpBinding)(nil),                   // 68: aes.network.v1.PublicIpBinding
+	(*GetPublicIpRequest)(nil),                // 69: aes.network.v1.GetPublicIpRequest
+	(*GetPublicIpResponse)(nil),               // 70: aes.network.v1.GetPublicIpResponse
+	(*ListPublicIpsRequest)(nil),              // 71: aes.network.v1.ListPublicIpsRequest
+	(*ListPublicIpsResponse)(nil),             // 72: aes.network.v1.ListPublicIpsResponse
+	(*ReservePublicIpRequest)(nil),            // 73: aes.network.v1.ReservePublicIpRequest
+	(*ReservePublicIpResponse)(nil),           // 74: aes.network.v1.ReservePublicIpResponse
+	(*AttachPublicIpRequest)(nil),             // 75: aes.network.v1.AttachPublicIpRequest
+	(*AttachPublicIpResponse)(nil),            // 76: aes.network.v1.AttachPublicIpResponse
+	(*DetachPublicIpRequest)(nil),             // 77: aes.network.v1.DetachPublicIpRequest
+	(*DetachPublicIpResponse)(nil),            // 78: aes.network.v1.DetachPublicIpResponse
+	(*ReleasePublicIpRequest)(nil),            // 79: aes.network.v1.ReleasePublicIpRequest
+	(*ReleasePublicIpResponse)(nil),           // 80: aes.network.v1.ReleasePublicIpResponse
+	(*FirewallRule)(nil),                      // 81: aes.network.v1.FirewallRule
+	(*CreateFirewallRuleRequest)(nil),         // 82: aes.network.v1.CreateFirewallRuleRequest
+	(*CreateFirewallRuleResponse)(nil),        // 83: aes.network.v1.CreateFirewallRuleResponse
+	(*ListFirewallRulesRequest)(nil),          // 84: aes.network.v1.ListFirewallRulesRequest
+	(*ListFirewallRulesResponse)(nil),         // 85: aes.network.v1.ListFirewallRulesResponse
+	(*DeleteFirewallRuleRequest)(nil),         // 86: aes.network.v1.DeleteFirewallRuleRequest
+	(*DeleteFirewallRuleResponse)(nil),        // 87: aes.network.v1.DeleteFirewallRuleResponse
+	(*SecurityGroup)(nil),                     // 88: aes.network.v1.SecurityGroup
+	(*SecurityGroupRule)(nil),                 // 89: aes.network.v1.SecurityGroupRule
+	(*CreateSecurityGroupRequest)(nil),        // 90: aes.network.v1.CreateSecurityGroupRequest
+	(*CreateSecurityGroupResponse)(nil),       // 91: aes.network.v1.CreateSecurityGroupResponse
+	(*GetSecurityGroupRequest)(nil),           // 92: aes.network.v1.GetSecurityGroupRequest
+	(*GetSecurityGroupResponse)(nil),          // 93: aes.network.v1.GetSecurityGroupResponse
+	(*ListSecurityGroupsRequest)(nil),         // 94: aes.network.v1.ListSecurityGroupsRequest
+	(*ListSecurityGroupsResponse)(nil),        // 95: aes.network.v1.ListSecurityGroupsResponse
+	(*UpdateSecurityGroupRequest)(nil),        // 96: aes.network.v1.UpdateSecurityGroupRequest
+	(*UpdateSecurityGroupResponse)(nil),       // 97: aes.network.v1.UpdateSecurityGroupResponse
+	(*DeleteSecurityGroupRequest)(nil),        // 98: aes.network.v1.DeleteSecurityGroupRequest
+	(*DeleteSecurityGroupResponse)(nil),       // 99: aes.network.v1.DeleteSecurityGroupResponse
+	(*AddVmToSecurityGroupRequest)(nil),       // 100: aes.network.v1.AddVmToSecurityGroupRequest
+	(*AddVmToSecurityGroupResponse)(nil),      // 101: aes.network.v1.AddVmToSecurityGroupResponse
+	(*RemoveVmFromSecurityGroupRequest)(nil),  // 102: aes.network.v1.RemoveVmFromSecurityGroupRequest
+	(*RemoveVmFromSecurityGroupResponse)(nil), // 103: aes.network.v1.RemoveVmFromSecurityGroupResponse
+	(*VmPublicIpv4)(nil),                      // 104: aes.network.v1.VmPublicIpv4
+	(*GetVmPublicAccessRequest)(nil),          // 105: aes.network.v1.GetVmPublicAccessRequest
+	(*GetVmPublicAccessResponse)(nil),         // 106: aes.network.v1.GetVmPublicAccessResponse
+	(*AddVmPublicIpv4Request)(nil),            // 107: aes.network.v1.AddVmPublicIpv4Request
+	(*AddVmPublicIpv4Response)(nil),           // 108: aes.network.v1.AddVmPublicIpv4Response
+	(*RemoveVmPublicIpv4Request)(nil),         // 109: aes.network.v1.RemoveVmPublicIpv4Request
+	(*RemoveVmPublicIpv4Response)(nil),        // 110: aes.network.v1.RemoveVmPublicIpv4Response
+	(*UpdateVmPublicIpv4Request)(nil),         // 111: aes.network.v1.UpdateVmPublicIpv4Request
+	(*UpdateVmPublicIpv4Response)(nil),        // 112: aes.network.v1.UpdateVmPublicIpv4Response
+	nil,                                       // 113: aes.network.v1.Network.LabelsEntry
+	nil,                                       // 114: aes.network.v1.Network.AnnotationsEntry
+	nil,                                       // 115: aes.network.v1.CreateNetworkRequest.LabelsEntry
+	nil,                                       // 116: aes.network.v1.CreateNetworkRequest.AnnotationsEntry
+	nil,                                       // 117: aes.network.v1.PublicIp.LabelsEntry
+	nil,                                       // 118: aes.network.v1.PublicIp.AnnotationsEntry
+	nil,                                       // 119: aes.network.v1.ReservePublicIpRequest.LabelsEntry
+	nil,                                       // 120: aes.network.v1.ReservePublicIpRequest.AnnotationsEntry
+	nil,                                       // 121: aes.network.v1.FirewallRule.LabelsEntry
+	nil,                                       // 122: aes.network.v1.FirewallRule.AnnotationsEntry
+	nil,                                       // 123: aes.network.v1.CreateFirewallRuleRequest.LabelsEntry
+	nil,                                       // 124: aes.network.v1.CreateFirewallRuleRequest.AnnotationsEntry
+	nil,                                       // 125: aes.network.v1.SecurityGroup.LabelsEntry
+	nil,                                       // 126: aes.network.v1.SecurityGroup.AnnotationsEntry
+	nil,                                       // 127: aes.network.v1.CreateSecurityGroupRequest.LabelsEntry
+	nil,                                       // 128: aes.network.v1.CreateSecurityGroupRequest.AnnotationsEntry
+	(*timestamppb.Timestamp)(nil),             // 129: google.protobuf.Timestamp
 }
 var file_aes_network_v1_network_proto_depIdxs = []int32{
-	128, // 0: aes.network.v1.Vpc.create_time:type_name -> google.protobuf.Timestamp
-	128, // 1: aes.network.v1.Vpc.update_time:type_name -> google.protobuf.Timestamp
+	129, // 0: aes.network.v1.Vpc.create_time:type_name -> google.protobuf.Timestamp
+	129, // 1: aes.network.v1.Vpc.update_time:type_name -> google.protobuf.Timestamp
 	3,   // 2: aes.network.v1.Vpc.datacenters:type_name -> aes.network.v1.VpcDatacenterMembership
-	128, // 3: aes.network.v1.VpcSubnet.create_time:type_name -> google.protobuf.Timestamp
-	128, // 4: aes.network.v1.VpcSubnet.update_time:type_name -> google.protobuf.Timestamp
+	129, // 3: aes.network.v1.VpcSubnet.create_time:type_name -> google.protobuf.Timestamp
+	129, // 4: aes.network.v1.VpcSubnet.update_time:type_name -> google.protobuf.Timestamp
 	3,   // 5: aes.network.v1.VpcSubnet.datacenters:type_name -> aes.network.v1.VpcDatacenterMembership
 	4,   // 6: aes.network.v1.CreateVpcResponse.vpc:type_name -> aes.network.v1.Vpc
 	5,   // 7: aes.network.v1.CreateVpcSubnetResponse.subnet:type_name -> aes.network.v1.VpcSubnet
@@ -8886,162 +9038,163 @@ var file_aes_network_v1_network_proto_depIdxs = []int32{
 	5,   // 10: aes.network.v1.ListVpcSubnetsResponse.subnets:type_name -> aes.network.v1.VpcSubnet
 	5,   // 11: aes.network.v1.GetVpcSubnetResponse.subnet:type_name -> aes.network.v1.VpcSubnet
 	28,  // 12: aes.network.v1.VmNetworkInterface.addresses:type_name -> aes.network.v1.VmNetworkAddress
-	30,  // 13: aes.network.v1.VmNetworkInterface.reconciliation:type_name -> aes.network.v1.VpcNetworkReconciliationStatus
-	128, // 14: aes.network.v1.VpcNetworkReconciliationStatus.report_time:type_name -> google.protobuf.Timestamp
-	29,  // 15: aes.network.v1.GetVmNetworkInterfacesResponse.interfaces:type_name -> aes.network.v1.VmNetworkInterface
-	37,  // 16: aes.network.v1.LoadBalancerListener.health_check:type_name -> aes.network.v1.LoadBalancerHealthCheck
-	38,  // 17: aes.network.v1.LoadBalancer.listeners:type_name -> aes.network.v1.LoadBalancerListener
-	30,  // 18: aes.network.v1.LoadBalancer.reconciliation:type_name -> aes.network.v1.VpcNetworkReconciliationStatus
-	40,  // 19: aes.network.v1.LoadBalancer.backend_health:type_name -> aes.network.v1.LoadBalancerBackendHealth
-	128, // 20: aes.network.v1.LoadBalancer.health_report_time:type_name -> google.protobuf.Timestamp
-	128, // 21: aes.network.v1.LoadBalancerBackendHealth.last_check_time:type_name -> google.protobuf.Timestamp
-	128, // 22: aes.network.v1.LoadBalancerBackendHealth.valid_until:type_name -> google.protobuf.Timestamp
-	38,  // 23: aes.network.v1.CreateLoadBalancerRequest.listeners:type_name -> aes.network.v1.LoadBalancerListener
-	39,  // 24: aes.network.v1.CreateLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
-	39,  // 25: aes.network.v1.GetLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
-	39,  // 26: aes.network.v1.ListLoadBalancersResponse.load_balancers:type_name -> aes.network.v1.LoadBalancer
-	38,  // 27: aes.network.v1.UpdateLoadBalancerRequest.listeners:type_name -> aes.network.v1.LoadBalancerListener
-	39,  // 28: aes.network.v1.UpdateLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
-	51,  // 29: aes.network.v1.GetVmInternetPolicyResponse.policy:type_name -> aes.network.v1.VmInternetPolicy
-	112, // 30: aes.network.v1.Network.labels:type_name -> aes.network.v1.Network.LabelsEntry
-	113, // 31: aes.network.v1.Network.annotations:type_name -> aes.network.v1.Network.AnnotationsEntry
-	114, // 32: aes.network.v1.CreateNetworkRequest.labels:type_name -> aes.network.v1.CreateNetworkRequest.LabelsEntry
-	115, // 33: aes.network.v1.CreateNetworkRequest.annotations:type_name -> aes.network.v1.CreateNetworkRequest.AnnotationsEntry
-	56,  // 34: aes.network.v1.CreateNetworkResponse.network:type_name -> aes.network.v1.Network
-	56,  // 35: aes.network.v1.ListNetworksResponse.networks:type_name -> aes.network.v1.Network
-	65,  // 36: aes.network.v1.PublicIp.ports:type_name -> aes.network.v1.PortMapping
-	116, // 37: aes.network.v1.PublicIp.labels:type_name -> aes.network.v1.PublicIp.LabelsEntry
-	117, // 38: aes.network.v1.PublicIp.annotations:type_name -> aes.network.v1.PublicIp.AnnotationsEntry
-	67,  // 39: aes.network.v1.PublicIp.binding:type_name -> aes.network.v1.PublicIpBinding
-	0,   // 40: aes.network.v1.PublicIp.usage_type:type_name -> aes.network.v1.PublicIpUsageType
-	1,   // 41: aes.network.v1.PublicIpBinding.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
-	66,  // 42: aes.network.v1.GetPublicIpResponse.public_ip:type_name -> aes.network.v1.PublicIp
-	0,   // 43: aes.network.v1.ListPublicIpsRequest.usage_type:type_name -> aes.network.v1.PublicIpUsageType
-	66,  // 44: aes.network.v1.ListPublicIpsResponse.public_ips:type_name -> aes.network.v1.PublicIp
-	118, // 45: aes.network.v1.ReservePublicIpRequest.labels:type_name -> aes.network.v1.ReservePublicIpRequest.LabelsEntry
-	119, // 46: aes.network.v1.ReservePublicIpRequest.annotations:type_name -> aes.network.v1.ReservePublicIpRequest.AnnotationsEntry
-	66,  // 47: aes.network.v1.ReservePublicIpResponse.public_ip:type_name -> aes.network.v1.PublicIp
-	65,  // 48: aes.network.v1.FirewallRule.ports:type_name -> aes.network.v1.PortMapping
-	120, // 49: aes.network.v1.FirewallRule.labels:type_name -> aes.network.v1.FirewallRule.LabelsEntry
-	121, // 50: aes.network.v1.FirewallRule.annotations:type_name -> aes.network.v1.FirewallRule.AnnotationsEntry
-	65,  // 51: aes.network.v1.CreateFirewallRuleRequest.ports:type_name -> aes.network.v1.PortMapping
-	122, // 52: aes.network.v1.CreateFirewallRuleRequest.labels:type_name -> aes.network.v1.CreateFirewallRuleRequest.LabelsEntry
-	123, // 53: aes.network.v1.CreateFirewallRuleRequest.annotations:type_name -> aes.network.v1.CreateFirewallRuleRequest.AnnotationsEntry
-	80,  // 54: aes.network.v1.CreateFirewallRuleResponse.rule:type_name -> aes.network.v1.FirewallRule
-	80,  // 55: aes.network.v1.ListFirewallRulesResponse.firewall_rules:type_name -> aes.network.v1.FirewallRule
-	88,  // 56: aes.network.v1.SecurityGroup.rules:type_name -> aes.network.v1.SecurityGroupRule
-	124, // 57: aes.network.v1.SecurityGroup.labels:type_name -> aes.network.v1.SecurityGroup.LabelsEntry
-	125, // 58: aes.network.v1.SecurityGroup.annotations:type_name -> aes.network.v1.SecurityGroup.AnnotationsEntry
-	88,  // 59: aes.network.v1.CreateSecurityGroupRequest.rules:type_name -> aes.network.v1.SecurityGroupRule
-	126, // 60: aes.network.v1.CreateSecurityGroupRequest.labels:type_name -> aes.network.v1.CreateSecurityGroupRequest.LabelsEntry
-	127, // 61: aes.network.v1.CreateSecurityGroupRequest.annotations:type_name -> aes.network.v1.CreateSecurityGroupRequest.AnnotationsEntry
-	87,  // 62: aes.network.v1.CreateSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	87,  // 63: aes.network.v1.GetSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	87,  // 64: aes.network.v1.ListSecurityGroupsResponse.security_groups:type_name -> aes.network.v1.SecurityGroup
-	88,  // 65: aes.network.v1.UpdateSecurityGroupRequest.rules:type_name -> aes.network.v1.SecurityGroupRule
-	87,  // 66: aes.network.v1.UpdateSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	87,  // 67: aes.network.v1.AddVmToSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	87,  // 68: aes.network.v1.RemoveVmFromSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
-	1,   // 69: aes.network.v1.VmPublicIpv4.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
-	2,   // 70: aes.network.v1.VmPublicIpv4.guest_status:type_name -> aes.network.v1.VmPublicIpv4GuestStatus
-	103, // 71: aes.network.v1.GetVmPublicAccessResponse.ipv4:type_name -> aes.network.v1.VmPublicIpv4
-	103, // 72: aes.network.v1.AddVmPublicIpv4Response.address:type_name -> aes.network.v1.VmPublicIpv4
-	1,   // 73: aes.network.v1.UpdateVmPublicIpv4Request.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
-	10,  // 74: aes.network.v1.NetworkService.ListVpcs:input_type -> aes.network.v1.ListVpcsRequest
-	12,  // 75: aes.network.v1.NetworkService.GetVpc:input_type -> aes.network.v1.GetVpcRequest
-	14,  // 76: aes.network.v1.NetworkService.ListVpcSubnets:input_type -> aes.network.v1.ListVpcSubnetsRequest
-	16,  // 77: aes.network.v1.NetworkService.GetVpcSubnet:input_type -> aes.network.v1.GetVpcSubnetRequest
-	6,   // 78: aes.network.v1.NetworkService.CreateVpc:input_type -> aes.network.v1.CreateVpcRequest
-	8,   // 79: aes.network.v1.NetworkService.CreateVpcSubnet:input_type -> aes.network.v1.CreateVpcSubnetRequest
-	18,  // 80: aes.network.v1.NetworkService.UpdateVpc:input_type -> aes.network.v1.UpdateVpcRequest
-	20,  // 81: aes.network.v1.NetworkService.UpdateVpcSubnet:input_type -> aes.network.v1.UpdateVpcSubnetRequest
-	22,  // 82: aes.network.v1.NetworkService.DeleteVpc:input_type -> aes.network.v1.DeleteVpcRequest
-	24,  // 83: aes.network.v1.NetworkService.DeleteVpcSubnet:input_type -> aes.network.v1.DeleteVpcSubnetRequest
-	57,  // 84: aes.network.v1.NetworkService.AttachVpcSubnet:input_type -> aes.network.v1.AttachVpcSubnetRequest
-	59,  // 85: aes.network.v1.NetworkService.DetachVpcDatacenter:input_type -> aes.network.v1.DetachVpcDatacenterRequest
-	61,  // 86: aes.network.v1.NetworkService.CreateNetwork:input_type -> aes.network.v1.CreateNetworkRequest
-	63,  // 87: aes.network.v1.NetworkService.ListNetworks:input_type -> aes.network.v1.ListNetworksRequest
-	81,  // 88: aes.network.v1.NetworkService.CreateFirewallRule:input_type -> aes.network.v1.CreateFirewallRuleRequest
-	83,  // 89: aes.network.v1.NetworkService.ListFirewallRules:input_type -> aes.network.v1.ListFirewallRulesRequest
-	85,  // 90: aes.network.v1.NetworkService.DeleteFirewallRule:input_type -> aes.network.v1.DeleteFirewallRuleRequest
-	52,  // 91: aes.network.v1.NetworkService.GetVmInternetPolicy:input_type -> aes.network.v1.GetVmInternetPolicyRequest
-	54,  // 92: aes.network.v1.NetworkService.UpdateVmInternetPolicy:input_type -> aes.network.v1.UpdateVmInternetPolicyRequest
-	104, // 93: aes.network.v1.NetworkService.GetVmPublicAccess:input_type -> aes.network.v1.GetVmPublicAccessRequest
-	106, // 94: aes.network.v1.NetworkService.AddVmPublicIpv4:input_type -> aes.network.v1.AddVmPublicIpv4Request
-	108, // 95: aes.network.v1.NetworkService.RemoveVmPublicIpv4:input_type -> aes.network.v1.RemoveVmPublicIpv4Request
-	110, // 96: aes.network.v1.NetworkService.UpdateVmPublicIpv4:input_type -> aes.network.v1.UpdateVmPublicIpv4Request
-	31,  // 97: aes.network.v1.NetworkService.GetVmNetworkInterfaces:input_type -> aes.network.v1.GetVmNetworkInterfacesRequest
-	33,  // 98: aes.network.v1.NetworkService.AddVmIpv4Alias:input_type -> aes.network.v1.AddVmIpv4AliasRequest
-	26,  // 99: aes.network.v1.NetworkService.RemoveVmIpv4Alias:input_type -> aes.network.v1.RemoveVmIpv4AliasRequest
-	35,  // 100: aes.network.v1.NetworkService.SetVmDefaultPublicIp:input_type -> aes.network.v1.SetVmDefaultPublicIpRequest
-	68,  // 101: aes.network.v1.NetworkService.GetPublicIp:input_type -> aes.network.v1.GetPublicIpRequest
-	70,  // 102: aes.network.v1.NetworkService.ListPublicIps:input_type -> aes.network.v1.ListPublicIpsRequest
-	72,  // 103: aes.network.v1.NetworkService.ReservePublicIp:input_type -> aes.network.v1.ReservePublicIpRequest
-	74,  // 104: aes.network.v1.NetworkService.AttachPublicIp:input_type -> aes.network.v1.AttachPublicIpRequest
-	76,  // 105: aes.network.v1.NetworkService.DetachPublicIp:input_type -> aes.network.v1.DetachPublicIpRequest
-	78,  // 106: aes.network.v1.NetworkService.ReleasePublicIp:input_type -> aes.network.v1.ReleasePublicIpRequest
-	41,  // 107: aes.network.v1.NetworkService.CreateLoadBalancer:input_type -> aes.network.v1.CreateLoadBalancerRequest
-	43,  // 108: aes.network.v1.NetworkService.GetLoadBalancer:input_type -> aes.network.v1.GetLoadBalancerRequest
-	45,  // 109: aes.network.v1.NetworkService.ListLoadBalancers:input_type -> aes.network.v1.ListLoadBalancersRequest
-	47,  // 110: aes.network.v1.NetworkService.UpdateLoadBalancer:input_type -> aes.network.v1.UpdateLoadBalancerRequest
-	49,  // 111: aes.network.v1.NetworkService.DeleteLoadBalancer:input_type -> aes.network.v1.DeleteLoadBalancerRequest
-	89,  // 112: aes.network.v1.NetworkService.CreateSecurityGroup:input_type -> aes.network.v1.CreateSecurityGroupRequest
-	91,  // 113: aes.network.v1.NetworkService.GetSecurityGroup:input_type -> aes.network.v1.GetSecurityGroupRequest
-	93,  // 114: aes.network.v1.NetworkService.ListSecurityGroups:input_type -> aes.network.v1.ListSecurityGroupsRequest
-	95,  // 115: aes.network.v1.NetworkService.UpdateSecurityGroup:input_type -> aes.network.v1.UpdateSecurityGroupRequest
-	97,  // 116: aes.network.v1.NetworkService.DeleteSecurityGroup:input_type -> aes.network.v1.DeleteSecurityGroupRequest
-	99,  // 117: aes.network.v1.NetworkService.AddVmToSecurityGroup:input_type -> aes.network.v1.AddVmToSecurityGroupRequest
-	101, // 118: aes.network.v1.NetworkService.RemoveVmFromSecurityGroup:input_type -> aes.network.v1.RemoveVmFromSecurityGroupRequest
-	11,  // 119: aes.network.v1.NetworkService.ListVpcs:output_type -> aes.network.v1.ListVpcsResponse
-	13,  // 120: aes.network.v1.NetworkService.GetVpc:output_type -> aes.network.v1.GetVpcResponse
-	15,  // 121: aes.network.v1.NetworkService.ListVpcSubnets:output_type -> aes.network.v1.ListVpcSubnetsResponse
-	17,  // 122: aes.network.v1.NetworkService.GetVpcSubnet:output_type -> aes.network.v1.GetVpcSubnetResponse
-	7,   // 123: aes.network.v1.NetworkService.CreateVpc:output_type -> aes.network.v1.CreateVpcResponse
-	9,   // 124: aes.network.v1.NetworkService.CreateVpcSubnet:output_type -> aes.network.v1.CreateVpcSubnetResponse
-	19,  // 125: aes.network.v1.NetworkService.UpdateVpc:output_type -> aes.network.v1.UpdateVpcResponse
-	21,  // 126: aes.network.v1.NetworkService.UpdateVpcSubnet:output_type -> aes.network.v1.UpdateVpcSubnetResponse
-	23,  // 127: aes.network.v1.NetworkService.DeleteVpc:output_type -> aes.network.v1.DeleteVpcResponse
-	25,  // 128: aes.network.v1.NetworkService.DeleteVpcSubnet:output_type -> aes.network.v1.DeleteVpcSubnetResponse
-	58,  // 129: aes.network.v1.NetworkService.AttachVpcSubnet:output_type -> aes.network.v1.AttachVpcSubnetResponse
-	60,  // 130: aes.network.v1.NetworkService.DetachVpcDatacenter:output_type -> aes.network.v1.DetachVpcDatacenterResponse
-	62,  // 131: aes.network.v1.NetworkService.CreateNetwork:output_type -> aes.network.v1.CreateNetworkResponse
-	64,  // 132: aes.network.v1.NetworkService.ListNetworks:output_type -> aes.network.v1.ListNetworksResponse
-	82,  // 133: aes.network.v1.NetworkService.CreateFirewallRule:output_type -> aes.network.v1.CreateFirewallRuleResponse
-	84,  // 134: aes.network.v1.NetworkService.ListFirewallRules:output_type -> aes.network.v1.ListFirewallRulesResponse
-	86,  // 135: aes.network.v1.NetworkService.DeleteFirewallRule:output_type -> aes.network.v1.DeleteFirewallRuleResponse
-	53,  // 136: aes.network.v1.NetworkService.GetVmInternetPolicy:output_type -> aes.network.v1.GetVmInternetPolicyResponse
-	55,  // 137: aes.network.v1.NetworkService.UpdateVmInternetPolicy:output_type -> aes.network.v1.UpdateVmInternetPolicyResponse
-	105, // 138: aes.network.v1.NetworkService.GetVmPublicAccess:output_type -> aes.network.v1.GetVmPublicAccessResponse
-	107, // 139: aes.network.v1.NetworkService.AddVmPublicIpv4:output_type -> aes.network.v1.AddVmPublicIpv4Response
-	109, // 140: aes.network.v1.NetworkService.RemoveVmPublicIpv4:output_type -> aes.network.v1.RemoveVmPublicIpv4Response
-	111, // 141: aes.network.v1.NetworkService.UpdateVmPublicIpv4:output_type -> aes.network.v1.UpdateVmPublicIpv4Response
-	32,  // 142: aes.network.v1.NetworkService.GetVmNetworkInterfaces:output_type -> aes.network.v1.GetVmNetworkInterfacesResponse
-	34,  // 143: aes.network.v1.NetworkService.AddVmIpv4Alias:output_type -> aes.network.v1.AddVmIpv4AliasResponse
-	27,  // 144: aes.network.v1.NetworkService.RemoveVmIpv4Alias:output_type -> aes.network.v1.RemoveVmIpv4AliasResponse
-	36,  // 145: aes.network.v1.NetworkService.SetVmDefaultPublicIp:output_type -> aes.network.v1.SetVmDefaultPublicIpResponse
-	69,  // 146: aes.network.v1.NetworkService.GetPublicIp:output_type -> aes.network.v1.GetPublicIpResponse
-	71,  // 147: aes.network.v1.NetworkService.ListPublicIps:output_type -> aes.network.v1.ListPublicIpsResponse
-	73,  // 148: aes.network.v1.NetworkService.ReservePublicIp:output_type -> aes.network.v1.ReservePublicIpResponse
-	75,  // 149: aes.network.v1.NetworkService.AttachPublicIp:output_type -> aes.network.v1.AttachPublicIpResponse
-	77,  // 150: aes.network.v1.NetworkService.DetachPublicIp:output_type -> aes.network.v1.DetachPublicIpResponse
-	79,  // 151: aes.network.v1.NetworkService.ReleasePublicIp:output_type -> aes.network.v1.ReleasePublicIpResponse
-	42,  // 152: aes.network.v1.NetworkService.CreateLoadBalancer:output_type -> aes.network.v1.CreateLoadBalancerResponse
-	44,  // 153: aes.network.v1.NetworkService.GetLoadBalancer:output_type -> aes.network.v1.GetLoadBalancerResponse
-	46,  // 154: aes.network.v1.NetworkService.ListLoadBalancers:output_type -> aes.network.v1.ListLoadBalancersResponse
-	48,  // 155: aes.network.v1.NetworkService.UpdateLoadBalancer:output_type -> aes.network.v1.UpdateLoadBalancerResponse
-	50,  // 156: aes.network.v1.NetworkService.DeleteLoadBalancer:output_type -> aes.network.v1.DeleteLoadBalancerResponse
-	90,  // 157: aes.network.v1.NetworkService.CreateSecurityGroup:output_type -> aes.network.v1.CreateSecurityGroupResponse
-	92,  // 158: aes.network.v1.NetworkService.GetSecurityGroup:output_type -> aes.network.v1.GetSecurityGroupResponse
-	94,  // 159: aes.network.v1.NetworkService.ListSecurityGroups:output_type -> aes.network.v1.ListSecurityGroupsResponse
-	96,  // 160: aes.network.v1.NetworkService.UpdateSecurityGroup:output_type -> aes.network.v1.UpdateSecurityGroupResponse
-	98,  // 161: aes.network.v1.NetworkService.DeleteSecurityGroup:output_type -> aes.network.v1.DeleteSecurityGroupResponse
-	100, // 162: aes.network.v1.NetworkService.AddVmToSecurityGroup:output_type -> aes.network.v1.AddVmToSecurityGroupResponse
-	102, // 163: aes.network.v1.NetworkService.RemoveVmFromSecurityGroup:output_type -> aes.network.v1.RemoveVmFromSecurityGroupResponse
-	119, // [119:164] is the sub-list for method output_type
-	74,  // [74:119] is the sub-list for method input_type
-	74,  // [74:74] is the sub-list for extension type_name
-	74,  // [74:74] is the sub-list for extension extendee
-	0,   // [0:74] is the sub-list for field type_name
+	31,  // 13: aes.network.v1.VmNetworkInterface.reconciliation:type_name -> aes.network.v1.VpcNetworkReconciliationStatus
+	30,  // 14: aes.network.v1.VmNetworkInterface.guest_config:type_name -> aes.network.v1.VmGuestNetworkConfig
+	129, // 15: aes.network.v1.VpcNetworkReconciliationStatus.report_time:type_name -> google.protobuf.Timestamp
+	29,  // 16: aes.network.v1.GetVmNetworkInterfacesResponse.interfaces:type_name -> aes.network.v1.VmNetworkInterface
+	38,  // 17: aes.network.v1.LoadBalancerListener.health_check:type_name -> aes.network.v1.LoadBalancerHealthCheck
+	39,  // 18: aes.network.v1.LoadBalancer.listeners:type_name -> aes.network.v1.LoadBalancerListener
+	31,  // 19: aes.network.v1.LoadBalancer.reconciliation:type_name -> aes.network.v1.VpcNetworkReconciliationStatus
+	41,  // 20: aes.network.v1.LoadBalancer.backend_health:type_name -> aes.network.v1.LoadBalancerBackendHealth
+	129, // 21: aes.network.v1.LoadBalancer.health_report_time:type_name -> google.protobuf.Timestamp
+	129, // 22: aes.network.v1.LoadBalancerBackendHealth.last_check_time:type_name -> google.protobuf.Timestamp
+	129, // 23: aes.network.v1.LoadBalancerBackendHealth.valid_until:type_name -> google.protobuf.Timestamp
+	39,  // 24: aes.network.v1.CreateLoadBalancerRequest.listeners:type_name -> aes.network.v1.LoadBalancerListener
+	40,  // 25: aes.network.v1.CreateLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
+	40,  // 26: aes.network.v1.GetLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
+	40,  // 27: aes.network.v1.ListLoadBalancersResponse.load_balancers:type_name -> aes.network.v1.LoadBalancer
+	39,  // 28: aes.network.v1.UpdateLoadBalancerRequest.listeners:type_name -> aes.network.v1.LoadBalancerListener
+	40,  // 29: aes.network.v1.UpdateLoadBalancerResponse.load_balancer:type_name -> aes.network.v1.LoadBalancer
+	52,  // 30: aes.network.v1.GetVmInternetPolicyResponse.policy:type_name -> aes.network.v1.VmInternetPolicy
+	113, // 31: aes.network.v1.Network.labels:type_name -> aes.network.v1.Network.LabelsEntry
+	114, // 32: aes.network.v1.Network.annotations:type_name -> aes.network.v1.Network.AnnotationsEntry
+	115, // 33: aes.network.v1.CreateNetworkRequest.labels:type_name -> aes.network.v1.CreateNetworkRequest.LabelsEntry
+	116, // 34: aes.network.v1.CreateNetworkRequest.annotations:type_name -> aes.network.v1.CreateNetworkRequest.AnnotationsEntry
+	57,  // 35: aes.network.v1.CreateNetworkResponse.network:type_name -> aes.network.v1.Network
+	57,  // 36: aes.network.v1.ListNetworksResponse.networks:type_name -> aes.network.v1.Network
+	66,  // 37: aes.network.v1.PublicIp.ports:type_name -> aes.network.v1.PortMapping
+	117, // 38: aes.network.v1.PublicIp.labels:type_name -> aes.network.v1.PublicIp.LabelsEntry
+	118, // 39: aes.network.v1.PublicIp.annotations:type_name -> aes.network.v1.PublicIp.AnnotationsEntry
+	68,  // 40: aes.network.v1.PublicIp.binding:type_name -> aes.network.v1.PublicIpBinding
+	0,   // 41: aes.network.v1.PublicIp.usage_type:type_name -> aes.network.v1.PublicIpUsageType
+	1,   // 42: aes.network.v1.PublicIpBinding.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
+	67,  // 43: aes.network.v1.GetPublicIpResponse.public_ip:type_name -> aes.network.v1.PublicIp
+	0,   // 44: aes.network.v1.ListPublicIpsRequest.usage_type:type_name -> aes.network.v1.PublicIpUsageType
+	67,  // 45: aes.network.v1.ListPublicIpsResponse.public_ips:type_name -> aes.network.v1.PublicIp
+	119, // 46: aes.network.v1.ReservePublicIpRequest.labels:type_name -> aes.network.v1.ReservePublicIpRequest.LabelsEntry
+	120, // 47: aes.network.v1.ReservePublicIpRequest.annotations:type_name -> aes.network.v1.ReservePublicIpRequest.AnnotationsEntry
+	67,  // 48: aes.network.v1.ReservePublicIpResponse.public_ip:type_name -> aes.network.v1.PublicIp
+	66,  // 49: aes.network.v1.FirewallRule.ports:type_name -> aes.network.v1.PortMapping
+	121, // 50: aes.network.v1.FirewallRule.labels:type_name -> aes.network.v1.FirewallRule.LabelsEntry
+	122, // 51: aes.network.v1.FirewallRule.annotations:type_name -> aes.network.v1.FirewallRule.AnnotationsEntry
+	66,  // 52: aes.network.v1.CreateFirewallRuleRequest.ports:type_name -> aes.network.v1.PortMapping
+	123, // 53: aes.network.v1.CreateFirewallRuleRequest.labels:type_name -> aes.network.v1.CreateFirewallRuleRequest.LabelsEntry
+	124, // 54: aes.network.v1.CreateFirewallRuleRequest.annotations:type_name -> aes.network.v1.CreateFirewallRuleRequest.AnnotationsEntry
+	81,  // 55: aes.network.v1.CreateFirewallRuleResponse.rule:type_name -> aes.network.v1.FirewallRule
+	81,  // 56: aes.network.v1.ListFirewallRulesResponse.firewall_rules:type_name -> aes.network.v1.FirewallRule
+	89,  // 57: aes.network.v1.SecurityGroup.rules:type_name -> aes.network.v1.SecurityGroupRule
+	125, // 58: aes.network.v1.SecurityGroup.labels:type_name -> aes.network.v1.SecurityGroup.LabelsEntry
+	126, // 59: aes.network.v1.SecurityGroup.annotations:type_name -> aes.network.v1.SecurityGroup.AnnotationsEntry
+	89,  // 60: aes.network.v1.CreateSecurityGroupRequest.rules:type_name -> aes.network.v1.SecurityGroupRule
+	127, // 61: aes.network.v1.CreateSecurityGroupRequest.labels:type_name -> aes.network.v1.CreateSecurityGroupRequest.LabelsEntry
+	128, // 62: aes.network.v1.CreateSecurityGroupRequest.annotations:type_name -> aes.network.v1.CreateSecurityGroupRequest.AnnotationsEntry
+	88,  // 63: aes.network.v1.CreateSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	88,  // 64: aes.network.v1.GetSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	88,  // 65: aes.network.v1.ListSecurityGroupsResponse.security_groups:type_name -> aes.network.v1.SecurityGroup
+	89,  // 66: aes.network.v1.UpdateSecurityGroupRequest.rules:type_name -> aes.network.v1.SecurityGroupRule
+	88,  // 67: aes.network.v1.UpdateSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	88,  // 68: aes.network.v1.AddVmToSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	88,  // 69: aes.network.v1.RemoveVmFromSecurityGroupResponse.security_group:type_name -> aes.network.v1.SecurityGroup
+	1,   // 70: aes.network.v1.VmPublicIpv4.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
+	2,   // 71: aes.network.v1.VmPublicIpv4.guest_status:type_name -> aes.network.v1.VmPublicIpv4GuestStatus
+	104, // 72: aes.network.v1.GetVmPublicAccessResponse.ipv4:type_name -> aes.network.v1.VmPublicIpv4
+	104, // 73: aes.network.v1.AddVmPublicIpv4Response.address:type_name -> aes.network.v1.VmPublicIpv4
+	1,   // 74: aes.network.v1.UpdateVmPublicIpv4Request.mode:type_name -> aes.network.v1.VmPublicIpv4Mode
+	10,  // 75: aes.network.v1.NetworkService.ListVpcs:input_type -> aes.network.v1.ListVpcsRequest
+	12,  // 76: aes.network.v1.NetworkService.GetVpc:input_type -> aes.network.v1.GetVpcRequest
+	14,  // 77: aes.network.v1.NetworkService.ListVpcSubnets:input_type -> aes.network.v1.ListVpcSubnetsRequest
+	16,  // 78: aes.network.v1.NetworkService.GetVpcSubnet:input_type -> aes.network.v1.GetVpcSubnetRequest
+	6,   // 79: aes.network.v1.NetworkService.CreateVpc:input_type -> aes.network.v1.CreateVpcRequest
+	8,   // 80: aes.network.v1.NetworkService.CreateVpcSubnet:input_type -> aes.network.v1.CreateVpcSubnetRequest
+	18,  // 81: aes.network.v1.NetworkService.UpdateVpc:input_type -> aes.network.v1.UpdateVpcRequest
+	20,  // 82: aes.network.v1.NetworkService.UpdateVpcSubnet:input_type -> aes.network.v1.UpdateVpcSubnetRequest
+	22,  // 83: aes.network.v1.NetworkService.DeleteVpc:input_type -> aes.network.v1.DeleteVpcRequest
+	24,  // 84: aes.network.v1.NetworkService.DeleteVpcSubnet:input_type -> aes.network.v1.DeleteVpcSubnetRequest
+	58,  // 85: aes.network.v1.NetworkService.AttachVpcSubnet:input_type -> aes.network.v1.AttachVpcSubnetRequest
+	60,  // 86: aes.network.v1.NetworkService.DetachVpcDatacenter:input_type -> aes.network.v1.DetachVpcDatacenterRequest
+	62,  // 87: aes.network.v1.NetworkService.CreateNetwork:input_type -> aes.network.v1.CreateNetworkRequest
+	64,  // 88: aes.network.v1.NetworkService.ListNetworks:input_type -> aes.network.v1.ListNetworksRequest
+	82,  // 89: aes.network.v1.NetworkService.CreateFirewallRule:input_type -> aes.network.v1.CreateFirewallRuleRequest
+	84,  // 90: aes.network.v1.NetworkService.ListFirewallRules:input_type -> aes.network.v1.ListFirewallRulesRequest
+	86,  // 91: aes.network.v1.NetworkService.DeleteFirewallRule:input_type -> aes.network.v1.DeleteFirewallRuleRequest
+	53,  // 92: aes.network.v1.NetworkService.GetVmInternetPolicy:input_type -> aes.network.v1.GetVmInternetPolicyRequest
+	55,  // 93: aes.network.v1.NetworkService.UpdateVmInternetPolicy:input_type -> aes.network.v1.UpdateVmInternetPolicyRequest
+	105, // 94: aes.network.v1.NetworkService.GetVmPublicAccess:input_type -> aes.network.v1.GetVmPublicAccessRequest
+	107, // 95: aes.network.v1.NetworkService.AddVmPublicIpv4:input_type -> aes.network.v1.AddVmPublicIpv4Request
+	109, // 96: aes.network.v1.NetworkService.RemoveVmPublicIpv4:input_type -> aes.network.v1.RemoveVmPublicIpv4Request
+	111, // 97: aes.network.v1.NetworkService.UpdateVmPublicIpv4:input_type -> aes.network.v1.UpdateVmPublicIpv4Request
+	32,  // 98: aes.network.v1.NetworkService.GetVmNetworkInterfaces:input_type -> aes.network.v1.GetVmNetworkInterfacesRequest
+	34,  // 99: aes.network.v1.NetworkService.AddVmIpv4Alias:input_type -> aes.network.v1.AddVmIpv4AliasRequest
+	26,  // 100: aes.network.v1.NetworkService.RemoveVmIpv4Alias:input_type -> aes.network.v1.RemoveVmIpv4AliasRequest
+	36,  // 101: aes.network.v1.NetworkService.SetVmDefaultPublicIp:input_type -> aes.network.v1.SetVmDefaultPublicIpRequest
+	69,  // 102: aes.network.v1.NetworkService.GetPublicIp:input_type -> aes.network.v1.GetPublicIpRequest
+	71,  // 103: aes.network.v1.NetworkService.ListPublicIps:input_type -> aes.network.v1.ListPublicIpsRequest
+	73,  // 104: aes.network.v1.NetworkService.ReservePublicIp:input_type -> aes.network.v1.ReservePublicIpRequest
+	75,  // 105: aes.network.v1.NetworkService.AttachPublicIp:input_type -> aes.network.v1.AttachPublicIpRequest
+	77,  // 106: aes.network.v1.NetworkService.DetachPublicIp:input_type -> aes.network.v1.DetachPublicIpRequest
+	79,  // 107: aes.network.v1.NetworkService.ReleasePublicIp:input_type -> aes.network.v1.ReleasePublicIpRequest
+	42,  // 108: aes.network.v1.NetworkService.CreateLoadBalancer:input_type -> aes.network.v1.CreateLoadBalancerRequest
+	44,  // 109: aes.network.v1.NetworkService.GetLoadBalancer:input_type -> aes.network.v1.GetLoadBalancerRequest
+	46,  // 110: aes.network.v1.NetworkService.ListLoadBalancers:input_type -> aes.network.v1.ListLoadBalancersRequest
+	48,  // 111: aes.network.v1.NetworkService.UpdateLoadBalancer:input_type -> aes.network.v1.UpdateLoadBalancerRequest
+	50,  // 112: aes.network.v1.NetworkService.DeleteLoadBalancer:input_type -> aes.network.v1.DeleteLoadBalancerRequest
+	90,  // 113: aes.network.v1.NetworkService.CreateSecurityGroup:input_type -> aes.network.v1.CreateSecurityGroupRequest
+	92,  // 114: aes.network.v1.NetworkService.GetSecurityGroup:input_type -> aes.network.v1.GetSecurityGroupRequest
+	94,  // 115: aes.network.v1.NetworkService.ListSecurityGroups:input_type -> aes.network.v1.ListSecurityGroupsRequest
+	96,  // 116: aes.network.v1.NetworkService.UpdateSecurityGroup:input_type -> aes.network.v1.UpdateSecurityGroupRequest
+	98,  // 117: aes.network.v1.NetworkService.DeleteSecurityGroup:input_type -> aes.network.v1.DeleteSecurityGroupRequest
+	100, // 118: aes.network.v1.NetworkService.AddVmToSecurityGroup:input_type -> aes.network.v1.AddVmToSecurityGroupRequest
+	102, // 119: aes.network.v1.NetworkService.RemoveVmFromSecurityGroup:input_type -> aes.network.v1.RemoveVmFromSecurityGroupRequest
+	11,  // 120: aes.network.v1.NetworkService.ListVpcs:output_type -> aes.network.v1.ListVpcsResponse
+	13,  // 121: aes.network.v1.NetworkService.GetVpc:output_type -> aes.network.v1.GetVpcResponse
+	15,  // 122: aes.network.v1.NetworkService.ListVpcSubnets:output_type -> aes.network.v1.ListVpcSubnetsResponse
+	17,  // 123: aes.network.v1.NetworkService.GetVpcSubnet:output_type -> aes.network.v1.GetVpcSubnetResponse
+	7,   // 124: aes.network.v1.NetworkService.CreateVpc:output_type -> aes.network.v1.CreateVpcResponse
+	9,   // 125: aes.network.v1.NetworkService.CreateVpcSubnet:output_type -> aes.network.v1.CreateVpcSubnetResponse
+	19,  // 126: aes.network.v1.NetworkService.UpdateVpc:output_type -> aes.network.v1.UpdateVpcResponse
+	21,  // 127: aes.network.v1.NetworkService.UpdateVpcSubnet:output_type -> aes.network.v1.UpdateVpcSubnetResponse
+	23,  // 128: aes.network.v1.NetworkService.DeleteVpc:output_type -> aes.network.v1.DeleteVpcResponse
+	25,  // 129: aes.network.v1.NetworkService.DeleteVpcSubnet:output_type -> aes.network.v1.DeleteVpcSubnetResponse
+	59,  // 130: aes.network.v1.NetworkService.AttachVpcSubnet:output_type -> aes.network.v1.AttachVpcSubnetResponse
+	61,  // 131: aes.network.v1.NetworkService.DetachVpcDatacenter:output_type -> aes.network.v1.DetachVpcDatacenterResponse
+	63,  // 132: aes.network.v1.NetworkService.CreateNetwork:output_type -> aes.network.v1.CreateNetworkResponse
+	65,  // 133: aes.network.v1.NetworkService.ListNetworks:output_type -> aes.network.v1.ListNetworksResponse
+	83,  // 134: aes.network.v1.NetworkService.CreateFirewallRule:output_type -> aes.network.v1.CreateFirewallRuleResponse
+	85,  // 135: aes.network.v1.NetworkService.ListFirewallRules:output_type -> aes.network.v1.ListFirewallRulesResponse
+	87,  // 136: aes.network.v1.NetworkService.DeleteFirewallRule:output_type -> aes.network.v1.DeleteFirewallRuleResponse
+	54,  // 137: aes.network.v1.NetworkService.GetVmInternetPolicy:output_type -> aes.network.v1.GetVmInternetPolicyResponse
+	56,  // 138: aes.network.v1.NetworkService.UpdateVmInternetPolicy:output_type -> aes.network.v1.UpdateVmInternetPolicyResponse
+	106, // 139: aes.network.v1.NetworkService.GetVmPublicAccess:output_type -> aes.network.v1.GetVmPublicAccessResponse
+	108, // 140: aes.network.v1.NetworkService.AddVmPublicIpv4:output_type -> aes.network.v1.AddVmPublicIpv4Response
+	110, // 141: aes.network.v1.NetworkService.RemoveVmPublicIpv4:output_type -> aes.network.v1.RemoveVmPublicIpv4Response
+	112, // 142: aes.network.v1.NetworkService.UpdateVmPublicIpv4:output_type -> aes.network.v1.UpdateVmPublicIpv4Response
+	33,  // 143: aes.network.v1.NetworkService.GetVmNetworkInterfaces:output_type -> aes.network.v1.GetVmNetworkInterfacesResponse
+	35,  // 144: aes.network.v1.NetworkService.AddVmIpv4Alias:output_type -> aes.network.v1.AddVmIpv4AliasResponse
+	27,  // 145: aes.network.v1.NetworkService.RemoveVmIpv4Alias:output_type -> aes.network.v1.RemoveVmIpv4AliasResponse
+	37,  // 146: aes.network.v1.NetworkService.SetVmDefaultPublicIp:output_type -> aes.network.v1.SetVmDefaultPublicIpResponse
+	70,  // 147: aes.network.v1.NetworkService.GetPublicIp:output_type -> aes.network.v1.GetPublicIpResponse
+	72,  // 148: aes.network.v1.NetworkService.ListPublicIps:output_type -> aes.network.v1.ListPublicIpsResponse
+	74,  // 149: aes.network.v1.NetworkService.ReservePublicIp:output_type -> aes.network.v1.ReservePublicIpResponse
+	76,  // 150: aes.network.v1.NetworkService.AttachPublicIp:output_type -> aes.network.v1.AttachPublicIpResponse
+	78,  // 151: aes.network.v1.NetworkService.DetachPublicIp:output_type -> aes.network.v1.DetachPublicIpResponse
+	80,  // 152: aes.network.v1.NetworkService.ReleasePublicIp:output_type -> aes.network.v1.ReleasePublicIpResponse
+	43,  // 153: aes.network.v1.NetworkService.CreateLoadBalancer:output_type -> aes.network.v1.CreateLoadBalancerResponse
+	45,  // 154: aes.network.v1.NetworkService.GetLoadBalancer:output_type -> aes.network.v1.GetLoadBalancerResponse
+	47,  // 155: aes.network.v1.NetworkService.ListLoadBalancers:output_type -> aes.network.v1.ListLoadBalancersResponse
+	49,  // 156: aes.network.v1.NetworkService.UpdateLoadBalancer:output_type -> aes.network.v1.UpdateLoadBalancerResponse
+	51,  // 157: aes.network.v1.NetworkService.DeleteLoadBalancer:output_type -> aes.network.v1.DeleteLoadBalancerResponse
+	91,  // 158: aes.network.v1.NetworkService.CreateSecurityGroup:output_type -> aes.network.v1.CreateSecurityGroupResponse
+	93,  // 159: aes.network.v1.NetworkService.GetSecurityGroup:output_type -> aes.network.v1.GetSecurityGroupResponse
+	95,  // 160: aes.network.v1.NetworkService.ListSecurityGroups:output_type -> aes.network.v1.ListSecurityGroupsResponse
+	97,  // 161: aes.network.v1.NetworkService.UpdateSecurityGroup:output_type -> aes.network.v1.UpdateSecurityGroupResponse
+	99,  // 162: aes.network.v1.NetworkService.DeleteSecurityGroup:output_type -> aes.network.v1.DeleteSecurityGroupResponse
+	101, // 163: aes.network.v1.NetworkService.AddVmToSecurityGroup:output_type -> aes.network.v1.AddVmToSecurityGroupResponse
+	103, // 164: aes.network.v1.NetworkService.RemoveVmFromSecurityGroup:output_type -> aes.network.v1.RemoveVmFromSecurityGroupResponse
+	120, // [120:165] is the sub-list for method output_type
+	75,  // [75:120] is the sub-list for method input_type
+	75,  // [75:75] is the sub-list for extension type_name
+	75,  // [75:75] is the sub-list for extension extendee
+	0,   // [0:75] is the sub-list for field type_name
 }
 
 func init() { file_aes_network_v1_network_proto_init() }
@@ -9049,8 +9202,8 @@ func file_aes_network_v1_network_proto_init() {
 	if File_aes_network_v1_network_proto != nil {
 		return
 	}
-	file_aes_network_v1_network_proto_msgTypes[51].OneofWrappers = []any{}
-	file_aes_network_v1_network_proto_msgTypes[85].OneofWrappers = []any{
+	file_aes_network_v1_network_proto_msgTypes[52].OneofWrappers = []any{}
+	file_aes_network_v1_network_proto_msgTypes[86].OneofWrappers = []any{
 		(*SecurityGroupRule_Cidr)(nil),
 		(*SecurityGroupRule_SecurityGroup)(nil),
 	}
@@ -9060,7 +9213,7 @@ func file_aes_network_v1_network_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_network_v1_network_proto_rawDesc), len(file_aes_network_v1_network_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   125,
+			NumMessages:   126,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

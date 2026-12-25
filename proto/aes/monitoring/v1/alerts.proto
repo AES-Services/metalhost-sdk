@@ -37,8 +37,14 @@ message AlertRuleSpec {
   bool enabled = 9;
   int32 repeat_interval_seconds = 10;
   repeated string destination_names = 11;
-  // Optional exact observed dimensions; never arbitrary PromQL or regex.
+  // Optional exact observed dimensions; never arbitrary PromQL or regex. A rule
+  // for load balancers accepts listener_port.
   map<string, string> dimensions = 12;
+  // A rule is about VMs or about load balancers, by its metric. One for load
+  // balancers sets all_load_balancers or load_balancer_names (1 to 200 names in
+  // the project), and neither all_vms nor vm_names.
+  bool all_load_balancers = 13;
+  repeated string load_balancer_names = 14;
 }
 message AlertRule {
   string id = 1;
@@ -94,6 +100,8 @@ message AlertPreviewResource {
   int32 historical_firing_episodes = 6;
   int32 historical_evaluated_samples = 7;
   int32 historical_expected_samples = 8;
+  // Set instead of vm_name when the rule is about load balancers.
+  string load_balancer_name = 9;
 }
 message PreviewAlertRuleResponse {
   int32 matched_resource_count = 1;
@@ -174,6 +182,8 @@ message IncidentSnapshot {
   optional double value = 7;
   string datacenter_name = 8;
   int64 observed_at_unix = 9;
+  // The one listener that a rule for load balancers watches; empty for all.
+  string listener_port = 10;
 }
 message Incident {
   string id = 1;
@@ -195,6 +205,10 @@ message Incident {
   string evaluation_health = 15;
   // Current hostname only when the immutable resource still matches this incident.
   string vm_display_name = 16;
+  // Set instead of vm_name and vm_display_name when the incident is about a load
+  // balancer. The display name is the current one, or the ID when it has none.
+  string load_balancer_name = 17;
+  string load_balancer_display_name = 18;
 }
 message GetIncidentSummaryRequest { string project_name = 1; }
 message GetIncidentSummaryResponse {
@@ -227,6 +241,8 @@ message ListIncidentsRequest {
   string vm_name = 3;
   int32 page_size = 4;
   string page_token = 5;
+  // Empty for all. At most one of vm_name and load_balancer_name.
+  string load_balancer_name = 6;
 }
 message ListIncidentsResponse {
   repeated Incident incidents = 1;
@@ -263,6 +279,8 @@ message AlertInstance {
   string condition = 5;
   string incident_id = 6;
   int64 transition_time_unix = 7;
+  // Set instead of vm_name when the rule is about load balancers.
+  string load_balancer_name = 8;
 }
 message ListAlertInstancesRequest {
   string project_name = 1;

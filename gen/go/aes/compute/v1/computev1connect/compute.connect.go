@@ -42,6 +42,9 @@ const (
 	// ComputeServiceListVirtualMachinesProcedure is the fully-qualified name of the ComputeService's
 	// ListVirtualMachines RPC.
 	ComputeServiceListVirtualMachinesProcedure = "/aes.compute.v1.ComputeService/ListVirtualMachines"
+	// ComputeServiceListDeletedVirtualMachinesProcedure is the fully-qualified name of the
+	// ComputeService's ListDeletedVirtualMachines RPC.
+	ComputeServiceListDeletedVirtualMachinesProcedure = "/aes.compute.v1.ComputeService/ListDeletedVirtualMachines"
 	// ComputeServiceStartVirtualMachineProcedure is the fully-qualified name of the ComputeService's
 	// StartVirtualMachine RPC.
 	ComputeServiceStartVirtualMachineProcedure = "/aes.compute.v1.ComputeService/StartVirtualMachine"
@@ -66,6 +69,9 @@ const (
 	// ComputeServiceReimageVirtualMachineProcedure is the fully-qualified name of the ComputeService's
 	// ReimageVirtualMachine RPC.
 	ComputeServiceReimageVirtualMachineProcedure = "/aes.compute.v1.ComputeService/ReimageVirtualMachine"
+	// ComputeServiceEjectInstallMediaProcedure is the fully-qualified name of the ComputeService's
+	// EjectInstallMedia RPC.
+	ComputeServiceEjectInstallMediaProcedure = "/aes.compute.v1.ComputeService/EjectInstallMedia"
 	// ComputeServiceOpenConsoleProcedure is the fully-qualified name of the ComputeService's
 	// OpenConsole RPC.
 	ComputeServiceOpenConsoleProcedure = "/aes.compute.v1.ComputeService/OpenConsole"
@@ -105,17 +111,20 @@ type ComputeServiceClient interface {
 	CreateVirtualMachine(context.Context, *connect.Request[v1.CreateVirtualMachineRequest]) (*connect.Response[v1.CreateVirtualMachineResponse], error)
 	GetVirtualMachine(context.Context, *connect.Request[v1.GetVirtualMachineRequest]) (*connect.Response[v1.GetVirtualMachineResponse], error)
 	ListVirtualMachines(context.Context, *connect.Request[v1.ListVirtualMachinesRequest]) (*connect.Response[v1.ListVirtualMachinesResponse], error)
+	// ListDeletedVirtualMachines lists a project's deleted VMs, the last deleted first, with what
+	// is still known about each: its shape, public addresses, disks and spend.
+	ListDeletedVirtualMachines(context.Context, *connect.Request[v1.ListDeletedVirtualMachinesRequest]) (*connect.Response[v1.ListDeletedVirtualMachinesResponse], error)
 	// StartVirtualMachine starts a stopped VM. Idempotent on already-running VMs.
 	StartVirtualMachine(context.Context, *connect.Request[v1.StartVirtualMachineRequest]) (*connect.Response[v1.StartVirtualMachineResponse], error)
 	// StopVirtualMachine halts the VM (graceful shutdown). Disk is preserved.
 	StopVirtualMachine(context.Context, *connect.Request[v1.StopVirtualMachineRequest]) (*connect.Response[v1.StopVirtualMachineResponse], error)
 	// RestartVirtualMachine reboots the guest OS.
 	RestartVirtualMachine(context.Context, *connect.Request[v1.RestartVirtualMachineRequest]) (*connect.Response[v1.RestartVirtualMachineResponse], error)
-	// ResizeVirtualMachine changes the configurator shape (vcpus / ram_gib / cpu_class). CPU and
+	// ResizeVirtualMachine changes the vCPUs and the RAM of a VM. CPU and
 	// memory can't change on a running VM, so this is a stop → reshape → start sequence run as a
 	// long-running Operation; the response carries the Operation so the client returns immediately
-	// and polls. Brief downtime. Disks, networks, and IP addresses survive. A cpu_class change
-	// requires capacity for the new class in the datacenter, or the operation fails.
+	// and polls. Brief downtime. Disks, networks, and IP addresses survive. The CPU class can't
+	// change: back up the VM and restore the backup with the class you want.
 	ResizeVirtualMachine(context.Context, *connect.Request[v1.ResizeVirtualMachineRequest]) (*connect.Response[v1.ResizeVirtualMachineResponse], error)
 	// QuoteVirtualMachineResize prices a resize before it is applied. For a VM inside a monthly
 	// term, growing the shape is allowed (never shrinking) and the difference for the remaining
@@ -142,6 +151,13 @@ type ComputeServiceClient interface {
 	// → 26.04). Cheaper than create-new-and-migrate when the customer doesn't care about the
 	// existing disk contents.
 	ReimageVirtualMachine(context.Context, *connect.Request[v1.ReimageVirtualMachineRequest]) (*connect.Response[v1.ReimageVirtualMachineResponse], error)
+	// EjectInstallMedia takes the disc out of the CD-ROM drive of a VM that was created to install
+	// from an ISO, and removes it for good: it cannot be inserted again. The VM keeps running, or
+	// stays stopped, and keeps an empty drive. Until then backups, snapshot schedules and clones
+	// of the VM are refused. If the VM's operating system holds on to the disc, the operation
+	// fails; unmount the disc in the VM, or stop the VM, and eject again. Ejecting an empty drive
+	// succeeds. An Idempotency-Key header makes the call safe to repeat.
+	EjectInstallMedia(context.Context, *connect.Request[v1.EjectInstallMediaRequest]) (*connect.Response[v1.EjectInstallMediaResponse], error)
 	// OpenConsole returns a short-lived token + WebSocket URL the client uses to connect to the
 	// VM's serial or VNC console. The connection is proxied through the Metalhost endpoint.
 	OpenConsole(context.Context, *connect.Request[v1.OpenConsoleRequest]) (*connect.Response[v1.OpenConsoleResponse], error)
@@ -164,7 +180,7 @@ type ComputeServiceClient interface {
 	// CloneVirtualMachine creates a new VM whose BOOT disk is a copy of an existing VM's boot
 	// disk at the point of clone. Async, disk-first: snapshots the source boot disk, copies it,
 	// and provisions the new VM from the copy; returns an Operation the caller polls like a
-	// create. The new VM gets a fresh name +
+	// create. The new VM keeps the logins of the copied disk, and gets a fresh name +
 	// project-scoped resource ID. Custom firewall rules ARE copied; networks are NOT (clone is
 	// per-VM, not per-stack). Boot disk only — any attached DATA disks on the source are NOT
 	// cloned (tracked as a follow-on, mirrors CreateVirtualMachineFromBackup).
@@ -202,6 +218,12 @@ func NewComputeServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ComputeServiceListVirtualMachinesProcedure,
 			connect.WithSchema(computeServiceMethods.ByName("ListVirtualMachines")),
+			connect.WithClientOptions(opts...),
+		),
+		listDeletedVirtualMachines: connect.NewClient[v1.ListDeletedVirtualMachinesRequest, v1.ListDeletedVirtualMachinesResponse](
+			httpClient,
+			baseURL+ComputeServiceListDeletedVirtualMachinesProcedure,
+			connect.WithSchema(computeServiceMethods.ByName("ListDeletedVirtualMachines")),
 			connect.WithClientOptions(opts...),
 		),
 		startVirtualMachine: connect.NewClient[v1.StartVirtualMachineRequest, v1.StartVirtualMachineResponse](
@@ -250,6 +272,12 @@ func NewComputeServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ComputeServiceReimageVirtualMachineProcedure,
 			connect.WithSchema(computeServiceMethods.ByName("ReimageVirtualMachine")),
+			connect.WithClientOptions(opts...),
+		),
+		ejectInstallMedia: connect.NewClient[v1.EjectInstallMediaRequest, v1.EjectInstallMediaResponse](
+			httpClient,
+			baseURL+ComputeServiceEjectInstallMediaProcedure,
+			connect.WithSchema(computeServiceMethods.ByName("EjectInstallMedia")),
 			connect.WithClientOptions(opts...),
 		),
 		openConsole: connect.NewClient[v1.OpenConsoleRequest, v1.OpenConsoleResponse](
@@ -320,6 +348,7 @@ type computeServiceClient struct {
 	createVirtualMachine           *connect.Client[v1.CreateVirtualMachineRequest, v1.CreateVirtualMachineResponse]
 	getVirtualMachine              *connect.Client[v1.GetVirtualMachineRequest, v1.GetVirtualMachineResponse]
 	listVirtualMachines            *connect.Client[v1.ListVirtualMachinesRequest, v1.ListVirtualMachinesResponse]
+	listDeletedVirtualMachines     *connect.Client[v1.ListDeletedVirtualMachinesRequest, v1.ListDeletedVirtualMachinesResponse]
 	startVirtualMachine            *connect.Client[v1.StartVirtualMachineRequest, v1.StartVirtualMachineResponse]
 	stopVirtualMachine             *connect.Client[v1.StopVirtualMachineRequest, v1.StopVirtualMachineResponse]
 	restartVirtualMachine          *connect.Client[v1.RestartVirtualMachineRequest, v1.RestartVirtualMachineResponse]
@@ -328,6 +357,7 @@ type computeServiceClient struct {
 	setVMAutorenew                 *connect.Client[v1.SetVMAutorenewRequest, v1.SetVMAutorenewResponse]
 	renewVMNow                     *connect.Client[v1.RenewVMNowRequest, v1.RenewVMNowResponse]
 	reimageVirtualMachine          *connect.Client[v1.ReimageVirtualMachineRequest, v1.ReimageVirtualMachineResponse]
+	ejectInstallMedia              *connect.Client[v1.EjectInstallMediaRequest, v1.EjectInstallMediaResponse]
 	openConsole                    *connect.Client[v1.OpenConsoleRequest, v1.OpenConsoleResponse]
 	snapshotVirtualMachine         *connect.Client[v1.SnapshotVirtualMachineRequest, v1.SnapshotVirtualMachineResponse]
 	getVmSnapshot                  *connect.Client[v1.GetVmSnapshotRequest, v1.GetVmSnapshotResponse]
@@ -353,6 +383,11 @@ func (c *computeServiceClient) GetVirtualMachine(ctx context.Context, req *conne
 // ListVirtualMachines calls aes.compute.v1.ComputeService.ListVirtualMachines.
 func (c *computeServiceClient) ListVirtualMachines(ctx context.Context, req *connect.Request[v1.ListVirtualMachinesRequest]) (*connect.Response[v1.ListVirtualMachinesResponse], error) {
 	return c.listVirtualMachines.CallUnary(ctx, req)
+}
+
+// ListDeletedVirtualMachines calls aes.compute.v1.ComputeService.ListDeletedVirtualMachines.
+func (c *computeServiceClient) ListDeletedVirtualMachines(ctx context.Context, req *connect.Request[v1.ListDeletedVirtualMachinesRequest]) (*connect.Response[v1.ListDeletedVirtualMachinesResponse], error) {
+	return c.listDeletedVirtualMachines.CallUnary(ctx, req)
 }
 
 // StartVirtualMachine calls aes.compute.v1.ComputeService.StartVirtualMachine.
@@ -393,6 +428,11 @@ func (c *computeServiceClient) RenewVMNow(ctx context.Context, req *connect.Requ
 // ReimageVirtualMachine calls aes.compute.v1.ComputeService.ReimageVirtualMachine.
 func (c *computeServiceClient) ReimageVirtualMachine(ctx context.Context, req *connect.Request[v1.ReimageVirtualMachineRequest]) (*connect.Response[v1.ReimageVirtualMachineResponse], error) {
 	return c.reimageVirtualMachine.CallUnary(ctx, req)
+}
+
+// EjectInstallMedia calls aes.compute.v1.ComputeService.EjectInstallMedia.
+func (c *computeServiceClient) EjectInstallMedia(ctx context.Context, req *connect.Request[v1.EjectInstallMediaRequest]) (*connect.Response[v1.EjectInstallMediaResponse], error) {
+	return c.ejectInstallMedia.CallUnary(ctx, req)
 }
 
 // OpenConsole calls aes.compute.v1.ComputeService.OpenConsole.
@@ -453,17 +493,20 @@ type ComputeServiceHandler interface {
 	CreateVirtualMachine(context.Context, *connect.Request[v1.CreateVirtualMachineRequest]) (*connect.Response[v1.CreateVirtualMachineResponse], error)
 	GetVirtualMachine(context.Context, *connect.Request[v1.GetVirtualMachineRequest]) (*connect.Response[v1.GetVirtualMachineResponse], error)
 	ListVirtualMachines(context.Context, *connect.Request[v1.ListVirtualMachinesRequest]) (*connect.Response[v1.ListVirtualMachinesResponse], error)
+	// ListDeletedVirtualMachines lists a project's deleted VMs, the last deleted first, with what
+	// is still known about each: its shape, public addresses, disks and spend.
+	ListDeletedVirtualMachines(context.Context, *connect.Request[v1.ListDeletedVirtualMachinesRequest]) (*connect.Response[v1.ListDeletedVirtualMachinesResponse], error)
 	// StartVirtualMachine starts a stopped VM. Idempotent on already-running VMs.
 	StartVirtualMachine(context.Context, *connect.Request[v1.StartVirtualMachineRequest]) (*connect.Response[v1.StartVirtualMachineResponse], error)
 	// StopVirtualMachine halts the VM (graceful shutdown). Disk is preserved.
 	StopVirtualMachine(context.Context, *connect.Request[v1.StopVirtualMachineRequest]) (*connect.Response[v1.StopVirtualMachineResponse], error)
 	// RestartVirtualMachine reboots the guest OS.
 	RestartVirtualMachine(context.Context, *connect.Request[v1.RestartVirtualMachineRequest]) (*connect.Response[v1.RestartVirtualMachineResponse], error)
-	// ResizeVirtualMachine changes the configurator shape (vcpus / ram_gib / cpu_class). CPU and
+	// ResizeVirtualMachine changes the vCPUs and the RAM of a VM. CPU and
 	// memory can't change on a running VM, so this is a stop → reshape → start sequence run as a
 	// long-running Operation; the response carries the Operation so the client returns immediately
-	// and polls. Brief downtime. Disks, networks, and IP addresses survive. A cpu_class change
-	// requires capacity for the new class in the datacenter, or the operation fails.
+	// and polls. Brief downtime. Disks, networks, and IP addresses survive. The CPU class can't
+	// change: back up the VM and restore the backup with the class you want.
 	ResizeVirtualMachine(context.Context, *connect.Request[v1.ResizeVirtualMachineRequest]) (*connect.Response[v1.ResizeVirtualMachineResponse], error)
 	// QuoteVirtualMachineResize prices a resize before it is applied. For a VM inside a monthly
 	// term, growing the shape is allowed (never shrinking) and the difference for the remaining
@@ -490,6 +533,13 @@ type ComputeServiceHandler interface {
 	// → 26.04). Cheaper than create-new-and-migrate when the customer doesn't care about the
 	// existing disk contents.
 	ReimageVirtualMachine(context.Context, *connect.Request[v1.ReimageVirtualMachineRequest]) (*connect.Response[v1.ReimageVirtualMachineResponse], error)
+	// EjectInstallMedia takes the disc out of the CD-ROM drive of a VM that was created to install
+	// from an ISO, and removes it for good: it cannot be inserted again. The VM keeps running, or
+	// stays stopped, and keeps an empty drive. Until then backups, snapshot schedules and clones
+	// of the VM are refused. If the VM's operating system holds on to the disc, the operation
+	// fails; unmount the disc in the VM, or stop the VM, and eject again. Ejecting an empty drive
+	// succeeds. An Idempotency-Key header makes the call safe to repeat.
+	EjectInstallMedia(context.Context, *connect.Request[v1.EjectInstallMediaRequest]) (*connect.Response[v1.EjectInstallMediaResponse], error)
 	// OpenConsole returns a short-lived token + WebSocket URL the client uses to connect to the
 	// VM's serial or VNC console. The connection is proxied through the Metalhost endpoint.
 	OpenConsole(context.Context, *connect.Request[v1.OpenConsoleRequest]) (*connect.Response[v1.OpenConsoleResponse], error)
@@ -512,7 +562,7 @@ type ComputeServiceHandler interface {
 	// CloneVirtualMachine creates a new VM whose BOOT disk is a copy of an existing VM's boot
 	// disk at the point of clone. Async, disk-first: snapshots the source boot disk, copies it,
 	// and provisions the new VM from the copy; returns an Operation the caller polls like a
-	// create. The new VM gets a fresh name +
+	// create. The new VM keeps the logins of the copied disk, and gets a fresh name +
 	// project-scoped resource ID. Custom firewall rules ARE copied; networks are NOT (clone is
 	// per-VM, not per-stack). Boot disk only — any attached DATA disks on the source are NOT
 	// cloned (tracked as a follow-on, mirrors CreateVirtualMachineFromBackup).
@@ -546,6 +596,12 @@ func NewComputeServiceHandler(svc ComputeServiceHandler, opts ...connect.Handler
 		ComputeServiceListVirtualMachinesProcedure,
 		svc.ListVirtualMachines,
 		connect.WithSchema(computeServiceMethods.ByName("ListVirtualMachines")),
+		connect.WithHandlerOptions(opts...),
+	)
+	computeServiceListDeletedVirtualMachinesHandler := connect.NewUnaryHandler(
+		ComputeServiceListDeletedVirtualMachinesProcedure,
+		svc.ListDeletedVirtualMachines,
+		connect.WithSchema(computeServiceMethods.ByName("ListDeletedVirtualMachines")),
 		connect.WithHandlerOptions(opts...),
 	)
 	computeServiceStartVirtualMachineHandler := connect.NewUnaryHandler(
@@ -594,6 +650,12 @@ func NewComputeServiceHandler(svc ComputeServiceHandler, opts ...connect.Handler
 		ComputeServiceReimageVirtualMachineProcedure,
 		svc.ReimageVirtualMachine,
 		connect.WithSchema(computeServiceMethods.ByName("ReimageVirtualMachine")),
+		connect.WithHandlerOptions(opts...),
+	)
+	computeServiceEjectInstallMediaHandler := connect.NewUnaryHandler(
+		ComputeServiceEjectInstallMediaProcedure,
+		svc.EjectInstallMedia,
+		connect.WithSchema(computeServiceMethods.ByName("EjectInstallMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
 	computeServiceOpenConsoleHandler := connect.NewUnaryHandler(
@@ -664,6 +726,8 @@ func NewComputeServiceHandler(svc ComputeServiceHandler, opts ...connect.Handler
 			computeServiceGetVirtualMachineHandler.ServeHTTP(w, r)
 		case ComputeServiceListVirtualMachinesProcedure:
 			computeServiceListVirtualMachinesHandler.ServeHTTP(w, r)
+		case ComputeServiceListDeletedVirtualMachinesProcedure:
+			computeServiceListDeletedVirtualMachinesHandler.ServeHTTP(w, r)
 		case ComputeServiceStartVirtualMachineProcedure:
 			computeServiceStartVirtualMachineHandler.ServeHTTP(w, r)
 		case ComputeServiceStopVirtualMachineProcedure:
@@ -680,6 +744,8 @@ func NewComputeServiceHandler(svc ComputeServiceHandler, opts ...connect.Handler
 			computeServiceRenewVMNowHandler.ServeHTTP(w, r)
 		case ComputeServiceReimageVirtualMachineProcedure:
 			computeServiceReimageVirtualMachineHandler.ServeHTTP(w, r)
+		case ComputeServiceEjectInstallMediaProcedure:
+			computeServiceEjectInstallMediaHandler.ServeHTTP(w, r)
 		case ComputeServiceOpenConsoleProcedure:
 			computeServiceOpenConsoleHandler.ServeHTTP(w, r)
 		case ComputeServiceSnapshotVirtualMachineProcedure:
@@ -721,6 +787,10 @@ func (UnimplementedComputeServiceHandler) ListVirtualMachines(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.compute.v1.ComputeService.ListVirtualMachines is not implemented"))
 }
 
+func (UnimplementedComputeServiceHandler) ListDeletedVirtualMachines(context.Context, *connect.Request[v1.ListDeletedVirtualMachinesRequest]) (*connect.Response[v1.ListDeletedVirtualMachinesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.compute.v1.ComputeService.ListDeletedVirtualMachines is not implemented"))
+}
+
 func (UnimplementedComputeServiceHandler) StartVirtualMachine(context.Context, *connect.Request[v1.StartVirtualMachineRequest]) (*connect.Response[v1.StartVirtualMachineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.compute.v1.ComputeService.StartVirtualMachine is not implemented"))
 }
@@ -751,6 +821,10 @@ func (UnimplementedComputeServiceHandler) RenewVMNow(context.Context, *connect.R
 
 func (UnimplementedComputeServiceHandler) ReimageVirtualMachine(context.Context, *connect.Request[v1.ReimageVirtualMachineRequest]) (*connect.Response[v1.ReimageVirtualMachineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.compute.v1.ComputeService.ReimageVirtualMachine is not implemented"))
+}
+
+func (UnimplementedComputeServiceHandler) EjectInstallMedia(context.Context, *connect.Request[v1.EjectInstallMediaRequest]) (*connect.Response[v1.EjectInstallMediaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.compute.v1.ComputeService.EjectInstallMedia is not implemented"))
 }
 
 func (UnimplementedComputeServiceHandler) OpenConsole(context.Context, *connect.Request[v1.OpenConsoleRequest]) (*connect.Response[v1.OpenConsoleResponse], error) {

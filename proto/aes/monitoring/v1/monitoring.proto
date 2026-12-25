@@ -5,6 +5,8 @@ package aes.monitoring.v1;
 import "google/protobuf/timestamp.proto";
 
 service MonitoringService {
+  // Daily network traffic of a project's servers, for a period of up to 32 days. Measurements are
+  // kept for 40 days: an older day is left out, as is a day with no measurements.
   rpc GetProjectTrafficAnalytics(GetProjectTrafficAnalyticsRequest) returns (GetProjectTrafficAnalyticsResponse);
   // Explicitly authorizes installation of the platform-approved collector only.
   rpc InstallGuestCollector(InstallGuestCollectorRequest) returns (InstallGuestCollectorResponse);
@@ -26,9 +28,14 @@ message MetricDescriptor {
 }
 message ListMetricDescriptorsRequest { string project_name = 1; }
 message ListMetricDescriptorsResponse {
+  // The metrics of VMs that QueryVMMonitoring and alert rules take, by id.
   repeated MetricDescriptor metrics = 1;
   int32 retention_days = 2;
   int32 sample_interval_seconds = 3;
+  // The series this server publishes for the project's load balancers: id is the metric's name in the
+  // scrape export and in Grafana. QueryVMMonitoring does not take them. Empty from a server that
+  // publishes none.
+  repeated MetricDescriptor load_balancer_metrics = 4;
 }
 message ListVMMonitoringRequest {
   string project_name = 1;

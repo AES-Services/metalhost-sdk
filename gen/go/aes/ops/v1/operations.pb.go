@@ -194,12 +194,12 @@ type CreateOperationRequest struct {
 	// host_node_name identifies the node being drained and is resolved by DrainHost.
 	DrainReason  string `protobuf:"bytes,53,opt,name=drain_reason,json=drainReason,proto3" json:"drain_reason,omitempty"`
 	HostNodeName string `protobuf:"bytes,54,opt,name=host_node_name,json=hostNodeName,proto3" json:"host_node_name,omitempty"`
-	// Fleet orchestrator kinds. All carry fleet_proposal_name so the operation's
-	// terminal stages can stamp the proposal's outcome (empty when an admin runs
-	// the same operation directly).
+	// Host conversion, bench and defrag kinds. fleet_proposal_name names the AI
+	// proposal a recorded operation came from; nothing files one any more, a retry
+	// copies it.
 	//
 	//	host_role_convert:      host_name + datacenter_name + convert_target_role
-	//	                        ('baremetal_pool' | 'hypervisor').
+	//	                        ('baremetal_pool'; 'hypervisor' is refused).
 	//	host_drain_maintenance: host_name + datacenter_name + host_node_name +
 	//	                        drain_reason — cordon + full live-migration drain,
 	//	                        then park the host in role 'bench' with the
@@ -208,9 +208,8 @@ type CreateOperationRequest struct {
 	//	                        ('down' = graceful off into bench, 'up' = power on
 	//	                        + rejoin from bench).
 	//	defrag_pass:            datacenter_name + defrag_plan_json — the literal
-	//	                        migration set from the approved proposal (execution
-	//	                        is never re-planned at run time), bounded by
-	//	                        defrag_budget.
+	//	                        migration set (execution is never re-planned at run
+	//	                        time), bounded by defrag_budget.
 	FleetProposalName string `protobuf:"bytes,55,opt,name=fleet_proposal_name,json=fleetProposalName,proto3" json:"fleet_proposal_name,omitempty"`
 	ConvertTargetRole string `protobuf:"bytes,56,opt,name=convert_target_role,json=convertTargetRole,proto3" json:"convert_target_role,omitempty"`
 	BenchPowerAction  string `protobuf:"bytes,57,opt,name=bench_power_action,json=benchPowerAction,proto3" json:"bench_power_action,omitempty"`
@@ -235,8 +234,11 @@ type CreateOperationRequest struct {
 	// Explicit customer stop opt-in, validated and pinned at durable acceptance.
 	VmReleasePublicIpv4      bool   `protobuf:"varint,68,opt,name=vm_release_public_ipv4,json=vmReleasePublicIpv4,proto3" json:"vm_release_public_ipv4,omitempty"`
 	VmExpectedPublicIpv4Etag string `protobuf:"bytes,69,opt,name=vm_expected_public_ipv4_etag,json=vmExpectedPublicIpv4Etag,proto3" json:"vm_expected_public_ipv4_etag,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// vm_provision: library object key of the ISO to install from. Admitted by ComputeService, which
+	// checks that the ISO is the organization's own.
+	VmInstallIso  string `protobuf:"bytes,70,opt,name=vm_install_iso,json=vmInstallIso,proto3" json:"vm_install_iso,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateOperationRequest) Reset() {
@@ -706,6 +708,13 @@ func (x *CreateOperationRequest) GetVmReleasePublicIpv4() bool {
 func (x *CreateOperationRequest) GetVmExpectedPublicIpv4Etag() string {
 	if x != nil {
 		return x.VmExpectedPublicIpv4Etag
+	}
+	return ""
+}
+
+func (x *CreateOperationRequest) GetVmInstallIso() string {
+	if x != nil {
+		return x.VmInstallIso
 	}
 	return ""
 }
@@ -1290,7 +1299,8 @@ type Operation struct {
 	TemporalRunId      string `protobuf:"bytes,8,opt,name=temporal_run_id,json=temporalRunId,proto3" json:"temporal_run_id,omitempty"`
 	// Opaque key/value (e.g. vm_project_name on create; virtual_machine_name when provision completes).
 	Metadata map[string]string `protobuf:"bytes,9,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Caller principal that started the operation (” for platform-started ops).
+	// Who started the operation; ” when the platform did. Customers read their own members and service
+	// accounts, "Metalhost" for a member of staff, and ” for anybody without access to the project.
 	Principal string `protobuf:"bytes,10,opt,name=principal,proto3" json:"principal,omitempty"`
 	// Stable machine-readable reason for a failed or cancelled operation, for
 	// example CAPACITY_UNAVAILABLE. Empty otherwise.
@@ -1450,7 +1460,7 @@ var File_aes_ops_v1_operations_proto protoreflect.FileDescriptor
 const file_aes_ops_v1_operations_proto_rawDesc = "" +
 	"\n" +
 	"\x1baes/ops/v1/operations.proto\x12\n" +
-	"aes.ops.v1\"\xb9\x19\n" +
+	"aes.ops.v1\"\xdf\x19\n" +
 	"\x16CreateOperationRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12'\n" +
 	"\x0fdatacenter_name\x18\x02 \x01(\tR\x0edatacenterName\x12&\n" +
@@ -1521,7 +1531,8 @@ const file_aes_ops_v1_operations_proto_rawDesc = "" +
 	"\x12maintenance_window\x18B \x01(\tR\x11maintenanceWindow\x12T\n" +
 	"\x16admin_vm_delete_policy\x18C \x01(\v2\x1f.aes.ops.v1.AdminVMDeletePolicyR\x13adminVmDeletePolicy\x123\n" +
 	"\x16vm_release_public_ipv4\x18D \x01(\bR\x13vmReleasePublicIpv4\x12>\n" +
-	"\x1cvm_expected_public_ipv4_etag\x18E \x01(\tR\x18vmExpectedPublicIpv4Etag\x1a;\n" +
+	"\x1cvm_expected_public_ipv4_etag\x18E \x01(\tR\x18vmExpectedPublicIpv4Etag\x12$\n" +
+	"\x0evm_install_iso\x18F \x01(\tR\fvmInstallIso\x1a;\n" +
 	"\rVmLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a@\n" +

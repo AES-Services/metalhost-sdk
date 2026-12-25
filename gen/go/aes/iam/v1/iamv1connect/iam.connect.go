@@ -139,6 +139,9 @@ const (
 	// IamServiceRevokeAllOtherSessionsProcedure is the fully-qualified name of the IamService's
 	// RevokeAllOtherSessions RPC.
 	IamServiceRevokeAllOtherSessionsProcedure = "/aes.iam.v1.IamService/RevokeAllOtherSessions"
+	// IamServiceCloseMyAccountProcedure is the fully-qualified name of the IamService's CloseMyAccount
+	// RPC.
+	IamServiceCloseMyAccountProcedure = "/aes.iam.v1.IamService/CloseMyAccount"
 	// IamServiceLogoutProcedure is the fully-qualified name of the IamService's Logout RPC.
 	IamServiceLogoutProcedure = "/aes.iam.v1.IamService/Logout"
 	// IamServiceRequestPasswordResetProcedure is the fully-qualified name of the IamService's
@@ -190,10 +193,14 @@ type IamServiceClient interface {
 	SignUp(context.Context, *connect.Request[v1.SignUpRequest]) (*connect.Response[v1.SignUpResponse], error)
 	// Public availability of email/password self-registration on this deployment.
 	GetSignupStatus(context.Context, *connect.Request[v1.GetSignupStatusRequest]) (*connect.Response[v1.GetSignupStatusResponse], error)
-	// Public copy of the effective platform-wide Terms, empty until a version takes effect.
+	// Public copy of the platform-wide Terms a new customer accepts at signup, empty until a version
+	// takes effect for new customers.
 	GetPlatformTerms(context.Context, *connect.Request[v1.GetPlatformTermsRequest]) (*connect.Response[v1.GetPlatformTermsResponse], error)
-	// Returns the version the authenticated user still needs to accept.
+	// Returns the version the authenticated user must accept now, or the next one that will apply to
+	// them, which they can accept early.
 	GetPlatformTermsStatus(context.Context, *connect.Request[v1.GetPlatformTermsStatusRequest]) (*connect.Response[v1.GetPlatformTermsStatusResponse], error)
+	// Records the authenticated user's acceptance of a published version, also before it applies to
+	// them. Accepting a version covers every older one. Only a portal session can accept.
 	AcceptPlatformTerms(context.Context, *connect.Request[v1.AcceptPlatformTermsRequest]) (*connect.Response[v1.AcceptPlatformTermsResponse], error)
 	// Organization agreements are accepted separately from personal platform Terms.
 	GetOrganizationPolicies(context.Context, *connect.Request[v1.GetOrganizationPoliciesRequest]) (*connect.Response[v1.GetOrganizationPoliciesResponse], error)
@@ -293,6 +300,12 @@ type IamServiceClient interface {
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
 	RevokeAllOtherSessions(context.Context, *connect.Request[v1.RevokeAllOtherSessionsRequest]) (*connect.Response[v1.RevokeAllOtherSessionsResponse], error)
+	// CloseMyAccount closes the calling person's own account: it signs them out everywhere, revokes
+	// their keys and ends their membership in every organization. Refused with SOLE_ADMINISTRATOR
+	// while they are the only administrator of an organization; the error's `organizations`
+	// metadata lists those organizations, separated by commas. Only a portal session can close an
+	// account.
+	CloseMyAccount(context.Context, *connect.Request[v1.CloseMyAccountRequest]) (*connect.Response[v1.CloseMyAccountResponse], error)
 	// Logout revokes the calling session + its API key in one shot. Distinct from RevokeSession
 	// (which takes a session id) because the SPA's session cookie is HttpOnly — JS can't read
 	// the session id to pass into RevokeSession. The gateway clears the mh_session +
@@ -578,6 +591,12 @@ func NewIamServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(iamServiceMethods.ByName("RevokeAllOtherSessions")),
 			connect.WithClientOptions(opts...),
 		),
+		closeMyAccount: connect.NewClient[v1.CloseMyAccountRequest, v1.CloseMyAccountResponse](
+			httpClient,
+			baseURL+IamServiceCloseMyAccountProcedure,
+			connect.WithSchema(iamServiceMethods.ByName("CloseMyAccount")),
+			connect.WithClientOptions(opts...),
+		),
 		logout: connect.NewClient[v1.LogoutRequest, v1.LogoutResponse](
 			httpClient,
 			baseURL+IamServiceLogoutProcedure,
@@ -682,6 +701,7 @@ type iamServiceClient struct {
 	listSessions             *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	revokeSession            *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
 	revokeAllOtherSessions   *connect.Client[v1.RevokeAllOtherSessionsRequest, v1.RevokeAllOtherSessionsResponse]
+	closeMyAccount           *connect.Client[v1.CloseMyAccountRequest, v1.CloseMyAccountResponse]
 	logout                   *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
 	requestPasswordReset     *connect.Client[v1.RequestPasswordResetRequest, v1.RequestPasswordResetResponse]
 	resetPassword            *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
@@ -889,6 +909,11 @@ func (c *iamServiceClient) RevokeAllOtherSessions(ctx context.Context, req *conn
 	return c.revokeAllOtherSessions.CallUnary(ctx, req)
 }
 
+// CloseMyAccount calls aes.iam.v1.IamService.CloseMyAccount.
+func (c *iamServiceClient) CloseMyAccount(ctx context.Context, req *connect.Request[v1.CloseMyAccountRequest]) (*connect.Response[v1.CloseMyAccountResponse], error) {
+	return c.closeMyAccount.CallUnary(ctx, req)
+}
+
 // Logout calls aes.iam.v1.IamService.Logout.
 func (c *iamServiceClient) Logout(ctx context.Context, req *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error) {
 	return c.logout.CallUnary(ctx, req)
@@ -961,10 +986,14 @@ type IamServiceHandler interface {
 	SignUp(context.Context, *connect.Request[v1.SignUpRequest]) (*connect.Response[v1.SignUpResponse], error)
 	// Public availability of email/password self-registration on this deployment.
 	GetSignupStatus(context.Context, *connect.Request[v1.GetSignupStatusRequest]) (*connect.Response[v1.GetSignupStatusResponse], error)
-	// Public copy of the effective platform-wide Terms, empty until a version takes effect.
+	// Public copy of the platform-wide Terms a new customer accepts at signup, empty until a version
+	// takes effect for new customers.
 	GetPlatformTerms(context.Context, *connect.Request[v1.GetPlatformTermsRequest]) (*connect.Response[v1.GetPlatformTermsResponse], error)
-	// Returns the version the authenticated user still needs to accept.
+	// Returns the version the authenticated user must accept now, or the next one that will apply to
+	// them, which they can accept early.
 	GetPlatformTermsStatus(context.Context, *connect.Request[v1.GetPlatformTermsStatusRequest]) (*connect.Response[v1.GetPlatformTermsStatusResponse], error)
+	// Records the authenticated user's acceptance of a published version, also before it applies to
+	// them. Accepting a version covers every older one. Only a portal session can accept.
 	AcceptPlatformTerms(context.Context, *connect.Request[v1.AcceptPlatformTermsRequest]) (*connect.Response[v1.AcceptPlatformTermsResponse], error)
 	// Organization agreements are accepted separately from personal platform Terms.
 	GetOrganizationPolicies(context.Context, *connect.Request[v1.GetOrganizationPoliciesRequest]) (*connect.Response[v1.GetOrganizationPoliciesResponse], error)
@@ -1064,6 +1093,12 @@ type IamServiceHandler interface {
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
 	RevokeAllOtherSessions(context.Context, *connect.Request[v1.RevokeAllOtherSessionsRequest]) (*connect.Response[v1.RevokeAllOtherSessionsResponse], error)
+	// CloseMyAccount closes the calling person's own account: it signs them out everywhere, revokes
+	// their keys and ends their membership in every organization. Refused with SOLE_ADMINISTRATOR
+	// while they are the only administrator of an organization; the error's `organizations`
+	// metadata lists those organizations, separated by commas. Only a portal session can close an
+	// account.
+	CloseMyAccount(context.Context, *connect.Request[v1.CloseMyAccountRequest]) (*connect.Response[v1.CloseMyAccountResponse], error)
 	// Logout revokes the calling session + its API key in one shot. Distinct from RevokeSession
 	// (which takes a session id) because the SPA's session cookie is HttpOnly — JS can't read
 	// the session id to pass into RevokeSession. The gateway clears the mh_session +
@@ -1345,6 +1380,12 @@ func NewIamServiceHandler(svc IamServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(iamServiceMethods.ByName("RevokeAllOtherSessions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	iamServiceCloseMyAccountHandler := connect.NewUnaryHandler(
+		IamServiceCloseMyAccountProcedure,
+		svc.CloseMyAccount,
+		connect.WithSchema(iamServiceMethods.ByName("CloseMyAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
 	iamServiceLogoutHandler := connect.NewUnaryHandler(
 		IamServiceLogoutProcedure,
 		svc.Logout,
@@ -1485,6 +1526,8 @@ func NewIamServiceHandler(svc IamServiceHandler, opts ...connect.HandlerOption) 
 			iamServiceRevokeSessionHandler.ServeHTTP(w, r)
 		case IamServiceRevokeAllOtherSessionsProcedure:
 			iamServiceRevokeAllOtherSessionsHandler.ServeHTTP(w, r)
+		case IamServiceCloseMyAccountProcedure:
+			iamServiceCloseMyAccountHandler.ServeHTTP(w, r)
 		case IamServiceLogoutProcedure:
 			iamServiceLogoutHandler.ServeHTTP(w, r)
 		case IamServiceRequestPasswordResetProcedure:
@@ -1668,6 +1711,10 @@ func (UnimplementedIamServiceHandler) RevokeSession(context.Context, *connect.Re
 
 func (UnimplementedIamServiceHandler) RevokeAllOtherSessions(context.Context, *connect.Request[v1.RevokeAllOtherSessionsRequest]) (*connect.Response[v1.RevokeAllOtherSessionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.RevokeAllOtherSessions is not implemented"))
+}
+
+func (UnimplementedIamServiceHandler) CloseMyAccount(context.Context, *connect.Request[v1.CloseMyAccountRequest]) (*connect.Response[v1.CloseMyAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.iam.v1.IamService.CloseMyAccount is not implemented"))
 }
 
 func (UnimplementedIamServiceHandler) Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error) {

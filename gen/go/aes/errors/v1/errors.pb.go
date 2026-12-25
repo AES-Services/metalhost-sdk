@@ -53,13 +53,14 @@ const (
 	ErrorReason_ERROR_REASON_CANCELED ErrorReason = 11
 	// The request took too long. Try again.
 	ErrorReason_ERROR_REASON_DEADLINE_EXCEEDED ErrorReason = 12
-	// Something went wrong on our side. Try again, or open a ticket and we'll look into it.
+	// Something went wrong, and a platform admin has been alerted.
 	ErrorReason_ERROR_REASON_INTERNAL ErrorReason = 13
 	// This resource is busy with another operation. Try again when it finishes.
 	ErrorReason_ERROR_REASON_RESOURCE_BUSY ErrorReason = 14
 	// Add funds to your wallet to continue. Resources are prepaid.
 	ErrorReason_ERROR_REASON_BILLING_INSUFFICIENT_BALANCE ErrorReason = 15
-	// Your billing account is suspended. Add funds or contact support to restore it.
+	// Your billing account is suspended. Contact support to restore it. The message says to add funds
+	// instead when the suspension is for a low balance.
 	ErrorReason_ERROR_REASON_BILLING_SUSPENDED ErrorReason = 16
 	// Billing isn't set up for this project yet. Contact support.
 	ErrorReason_ERROR_REASON_BILLING_NOT_CONFIGURED ErrorReason = 17
@@ -121,7 +122,9 @@ const (
 	ErrorReason_ERROR_REASON_TICKET_CHANGED ErrorReason = 113
 	// This account signs in through an identity provider and has no password.
 	ErrorReason_ERROR_REASON_PASSWORD_LOGIN_NOT_AVAILABLE ErrorReason = 114
-	// The AI fleet operator is paused for this datacenter. Resume it before filing new proposals.
+	// Never sent. It belonged to the removed AI fleet operator.
+	//
+	// Deprecated: Marked as deprecated in aes/errors/v1/errors.proto.
 	ErrorReason_ERROR_REASON_AGENT_PAUSED ErrorReason = 150
 	// No known alert rule carries this alert name at the silence target. Confirm the name, or override explicitly.
 	ErrorReason_ERROR_REASON_UNKNOWN_ALERT_NAME ErrorReason = 151
@@ -157,6 +160,8 @@ const (
 	ErrorReason_ERROR_REASON_PAYMENT_METHOD_REQUIRED ErrorReason = 172
 	// The signed-in customer must accept the effective platform Terms of Service.
 	ErrorReason_ERROR_REASON_PLATFORM_TERMS_REQUIRED ErrorReason = 173
+	// This account is the only administrator of an organization, so it can't be closed.
+	ErrorReason_ERROR_REASON_SOLE_ADMINISTRATOR ErrorReason = 174
 )
 
 // Enum value maps for ErrorReason.
@@ -227,6 +232,7 @@ var (
 		171: "ERROR_REASON_AGREEMENT_NOT_READY",
 		172: "ERROR_REASON_PAYMENT_METHOD_REQUIRED",
 		173: "ERROR_REASON_PLATFORM_TERMS_REQUIRED",
+		174: "ERROR_REASON_SOLE_ADMINISTRATOR",
 	}
 	ErrorReason_value = map[string]int32{
 		"ERROR_REASON_UNSPECIFIED":                        0,
@@ -294,6 +300,7 @@ var (
 		"ERROR_REASON_AGREEMENT_NOT_READY":                171,
 		"ERROR_REASON_PAYMENT_METHOD_REQUIRED":            172,
 		"ERROR_REASON_PLATFORM_TERMS_REQUIRED":            173,
+		"ERROR_REASON_SOLE_ADMINISTRATOR":                 174,
 	}
 )
 
@@ -328,7 +335,7 @@ var File_aes_errors_v1_errors_proto protoreflect.FileDescriptor
 
 const file_aes_errors_v1_errors_proto_rawDesc = "" +
 	"\n" +
-	"\x1aaes/errors/v1/errors.proto\x12\raes.errors.v1*\x8c\x13\n" +
+	"\x1aaes/errors/v1/errors.proto\x12\raes.errors.v1*\xb6\x13\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_REASON_INVALID_ARGUMENT\x10\x01\x12 \n" +
@@ -377,8 +384,8 @@ const file_aes_errors_v1_errors_proto_rawDesc = "" +
 	"!ERROR_REASON_SELF_REMOVAL_REFUSED\x10o\x12&\n" +
 	"\"ERROR_REASON_IDENTITY_NOT_VERIFIED\x10p\x12\x1f\n" +
 	"\x1bERROR_REASON_TICKET_CHANGED\x10q\x12-\n" +
-	")ERROR_REASON_PASSWORD_LOGIN_NOT_AVAILABLE\x10r\x12\x1e\n" +
-	"\x19ERROR_REASON_AGENT_PAUSED\x10\x96\x01\x12$\n" +
+	")ERROR_REASON_PASSWORD_LOGIN_NOT_AVAILABLE\x10r\x12\"\n" +
+	"\x19ERROR_REASON_AGENT_PAUSED\x10\x96\x01\x1a\x02\b\x01\x12$\n" +
 	"\x1fERROR_REASON_UNKNOWN_ALERT_NAME\x10\x97\x01\x123\n" +
 	"/ERROR_REASON_SCHEDULER_PLACEMENT_UNACKNOWLEDGED\x10d\x12)\n" +
 	"%ERROR_REASON_FORCE_STOP_NOT_DELIVERED\x10e\x12\x1f\n" +
@@ -395,7 +402,8 @@ const file_aes_errors_v1_errors_proto_rawDesc = "" +
 	" ERROR_REASON_SERVER_PAYMENT_HOLD\x10\xaa\x01\x12%\n" +
 	" ERROR_REASON_AGREEMENT_NOT_READY\x10\xab\x01\x12)\n" +
 	"$ERROR_REASON_PAYMENT_METHOD_REQUIRED\x10\xac\x01\x12)\n" +
-	"$ERROR_REASON_PLATFORM_TERMS_REQUIRED\x10\xad\x01B\xbb\x01\n" +
+	"$ERROR_REASON_PLATFORM_TERMS_REQUIRED\x10\xad\x01\x12$\n" +
+	"\x1fERROR_REASON_SOLE_ADMINISTRATOR\x10\xae\x01B\xbb\x01\n" +
 	"\x11com.aes.errors.v1B\vErrorsProtoP\x01ZCgithub.com/AES-Services/metalhost-sdk/gen/go/aes/errors/v1;errorsv1\xa2\x02\x03AEX\xaa\x02\rAes.Errors.V1\xca\x02\rAes\\Errors\\V1\xe2\x02\x19Aes\\Errors\\V1\\GPBMetadata\xea\x02\x0fAes::Errors::V1b\x06proto3"
 
 var (

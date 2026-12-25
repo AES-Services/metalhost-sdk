@@ -31,7 +31,7 @@ const (
 	InvoiceKind_INVOICE_KIND_SERVICE InvoiceKind = 2
 	// What remains owed when a contract ends.
 	InvoiceKind_INVOICE_KIND_FINAL InvoiceKind = 3
-	// Money returned to the wallet.
+	// Money given back: taken off the unpaid invoice it credits, or returned to the wallet.
 	InvoiceKind_INVOICE_KIND_CREDIT_NOTE InvoiceKind = 4
 )
 
@@ -142,6 +142,9 @@ const (
 	InvoicePaymentMethod_INVOICE_PAYMENT_METHOD_WIRE        InvoicePaymentMethod = 2
 	InvoicePaymentMethod_INVOICE_PAYMENT_METHOD_ACH         InvoicePaymentMethod = 3
 	InvoicePaymentMethod_INVOICE_PAYMENT_METHOD_CARD        InvoicePaymentMethod = 4
+	// Not money paid: the part of a credit note that was taken off this invoice. The reference names
+	// the credit note.
+	InvoicePaymentMethod_INVOICE_PAYMENT_METHOD_CREDIT_NOTE InvoicePaymentMethod = 5
 )
 
 // Enum value maps for InvoicePaymentMethod.
@@ -152,6 +155,7 @@ var (
 		2: "INVOICE_PAYMENT_METHOD_WIRE",
 		3: "INVOICE_PAYMENT_METHOD_ACH",
 		4: "INVOICE_PAYMENT_METHOD_CARD",
+		5: "INVOICE_PAYMENT_METHOD_CREDIT_NOTE",
 	}
 	InvoicePaymentMethod_value = map[string]int32{
 		"INVOICE_PAYMENT_METHOD_UNSPECIFIED": 0,
@@ -159,6 +163,7 @@ var (
 		"INVOICE_PAYMENT_METHOD_WIRE":        2,
 		"INVOICE_PAYMENT_METHOD_ACH":         3,
 		"INVOICE_PAYMENT_METHOD_CARD":        4,
+		"INVOICE_PAYMENT_METHOD_CREDIT_NOTE": 5,
 	}
 )
 
@@ -187,6 +192,70 @@ func (x InvoicePaymentMethod) Number() protoreflect.EnumNumber {
 // Deprecated: Use InvoicePaymentMethod.Descriptor instead.
 func (InvoicePaymentMethod) EnumDescriptor() ([]byte, []int) {
 	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{2}
+}
+
+// Why an open invoice cannot be paid by the caller.
+type InvoicePaymentBlock int32
+
+const (
+	// It can be paid, nothing is due on it, or active_payment holds it.
+	InvoicePaymentBlock_INVOICE_PAYMENT_BLOCK_UNSPECIFIED InvoicePaymentBlock = 0
+	// The caller may not pay for this organization, and nothing else is in the way: an administrator or a
+	// billing manager can pay it.
+	InvoicePaymentBlock_INVOICE_PAYMENT_BLOCK_NOT_ALLOWED InvoicePaymentBlock = 1
+	// The billing account is suspended for something a payment does not end. Support can help.
+	InvoicePaymentBlock_INVOICE_PAYMENT_BLOCK_ACCOUNT_SUSPENDED InvoicePaymentBlock = 2
+	// The order of this prepayment ended before it was paid. Nothing is owed: the invoice is about to be
+	// cancelled, and what was already paid on it goes to the wallet.
+	InvoicePaymentBlock_INVOICE_PAYMENT_BLOCK_ORDER_ENDED InvoicePaymentBlock = 3
+	// Nobody can pay it now for another reason, for example a refund that is about to cancel or lower
+	// it. Support can help.
+	InvoicePaymentBlock_INVOICE_PAYMENT_BLOCK_UNAVAILABLE InvoicePaymentBlock = 4
+)
+
+// Enum value maps for InvoicePaymentBlock.
+var (
+	InvoicePaymentBlock_name = map[int32]string{
+		0: "INVOICE_PAYMENT_BLOCK_UNSPECIFIED",
+		1: "INVOICE_PAYMENT_BLOCK_NOT_ALLOWED",
+		2: "INVOICE_PAYMENT_BLOCK_ACCOUNT_SUSPENDED",
+		3: "INVOICE_PAYMENT_BLOCK_ORDER_ENDED",
+		4: "INVOICE_PAYMENT_BLOCK_UNAVAILABLE",
+	}
+	InvoicePaymentBlock_value = map[string]int32{
+		"INVOICE_PAYMENT_BLOCK_UNSPECIFIED":       0,
+		"INVOICE_PAYMENT_BLOCK_NOT_ALLOWED":       1,
+		"INVOICE_PAYMENT_BLOCK_ACCOUNT_SUSPENDED": 2,
+		"INVOICE_PAYMENT_BLOCK_ORDER_ENDED":       3,
+		"INVOICE_PAYMENT_BLOCK_UNAVAILABLE":       4,
+	}
+)
+
+func (x InvoicePaymentBlock) Enum() *InvoicePaymentBlock {
+	p := new(InvoicePaymentBlock)
+	*p = x
+	return p
+}
+
+func (x InvoicePaymentBlock) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (InvoicePaymentBlock) Descriptor() protoreflect.EnumDescriptor {
+	return file_aes_invoicing_v1_invoicing_proto_enumTypes[3].Descriptor()
+}
+
+func (InvoicePaymentBlock) Type() protoreflect.EnumType {
+	return &file_aes_invoicing_v1_invoicing_proto_enumTypes[3]
+}
+
+func (x InvoicePaymentBlock) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use InvoicePaymentBlock.Descriptor instead.
+func (InvoicePaymentBlock) EnumDescriptor() ([]byte, []int) {
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{3}
 }
 
 type InvoiceAutopayMethod int32
@@ -225,11 +294,11 @@ func (x InvoiceAutopayMethod) String() string {
 }
 
 func (InvoiceAutopayMethod) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_invoicing_v1_invoicing_proto_enumTypes[3].Descriptor()
+	return file_aes_invoicing_v1_invoicing_proto_enumTypes[4].Descriptor()
 }
 
 func (InvoiceAutopayMethod) Type() protoreflect.EnumType {
-	return &file_aes_invoicing_v1_invoicing_proto_enumTypes[3]
+	return &file_aes_invoicing_v1_invoicing_proto_enumTypes[4]
 }
 
 func (x InvoiceAutopayMethod) Number() protoreflect.EnumNumber {
@@ -238,7 +307,7 @@ func (x InvoiceAutopayMethod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use InvoiceAutopayMethod.Descriptor instead.
 func (InvoiceAutopayMethod) EnumDescriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{3}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{4}
 }
 
 type InvoiceCollectionPaymentState int32
@@ -294,11 +363,11 @@ func (x InvoiceCollectionPaymentState) String() string {
 }
 
 func (InvoiceCollectionPaymentState) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_invoicing_v1_invoicing_proto_enumTypes[4].Descriptor()
+	return file_aes_invoicing_v1_invoicing_proto_enumTypes[5].Descriptor()
 }
 
 func (InvoiceCollectionPaymentState) Type() protoreflect.EnumType {
-	return &file_aes_invoicing_v1_invoicing_proto_enumTypes[4]
+	return &file_aes_invoicing_v1_invoicing_proto_enumTypes[5]
 }
 
 func (x InvoiceCollectionPaymentState) Number() protoreflect.EnumNumber {
@@ -307,7 +376,7 @@ func (x InvoiceCollectionPaymentState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use InvoiceCollectionPaymentState.Descriptor instead.
 func (InvoiceCollectionPaymentState) EnumDescriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{4}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{5}
 }
 
 type PostalAddress struct {
@@ -848,9 +917,11 @@ type Invoice struct {
 	PdfAvailable           bool              `protobuf:"varint,25,opt,name=pdf_available,json=pdfAvailable,proto3" json:"pdf_available,omitempty"`
 	// For a credit note: the invoice it credits.
 	CreditForInvoiceName string `protobuf:"bytes,26,opt,name=credit_for_invoice_name,json=creditForInvoiceName,proto3" json:"credit_for_invoice_name,omitempty"`
-	// Bank transfer details when bank transfer is a collection option.
+	// Bank details for a transfer the customer sends on their own. Empty when this installation gives
+	// none because invoices are paid in the billing portal.
 	PaymentInstructions string `protobuf:"bytes,27,opt,name=payment_instructions,json=paymentInstructions,proto3" json:"payment_instructions,omitempty"`
-	// For a credit note: the amount was added to the wallet.
+	// For a credit note: the whole amount was added to the wallet. False when some or all of it was
+	// taken off the invoice it credits (credit_applied_minor).
 	CreditedToWallet bool  `protobuf:"varint,28,opt,name=credited_to_wallet,json=creditedToWallet,proto3" json:"credited_to_wallet,omitempty"`
 	Version          int64 `protobuf:"varint,29,opt,name=version,proto3" json:"version,omitempty"`
 	// On invoice details, whether the caller can apply wallet funds to this open bank-transfer invoice.
@@ -860,8 +931,8 @@ type Invoice struct {
 	// Bank transfer details are simulated and must not be used to send funds.
 	TestInvoiceMode bool `protobuf:"varint,32,opt,name=test_invoice_mode,json=testInvoiceMode,proto3" json:"test_invoice_mode,omitempty"`
 	// The most that can be applied to this invoice from the wallet now, in minor units: the lesser of
-	// the amount due and the wallet balance, 0 when the balance is zero or below. Present when
-	// wallet_balance_minor is.
+	// the amount due and the wallet balance less wallet_promotional_minor, 0 when nothing can.
+	// Present when wallet_balance_minor is.
 	WalletPayableMinor *int64 `protobuf:"varint,33,opt,name=wallet_payable_minor,json=walletPayableMinor,proto3,oneof" json:"wallet_payable_minor,omitempty"`
 	// True when the wallet currently pays for running usage (its burn clock, refreshed every minute,
 	// has a rate above zero). A wallet that runs out while it funds running usage gets the billing
@@ -880,8 +951,24 @@ type Invoice struct {
 	WireAvailable           bool                      `protobuf:"varint,39,opt,name=wire_available,json=wireAvailable,proto3" json:"wire_available,omitempty"`
 	WireRecommended         bool                      `protobuf:"varint,40,opt,name=wire_recommended,json=wireRecommended,proto3" json:"wire_recommended,omitempty"`
 	AvailablePaymentMethods []InvoicePaymentMethod    `protobuf:"varint,41,rep,packed,name=available_payment_methods,json=availablePaymentMethods,proto3,enum=aes.invoicing.v1.InvoicePaymentMethod" json:"available_payment_methods,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// For a credit note: the part taken off the unpaid invoice it credits, a positive amount. The rest
+	// of the credit note was added to the wallet.
+	CreditAppliedMinor int64 `protobuf:"varint,42,opt,name=credit_applied_minor,json=creditAppliedMinor,proto3" json:"credit_applied_minor,omitempty"`
+	// On invoice details, for a caller who can pay: every online method this invoice's kind takes and
+	// the most one payment by that method can be, whether or not a saved method exists or the amount
+	// due fits. An amount due above every maximum cannot be paid online.
+	PaymentLimits []*InvoicePaymentLimit `protobuf:"bytes,43,rep,name=payment_limits,json=paymentLimits,proto3" json:"payment_limits,omitempty"`
+	// On invoice details, when a bank transfer would be offered but the billing account already has one
+	// open for another invoice: that invoice. wire_available is false until it is finished or ended.
+	OtherOpenWire *InvoiceOtherWire `protobuf:"bytes,44,opt,name=other_open_wire,json=otherOpenWire,proto3" json:"other_open_wire,omitempty"`
+	// On invoice details of an open invoice with an amount due: why the caller cannot pay it now. A
+	// reason that keeps everyone from paying is given to every reader, also to one who may not pay.
+	PaymentBlock InvoicePaymentBlock `protobuf:"varint,45,opt,name=payment_block,json=paymentBlock,proto3,enum=aes.invoicing.v1.InvoicePaymentBlock" json:"payment_block,omitempty"`
+	// The part of wallet_balance_minor that is promotional credit, which can't pay for servers.
+	// Present when wallet_balance_minor is.
+	WalletPromotionalMinor *int64 `protobuf:"varint,46,opt,name=wallet_promotional_minor,json=walletPromotionalMinor,proto3,oneof" json:"wallet_promotional_minor,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *Invoice) Reset() {
@@ -1201,6 +1288,166 @@ func (x *Invoice) GetAvailablePaymentMethods() []InvoicePaymentMethod {
 	return nil
 }
 
+func (x *Invoice) GetCreditAppliedMinor() int64 {
+	if x != nil {
+		return x.CreditAppliedMinor
+	}
+	return 0
+}
+
+func (x *Invoice) GetPaymentLimits() []*InvoicePaymentLimit {
+	if x != nil {
+		return x.PaymentLimits
+	}
+	return nil
+}
+
+func (x *Invoice) GetOtherOpenWire() *InvoiceOtherWire {
+	if x != nil {
+		return x.OtherOpenWire
+	}
+	return nil
+}
+
+func (x *Invoice) GetPaymentBlock() InvoicePaymentBlock {
+	if x != nil {
+		return x.PaymentBlock
+	}
+	return InvoicePaymentBlock_INVOICE_PAYMENT_BLOCK_UNSPECIFIED
+}
+
+func (x *Invoice) GetWalletPromotionalMinor() int64 {
+	if x != nil && x.WalletPromotionalMinor != nil {
+		return *x.WalletPromotionalMinor
+	}
+	return 0
+}
+
+// The least and the most one online payment by a method can be.
+type InvoicePaymentLimit struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Method       InvoicePaymentMethod   `protobuf:"varint,1,opt,name=method,proto3,enum=aes.invoicing.v1.InvoicePaymentMethod" json:"method,omitempty"`
+	MaximumMinor int64                  `protobuf:"varint,2,opt,name=maximum_minor,json=maximumMinor,proto3" json:"maximum_minor,omitempty"`
+	// An amount due below it can be paid from the wallet only.
+	MinimumMinor  int64 `protobuf:"varint,3,opt,name=minimum_minor,json=minimumMinor,proto3" json:"minimum_minor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InvoicePaymentLimit) Reset() {
+	*x = InvoicePaymentLimit{}
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InvoicePaymentLimit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InvoicePaymentLimit) ProtoMessage() {}
+
+func (x *InvoicePaymentLimit) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InvoicePaymentLimit.ProtoReflect.Descriptor instead.
+func (*InvoicePaymentLimit) Descriptor() ([]byte, []int) {
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *InvoicePaymentLimit) GetMethod() InvoicePaymentMethod {
+	if x != nil {
+		return x.Method
+	}
+	return InvoicePaymentMethod_INVOICE_PAYMENT_METHOD_UNSPECIFIED
+}
+
+func (x *InvoicePaymentLimit) GetMaximumMinor() int64 {
+	if x != nil {
+		return x.MaximumMinor
+	}
+	return 0
+}
+
+func (x *InvoicePaymentLimit) GetMinimumMinor() int64 {
+	if x != nil {
+		return x.MinimumMinor
+	}
+	return 0
+}
+
+// The invoice that holds the billing account's one open bank transfer.
+type InvoiceOtherWire struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// invoices/{id}
+	InvoiceName   string `protobuf:"bytes,1,opt,name=invoice_name,json=invoiceName,proto3" json:"invoice_name,omitempty"`
+	InvoiceNumber string `protobuf:"bytes,2,opt,name=invoice_number,json=invoiceNumber,proto3" json:"invoice_number,omitempty"`
+	// Metalhost staff are reconciling the transfer: the customer cannot finish or cancel it.
+	UnderReview   bool `protobuf:"varint,3,opt,name=under_review,json=underReview,proto3" json:"under_review,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InvoiceOtherWire) Reset() {
+	*x = InvoiceOtherWire{}
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InvoiceOtherWire) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InvoiceOtherWire) ProtoMessage() {}
+
+func (x *InvoiceOtherWire) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InvoiceOtherWire.ProtoReflect.Descriptor instead.
+func (*InvoiceOtherWire) Descriptor() ([]byte, []int) {
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *InvoiceOtherWire) GetInvoiceName() string {
+	if x != nil {
+		return x.InvoiceName
+	}
+	return ""
+}
+
+func (x *InvoiceOtherWire) GetInvoiceNumber() string {
+	if x != nil {
+		return x.InvoiceNumber
+	}
+	return ""
+}
+
+func (x *InvoiceOtherWire) GetUnderReview() bool {
+	if x != nil {
+		return x.UnderReview
+	}
+	return false
+}
+
 type InvoicePaymentPreferences struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	OrganizationName     string                 `protobuf:"bytes,1,opt,name=organization_name,json=organizationName,proto3" json:"organization_name,omitempty"`
@@ -1215,13 +1462,18 @@ type InvoicePaymentPreferences struct {
 	AvailableAutopayMethods []InvoiceAutopayMethod `protobuf:"varint,9,rep,packed,name=available_autopay_methods,json=availableAutopayMethods,proto3,enum=aes.invoicing.v1.InvoiceAutopayMethod" json:"available_autopay_methods,omitempty"`
 	// Whether a US bank account can be added and used for invoice payments.
 	BankAccountSetupAvailable bool `protobuf:"varint,10,opt,name=bank_account_setup_available,json=bankAccountSetupAvailable,proto3" json:"bank_account_setup_available,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// The most one automatic payment by each available method can be.
+	PaymentLimits []*InvoicePaymentLimit `protobuf:"bytes,11,rep,name=payment_limits,json=paymentLimits,proto3" json:"payment_limits,omitempty"`
+	// next_draft_amount_minor is above the chosen method's limit, so it will not be charged by itself.
+	// With apply_wallet_first only what the wallet leaves unpaid on the day has to fit.
+	NextDraftOverLimit bool `protobuf:"varint,12,opt,name=next_draft_over_limit,json=nextDraftOverLimit,proto3" json:"next_draft_over_limit,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *InvoicePaymentPreferences) Reset() {
 	*x = InvoicePaymentPreferences{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[7]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1233,7 +1485,7 @@ func (x *InvoicePaymentPreferences) String() string {
 func (*InvoicePaymentPreferences) ProtoMessage() {}
 
 func (x *InvoicePaymentPreferences) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[7]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1246,7 +1498,7 @@ func (x *InvoicePaymentPreferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvoicePaymentPreferences.ProtoReflect.Descriptor instead.
 func (*InvoicePaymentPreferences) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{7}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *InvoicePaymentPreferences) GetOrganizationName() string {
@@ -1319,6 +1571,20 @@ func (x *InvoicePaymentPreferences) GetBankAccountSetupAvailable() bool {
 	return false
 }
 
+func (x *InvoicePaymentPreferences) GetPaymentLimits() []*InvoicePaymentLimit {
+	if x != nil {
+		return x.PaymentLimits
+	}
+	return nil
+}
+
+func (x *InvoicePaymentPreferences) GetNextDraftOverLimit() bool {
+	if x != nil {
+		return x.NextDraftOverLimit
+	}
+	return false
+}
+
 type GetInvoicePaymentPreferencesRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	OrganizationName string                 `protobuf:"bytes,1,opt,name=organization_name,json=organizationName,proto3" json:"organization_name,omitempty"`
@@ -1328,7 +1594,7 @@ type GetInvoicePaymentPreferencesRequest struct {
 
 func (x *GetInvoicePaymentPreferencesRequest) Reset() {
 	*x = GetInvoicePaymentPreferencesRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[8]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1340,7 +1606,7 @@ func (x *GetInvoicePaymentPreferencesRequest) String() string {
 func (*GetInvoicePaymentPreferencesRequest) ProtoMessage() {}
 
 func (x *GetInvoicePaymentPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[8]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1353,7 +1619,7 @@ func (x *GetInvoicePaymentPreferencesRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use GetInvoicePaymentPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*GetInvoicePaymentPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{8}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetInvoicePaymentPreferencesRequest) GetOrganizationName() string {
@@ -1372,7 +1638,7 @@ type GetInvoicePaymentPreferencesResponse struct {
 
 func (x *GetInvoicePaymentPreferencesResponse) Reset() {
 	*x = GetInvoicePaymentPreferencesResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[9]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1384,7 +1650,7 @@ func (x *GetInvoicePaymentPreferencesResponse) String() string {
 func (*GetInvoicePaymentPreferencesResponse) ProtoMessage() {}
 
 func (x *GetInvoicePaymentPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[9]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1397,7 +1663,7 @@ func (x *GetInvoicePaymentPreferencesResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use GetInvoicePaymentPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*GetInvoicePaymentPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{9}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetInvoicePaymentPreferencesResponse) GetPreferences() *InvoicePaymentPreferences {
@@ -1420,7 +1686,7 @@ type UpdateInvoicePaymentPreferencesRequest struct {
 
 func (x *UpdateInvoicePaymentPreferencesRequest) Reset() {
 	*x = UpdateInvoicePaymentPreferencesRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[10]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1432,7 +1698,7 @@ func (x *UpdateInvoicePaymentPreferencesRequest) String() string {
 func (*UpdateInvoicePaymentPreferencesRequest) ProtoMessage() {}
 
 func (x *UpdateInvoicePaymentPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[10]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1445,7 +1711,7 @@ func (x *UpdateInvoicePaymentPreferencesRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use UpdateInvoicePaymentPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateInvoicePaymentPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{10}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateInvoicePaymentPreferencesRequest) GetOrganizationName() string {
@@ -1492,7 +1758,7 @@ type UpdateInvoicePaymentPreferencesResponse struct {
 
 func (x *UpdateInvoicePaymentPreferencesResponse) Reset() {
 	*x = UpdateInvoicePaymentPreferencesResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[11]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1504,7 +1770,7 @@ func (x *UpdateInvoicePaymentPreferencesResponse) String() string {
 func (*UpdateInvoicePaymentPreferencesResponse) ProtoMessage() {}
 
 func (x *UpdateInvoicePaymentPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[11]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1517,7 +1783,7 @@ func (x *UpdateInvoicePaymentPreferencesResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use UpdateInvoicePaymentPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateInvoicePaymentPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{11}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateInvoicePaymentPreferencesResponse) GetPreferences() *InvoicePaymentPreferences {
@@ -1539,7 +1805,8 @@ type InvoiceCollectionPayment struct {
 	WireRemainingMinor    int64                         `protobuf:"varint,8,opt,name=wire_remaining_minor,json=wireRemainingMinor,proto3" json:"wire_remaining_minor,omitempty"`
 	// Only returned to an authorized payer for a payment that needs card authentication.
 	ClientSecret string `protobuf:"bytes,9,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
-	// Why a failed or returned payment did not complete, in words safe to show the customer.
+	// Why a payment that failed, was returned or was cancelled did not complete, and for a cancelled bank
+	// transfer what of its money had arrived. Written for the customer; empty when the reason is unknown.
 	FailureMessage string `protobuf:"bytes,10,opt,name=failure_message,json=failureMessage,proto3" json:"failure_message,omitempty"`
 	// Whether CancelInvoicePayment can end this attempt now.
 	Cancelable bool `protobuf:"varint,11,opt,name=cancelable,proto3" json:"cancelable,omitempty"`
@@ -1552,7 +1819,7 @@ type InvoiceCollectionPayment struct {
 
 func (x *InvoiceCollectionPayment) Reset() {
 	*x = InvoiceCollectionPayment{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[12]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1831,7 @@ func (x *InvoiceCollectionPayment) String() string {
 func (*InvoiceCollectionPayment) ProtoMessage() {}
 
 func (x *InvoiceCollectionPayment) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[12]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1844,7 @@ func (x *InvoiceCollectionPayment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvoiceCollectionPayment.ProtoReflect.Descriptor instead.
 func (*InvoiceCollectionPayment) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{12}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *InvoiceCollectionPayment) GetName() string {
@@ -1676,7 +1943,7 @@ type CancelInvoicePaymentRequest struct {
 
 func (x *CancelInvoicePaymentRequest) Reset() {
 	*x = CancelInvoicePaymentRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[13]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1688,7 +1955,7 @@ func (x *CancelInvoicePaymentRequest) String() string {
 func (*CancelInvoicePaymentRequest) ProtoMessage() {}
 
 func (x *CancelInvoicePaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[13]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1701,7 +1968,7 @@ func (x *CancelInvoicePaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelInvoicePaymentRequest.ProtoReflect.Descriptor instead.
 func (*CancelInvoicePaymentRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{13}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CancelInvoicePaymentRequest) GetName() string {
@@ -1727,7 +1994,7 @@ type CancelInvoicePaymentResponse struct {
 
 func (x *CancelInvoicePaymentResponse) Reset() {
 	*x = CancelInvoicePaymentResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[14]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1739,7 +2006,7 @@ func (x *CancelInvoicePaymentResponse) String() string {
 func (*CancelInvoicePaymentResponse) ProtoMessage() {}
 
 func (x *CancelInvoicePaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[14]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1752,7 +2019,7 @@ func (x *CancelInvoicePaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelInvoicePaymentResponse.ProtoReflect.Descriptor instead.
 func (*CancelInvoicePaymentResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{14}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CancelInvoicePaymentResponse) GetPayment() *InvoiceCollectionPayment {
@@ -1774,7 +2041,7 @@ type CreateInvoicePaymentRequest struct {
 
 func (x *CreateInvoicePaymentRequest) Reset() {
 	*x = CreateInvoicePaymentRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[15]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1786,7 +2053,7 @@ func (x *CreateInvoicePaymentRequest) String() string {
 func (*CreateInvoicePaymentRequest) ProtoMessage() {}
 
 func (x *CreateInvoicePaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[15]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1799,7 +2066,7 @@ func (x *CreateInvoicePaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvoicePaymentRequest.ProtoReflect.Descriptor instead.
 func (*CreateInvoicePaymentRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{15}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreateInvoicePaymentRequest) GetName() string {
@@ -1839,7 +2106,7 @@ type CreateInvoicePaymentResponse struct {
 
 func (x *CreateInvoicePaymentResponse) Reset() {
 	*x = CreateInvoicePaymentResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[16]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1851,7 +2118,7 @@ func (x *CreateInvoicePaymentResponse) String() string {
 func (*CreateInvoicePaymentResponse) ProtoMessage() {}
 
 func (x *CreateInvoicePaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[16]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1864,7 +2131,7 @@ func (x *CreateInvoicePaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvoicePaymentResponse.ProtoReflect.Descriptor instead.
 func (*CreateInvoicePaymentResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{16}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateInvoicePaymentResponse) GetPayment() *InvoiceCollectionPayment {
@@ -1885,7 +2152,7 @@ type BeginInvoiceWireRequest struct {
 
 func (x *BeginInvoiceWireRequest) Reset() {
 	*x = BeginInvoiceWireRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[17]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1897,7 +2164,7 @@ func (x *BeginInvoiceWireRequest) String() string {
 func (*BeginInvoiceWireRequest) ProtoMessage() {}
 
 func (x *BeginInvoiceWireRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[17]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1910,7 +2177,7 @@ func (x *BeginInvoiceWireRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginInvoiceWireRequest.ProtoReflect.Descriptor instead.
 func (*BeginInvoiceWireRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{17}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *BeginInvoiceWireRequest) GetName() string {
@@ -1943,7 +2210,7 @@ type BeginInvoiceWireResponse struct {
 
 func (x *BeginInvoiceWireResponse) Reset() {
 	*x = BeginInvoiceWireResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[18]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1955,7 +2222,7 @@ func (x *BeginInvoiceWireResponse) String() string {
 func (*BeginInvoiceWireResponse) ProtoMessage() {}
 
 func (x *BeginInvoiceWireResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[18]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1968,7 +2235,7 @@ func (x *BeginInvoiceWireResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginInvoiceWireResponse.ProtoReflect.Descriptor instead.
 func (*BeginInvoiceWireResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{18}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BeginInvoiceWireResponse) GetPayment() *InvoiceCollectionPayment {
@@ -1982,15 +2249,18 @@ type InvoiceCreditNote struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Name   string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Number string                 `protobuf:"bytes,2,opt,name=number,proto3" json:"number,omitempty"`
-	// Positive amount credited to the wallet, including tax.
-	AmountMinor   int64 `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Positive amount credited, including tax.
+	AmountMinor int64 `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	// The part of amount_minor that was taken off this invoice while it was unpaid. The rest was added
+	// to the wallet.
+	AppliedToInvoiceMinor int64 `protobuf:"varint,4,opt,name=applied_to_invoice_minor,json=appliedToInvoiceMinor,proto3" json:"applied_to_invoice_minor,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *InvoiceCreditNote) Reset() {
 	*x = InvoiceCreditNote{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[19]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2002,7 +2272,7 @@ func (x *InvoiceCreditNote) String() string {
 func (*InvoiceCreditNote) ProtoMessage() {}
 
 func (x *InvoiceCreditNote) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[19]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2015,7 +2285,7 @@ func (x *InvoiceCreditNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvoiceCreditNote.ProtoReflect.Descriptor instead.
 func (*InvoiceCreditNote) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{19}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *InvoiceCreditNote) GetName() string {
@@ -2039,6 +2309,13 @@ func (x *InvoiceCreditNote) GetAmountMinor() int64 {
 	return 0
 }
 
+func (x *InvoiceCreditNote) GetAppliedToInvoiceMinor() int64 {
+	if x != nil {
+		return x.AppliedToInvoiceMinor
+	}
+	return 0
+}
+
 type ListInvoicesRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	OrganizationName string                 `protobuf:"bytes,1,opt,name=organization_name,json=organizationName,proto3" json:"organization_name,omitempty"`
@@ -2051,7 +2328,7 @@ type ListInvoicesRequest struct {
 
 func (x *ListInvoicesRequest) Reset() {
 	*x = ListInvoicesRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[20]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2063,7 +2340,7 @@ func (x *ListInvoicesRequest) String() string {
 func (*ListInvoicesRequest) ProtoMessage() {}
 
 func (x *ListInvoicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[20]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2076,7 +2353,7 @@ func (x *ListInvoicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvoicesRequest.ProtoReflect.Descriptor instead.
 func (*ListInvoicesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{20}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListInvoicesRequest) GetOrganizationName() string {
@@ -2117,7 +2394,7 @@ type ListInvoicesResponse struct {
 
 func (x *ListInvoicesResponse) Reset() {
 	*x = ListInvoicesResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[21]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2129,7 +2406,7 @@ func (x *ListInvoicesResponse) String() string {
 func (*ListInvoicesResponse) ProtoMessage() {}
 
 func (x *ListInvoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[21]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2142,7 +2419,7 @@ func (x *ListInvoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvoicesResponse.ProtoReflect.Descriptor instead.
 func (*ListInvoicesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{21}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListInvoicesResponse) GetInvoices() []*Invoice {
@@ -2168,7 +2445,7 @@ type GetInvoiceRequest struct {
 
 func (x *GetInvoiceRequest) Reset() {
 	*x = GetInvoiceRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[22]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2180,7 +2457,7 @@ func (x *GetInvoiceRequest) String() string {
 func (*GetInvoiceRequest) ProtoMessage() {}
 
 func (x *GetInvoiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[22]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2193,7 +2470,7 @@ func (x *GetInvoiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInvoiceRequest.ProtoReflect.Descriptor instead.
 func (*GetInvoiceRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{22}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetInvoiceRequest) GetName() string {
@@ -2212,7 +2489,7 @@ type GetInvoiceResponse struct {
 
 func (x *GetInvoiceResponse) Reset() {
 	*x = GetInvoiceResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[23]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2224,7 +2501,7 @@ func (x *GetInvoiceResponse) String() string {
 func (*GetInvoiceResponse) ProtoMessage() {}
 
 func (x *GetInvoiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[23]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2237,7 +2514,7 @@ func (x *GetInvoiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInvoiceResponse.ProtoReflect.Descriptor instead.
 func (*GetInvoiceResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{23}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetInvoiceResponse) GetInvoice() *Invoice {
@@ -2263,7 +2540,7 @@ type PayInvoiceFromWalletRequest struct {
 
 func (x *PayInvoiceFromWalletRequest) Reset() {
 	*x = PayInvoiceFromWalletRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[24]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2275,7 +2552,7 @@ func (x *PayInvoiceFromWalletRequest) String() string {
 func (*PayInvoiceFromWalletRequest) ProtoMessage() {}
 
 func (x *PayInvoiceFromWalletRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[24]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2288,7 +2565,7 @@ func (x *PayInvoiceFromWalletRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayInvoiceFromWalletRequest.ProtoReflect.Descriptor instead.
 func (*PayInvoiceFromWalletRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{24}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PayInvoiceFromWalletRequest) GetName() string {
@@ -2328,7 +2605,7 @@ type PayInvoiceFromWalletResponse struct {
 
 func (x *PayInvoiceFromWalletResponse) Reset() {
 	*x = PayInvoiceFromWalletResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[25]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2340,7 +2617,7 @@ func (x *PayInvoiceFromWalletResponse) String() string {
 func (*PayInvoiceFromWalletResponse) ProtoMessage() {}
 
 func (x *PayInvoiceFromWalletResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[25]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2353,7 +2630,7 @@ func (x *PayInvoiceFromWalletResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayInvoiceFromWalletResponse.ProtoReflect.Descriptor instead.
 func (*PayInvoiceFromWalletResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{25}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PayInvoiceFromWalletResponse) GetInvoice() *Invoice {
@@ -2372,7 +2649,7 @@ type GetInvoicePdfUrlRequest struct {
 
 func (x *GetInvoicePdfUrlRequest) Reset() {
 	*x = GetInvoicePdfUrlRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[26]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2384,7 +2661,7 @@ func (x *GetInvoicePdfUrlRequest) String() string {
 func (*GetInvoicePdfUrlRequest) ProtoMessage() {}
 
 func (x *GetInvoicePdfUrlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[26]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2397,7 +2674,7 @@ func (x *GetInvoicePdfUrlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInvoicePdfUrlRequest.ProtoReflect.Descriptor instead.
 func (*GetInvoicePdfUrlRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{26}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetInvoicePdfUrlRequest) GetName() string {
@@ -2417,7 +2694,7 @@ type GetInvoicePdfUrlResponse struct {
 
 func (x *GetInvoicePdfUrlResponse) Reset() {
 	*x = GetInvoicePdfUrlResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[27]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2429,7 +2706,7 @@ func (x *GetInvoicePdfUrlResponse) String() string {
 func (*GetInvoicePdfUrlResponse) ProtoMessage() {}
 
 func (x *GetInvoicePdfUrlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[27]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2442,7 +2719,7 @@ func (x *GetInvoicePdfUrlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInvoicePdfUrlResponse.ProtoReflect.Descriptor instead.
 func (*GetInvoicePdfUrlResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{27}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetInvoicePdfUrlResponse) GetUrl() string {
@@ -2468,7 +2745,7 @@ type GetBillingProfileRequest struct {
 
 func (x *GetBillingProfileRequest) Reset() {
 	*x = GetBillingProfileRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[28]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2480,7 +2757,7 @@ func (x *GetBillingProfileRequest) String() string {
 func (*GetBillingProfileRequest) ProtoMessage() {}
 
 func (x *GetBillingProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[28]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2493,7 +2770,7 @@ func (x *GetBillingProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetBillingProfileRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{28}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetBillingProfileRequest) GetOrganizationName() string {
@@ -2512,7 +2789,7 @@ type GetBillingProfileResponse struct {
 
 func (x *GetBillingProfileResponse) Reset() {
 	*x = GetBillingProfileResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[29]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2524,7 +2801,7 @@ func (x *GetBillingProfileResponse) String() string {
 func (*GetBillingProfileResponse) ProtoMessage() {}
 
 func (x *GetBillingProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[29]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2537,7 +2814,7 @@ func (x *GetBillingProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingProfileResponse.ProtoReflect.Descriptor instead.
 func (*GetBillingProfileResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{29}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetBillingProfileResponse) GetProfile() *BillingProfile {
@@ -2560,7 +2837,7 @@ type UpdateBillingProfileRequest struct {
 
 func (x *UpdateBillingProfileRequest) Reset() {
 	*x = UpdateBillingProfileRequest{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[30]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2572,7 +2849,7 @@ func (x *UpdateBillingProfileRequest) String() string {
 func (*UpdateBillingProfileRequest) ProtoMessage() {}
 
 func (x *UpdateBillingProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[30]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2585,7 +2862,7 @@ func (x *UpdateBillingProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBillingProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateBillingProfileRequest) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{30}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *UpdateBillingProfileRequest) GetOrganizationName() string {
@@ -2625,7 +2902,7 @@ type UpdateBillingProfileResponse struct {
 
 func (x *UpdateBillingProfileResponse) Reset() {
 	*x = UpdateBillingProfileResponse{}
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[31]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2637,7 +2914,7 @@ func (x *UpdateBillingProfileResponse) String() string {
 func (*UpdateBillingProfileResponse) ProtoMessage() {}
 
 func (x *UpdateBillingProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[31]
+	mi := &file_aes_invoicing_v1_invoicing_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2650,7 +2927,7 @@ func (x *UpdateBillingProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBillingProfileResponse.ProtoReflect.Descriptor instead.
 func (*UpdateBillingProfileResponse) Descriptor() ([]byte, []int) {
-	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{31}
+	return file_aes_invoicing_v1_invoicing_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *UpdateBillingProfileResponse) GetProfile() *BillingProfile {
@@ -2710,7 +2987,7 @@ const file_aes_invoicing_v1_invoicing_proto_rawDesc = "" +
 	"\btax_type\x18\x02 \x01(\tR\ataxType\x12!\n" +
 	"\frate_percent\x18\x03 \x01(\tR\vratePercent\x12#\n" +
 	"\rtaxable_minor\x18\x04 \x01(\x03R\ftaxableMinor\x12\x1b\n" +
-	"\ttax_minor\x18\x05 \x01(\x03R\btaxMinor\"\xf8\x0f\n" +
+	"\ttax_minor\x18\x05 \x01(\x03R\btaxMinor\"\xec\x12\n" +
 	"\aInvoice\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12+\n" +
@@ -2756,10 +3033,24 @@ const file_aes_invoicing_v1_invoicing_proto_rawDesc = "" +
 	"\x0eactive_payment\x18& \x01(\v2*.aes.invoicing.v1.InvoiceCollectionPaymentR\ractivePayment\x12%\n" +
 	"\x0ewire_available\x18' \x01(\bR\rwireAvailable\x12)\n" +
 	"\x10wire_recommended\x18( \x01(\bR\x0fwireRecommended\x12b\n" +
-	"\x19available_payment_methods\x18) \x03(\x0e2&.aes.invoicing.v1.InvoicePaymentMethodR\x17availablePaymentMethodsB\x17\n" +
+	"\x19available_payment_methods\x18) \x03(\x0e2&.aes.invoicing.v1.InvoicePaymentMethodR\x17availablePaymentMethods\x120\n" +
+	"\x14credit_applied_minor\x18* \x01(\x03R\x12creditAppliedMinor\x12L\n" +
+	"\x0epayment_limits\x18+ \x03(\v2%.aes.invoicing.v1.InvoicePaymentLimitR\rpaymentLimits\x12J\n" +
+	"\x0fother_open_wire\x18, \x01(\v2\".aes.invoicing.v1.InvoiceOtherWireR\rotherOpenWire\x12J\n" +
+	"\rpayment_block\x18- \x01(\x0e2%.aes.invoicing.v1.InvoicePaymentBlockR\fpaymentBlock\x12=\n" +
+	"\x18wallet_promotional_minor\x18. \x01(\x03H\x03R\x16walletPromotionalMinor\x88\x01\x01B\x17\n" +
 	"\x15_wallet_balance_minorB\x17\n" +
 	"\x15_wallet_payable_minorB\x1d\n" +
-	"\x1b_wallet_funds_running_usage\"\xc5\x04\n" +
+	"\x1b_wallet_funds_running_usageB\x1b\n" +
+	"\x19_wallet_promotional_minor\"\x9f\x01\n" +
+	"\x13InvoicePaymentLimit\x12>\n" +
+	"\x06method\x18\x01 \x01(\x0e2&.aes.invoicing.v1.InvoicePaymentMethodR\x06method\x12#\n" +
+	"\rmaximum_minor\x18\x02 \x01(\x03R\fmaximumMinor\x12#\n" +
+	"\rminimum_minor\x18\x03 \x01(\x03R\fminimumMinor\"\x7f\n" +
+	"\x10InvoiceOtherWire\x12!\n" +
+	"\finvoice_name\x18\x01 \x01(\tR\vinvoiceName\x12%\n" +
+	"\x0einvoice_number\x18\x02 \x01(\tR\rinvoiceNumber\x12!\n" +
+	"\funder_review\x18\x03 \x01(\bR\vunderReview\"\xc6\x05\n" +
 	"\x19InvoicePaymentPreferences\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\x12M\n" +
 	"\x0eautopay_method\x18\x02 \x01(\x0e2&.aes.invoicing.v1.InvoiceAutopayMethodR\rautopayMethod\x12.\n" +
@@ -2771,7 +3062,9 @@ const file_aes_invoicing_v1_invoicing_proto_rawDesc = "" +
 	"\x14billing_account_name\x18\b \x01(\tR\x12billingAccountName\x12b\n" +
 	"\x19available_autopay_methods\x18\t \x03(\x0e2&.aes.invoicing.v1.InvoiceAutopayMethodR\x17availableAutopayMethods\x12?\n" +
 	"\x1cbank_account_setup_available\x18\n" +
-	" \x01(\bR\x19bankAccountSetupAvailable\"R\n" +
+	" \x01(\bR\x19bankAccountSetupAvailable\x12L\n" +
+	"\x0epayment_limits\x18\v \x03(\v2%.aes.invoicing.v1.InvoicePaymentLimitR\rpaymentLimits\x121\n" +
+	"\x15next_draft_over_limit\x18\f \x01(\bR\x12nextDraftOverLimit\"R\n" +
 	"#GetInvoicePaymentPreferencesRequest\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\"u\n" +
 	"$GetInvoicePaymentPreferencesResponse\x12M\n" +
@@ -2817,11 +3110,12 @@ const file_aes_invoicing_v1_invoicing_proto_rawDesc = "" +
 	"\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\x12'\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"`\n" +
 	"\x18BeginInvoiceWireResponse\x12D\n" +
-	"\apayment\x18\x01 \x01(\v2*.aes.invoicing.v1.InvoiceCollectionPaymentR\apayment\"b\n" +
+	"\apayment\x18\x01 \x01(\v2*.aes.invoicing.v1.InvoiceCollectionPaymentR\apayment\"\x9b\x01\n" +
 	"\x11InvoiceCreditNote\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12!\n" +
-	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\"\x9f\x01\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x127\n" +
+	"\x18applied_to_invoice_minor\x18\x04 \x01(\x03R\x15appliedToInvoiceMinor\"\x9f\x01\n" +
 	"\x13ListInvoicesRequest\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\x12\x1f\n" +
 	"\vunpaid_only\x18\x02 \x01(\bR\n" +
@@ -2869,13 +3163,20 @@ const file_aes_invoicing_v1_invoicing_proto_rawDesc = "" +
 	"\x1aINVOICE_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13INVOICE_STATUS_OPEN\x10\x01\x12\x17\n" +
 	"\x13INVOICE_STATUS_PAID\x10\x02\x12\x17\n" +
-	"\x13INVOICE_STATUS_VOID\x10\x03*\xc3\x01\n" +
+	"\x13INVOICE_STATUS_VOID\x10\x03*\xeb\x01\n" +
 	"\x14InvoicePaymentMethod\x12&\n" +
 	"\"INVOICE_PAYMENT_METHOD_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dINVOICE_PAYMENT_METHOD_WALLET\x10\x01\x12\x1f\n" +
 	"\x1bINVOICE_PAYMENT_METHOD_WIRE\x10\x02\x12\x1e\n" +
 	"\x1aINVOICE_PAYMENT_METHOD_ACH\x10\x03\x12\x1f\n" +
-	"\x1bINVOICE_PAYMENT_METHOD_CARD\x10\x04*\xa2\x01\n" +
+	"\x1bINVOICE_PAYMENT_METHOD_CARD\x10\x04\x12&\n" +
+	"\"INVOICE_PAYMENT_METHOD_CREDIT_NOTE\x10\x05*\xde\x01\n" +
+	"\x13InvoicePaymentBlock\x12%\n" +
+	"!INVOICE_PAYMENT_BLOCK_UNSPECIFIED\x10\x00\x12%\n" +
+	"!INVOICE_PAYMENT_BLOCK_NOT_ALLOWED\x10\x01\x12+\n" +
+	"'INVOICE_PAYMENT_BLOCK_ACCOUNT_SUSPENDED\x10\x02\x12%\n" +
+	"!INVOICE_PAYMENT_BLOCK_ORDER_ENDED\x10\x03\x12%\n" +
+	"!INVOICE_PAYMENT_BLOCK_UNAVAILABLE\x10\x04*\xa2\x01\n" +
 	"\x14InvoiceAutopayMethod\x12&\n" +
 	"\"INVOICE_AUTOPAY_METHOD_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dINVOICE_AUTOPAY_METHOD_MANUAL\x10\x01\x12\x1e\n" +
@@ -2919,105 +3220,113 @@ func file_aes_invoicing_v1_invoicing_proto_rawDescGZIP() []byte {
 	return file_aes_invoicing_v1_invoicing_proto_rawDescData
 }
 
-var file_aes_invoicing_v1_invoicing_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_aes_invoicing_v1_invoicing_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_aes_invoicing_v1_invoicing_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_aes_invoicing_v1_invoicing_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_aes_invoicing_v1_invoicing_proto_goTypes = []any{
 	(InvoiceKind)(0),                                // 0: aes.invoicing.v1.InvoiceKind
 	(InvoiceStatus)(0),                              // 1: aes.invoicing.v1.InvoiceStatus
 	(InvoicePaymentMethod)(0),                       // 2: aes.invoicing.v1.InvoicePaymentMethod
-	(InvoiceAutopayMethod)(0),                       // 3: aes.invoicing.v1.InvoiceAutopayMethod
-	(InvoiceCollectionPaymentState)(0),              // 4: aes.invoicing.v1.InvoiceCollectionPaymentState
-	(*PostalAddress)(nil),                           // 5: aes.invoicing.v1.PostalAddress
-	(*TaxId)(nil),                                   // 6: aes.invoicing.v1.TaxId
-	(*BillingProfile)(nil),                          // 7: aes.invoicing.v1.BillingProfile
-	(*InvoiceLine)(nil),                             // 8: aes.invoicing.v1.InvoiceLine
-	(*InvoicePayment)(nil),                          // 9: aes.invoicing.v1.InvoicePayment
-	(*TaxBreakdown)(nil),                            // 10: aes.invoicing.v1.TaxBreakdown
-	(*Invoice)(nil),                                 // 11: aes.invoicing.v1.Invoice
-	(*InvoicePaymentPreferences)(nil),               // 12: aes.invoicing.v1.InvoicePaymentPreferences
-	(*GetInvoicePaymentPreferencesRequest)(nil),     // 13: aes.invoicing.v1.GetInvoicePaymentPreferencesRequest
-	(*GetInvoicePaymentPreferencesResponse)(nil),    // 14: aes.invoicing.v1.GetInvoicePaymentPreferencesResponse
-	(*UpdateInvoicePaymentPreferencesRequest)(nil),  // 15: aes.invoicing.v1.UpdateInvoicePaymentPreferencesRequest
-	(*UpdateInvoicePaymentPreferencesResponse)(nil), // 16: aes.invoicing.v1.UpdateInvoicePaymentPreferencesResponse
-	(*InvoiceCollectionPayment)(nil),                // 17: aes.invoicing.v1.InvoiceCollectionPayment
-	(*CancelInvoicePaymentRequest)(nil),             // 18: aes.invoicing.v1.CancelInvoicePaymentRequest
-	(*CancelInvoicePaymentResponse)(nil),            // 19: aes.invoicing.v1.CancelInvoicePaymentResponse
-	(*CreateInvoicePaymentRequest)(nil),             // 20: aes.invoicing.v1.CreateInvoicePaymentRequest
-	(*CreateInvoicePaymentResponse)(nil),            // 21: aes.invoicing.v1.CreateInvoicePaymentResponse
-	(*BeginInvoiceWireRequest)(nil),                 // 22: aes.invoicing.v1.BeginInvoiceWireRequest
-	(*BeginInvoiceWireResponse)(nil),                // 23: aes.invoicing.v1.BeginInvoiceWireResponse
-	(*InvoiceCreditNote)(nil),                       // 24: aes.invoicing.v1.InvoiceCreditNote
-	(*ListInvoicesRequest)(nil),                     // 25: aes.invoicing.v1.ListInvoicesRequest
-	(*ListInvoicesResponse)(nil),                    // 26: aes.invoicing.v1.ListInvoicesResponse
-	(*GetInvoiceRequest)(nil),                       // 27: aes.invoicing.v1.GetInvoiceRequest
-	(*GetInvoiceResponse)(nil),                      // 28: aes.invoicing.v1.GetInvoiceResponse
-	(*PayInvoiceFromWalletRequest)(nil),             // 29: aes.invoicing.v1.PayInvoiceFromWalletRequest
-	(*PayInvoiceFromWalletResponse)(nil),            // 30: aes.invoicing.v1.PayInvoiceFromWalletResponse
-	(*GetInvoicePdfUrlRequest)(nil),                 // 31: aes.invoicing.v1.GetInvoicePdfUrlRequest
-	(*GetInvoicePdfUrlResponse)(nil),                // 32: aes.invoicing.v1.GetInvoicePdfUrlResponse
-	(*GetBillingProfileRequest)(nil),                // 33: aes.invoicing.v1.GetBillingProfileRequest
-	(*GetBillingProfileResponse)(nil),               // 34: aes.invoicing.v1.GetBillingProfileResponse
-	(*UpdateBillingProfileRequest)(nil),             // 35: aes.invoicing.v1.UpdateBillingProfileRequest
-	(*UpdateBillingProfileResponse)(nil),            // 36: aes.invoicing.v1.UpdateBillingProfileResponse
+	(InvoicePaymentBlock)(0),                        // 3: aes.invoicing.v1.InvoicePaymentBlock
+	(InvoiceAutopayMethod)(0),                       // 4: aes.invoicing.v1.InvoiceAutopayMethod
+	(InvoiceCollectionPaymentState)(0),              // 5: aes.invoicing.v1.InvoiceCollectionPaymentState
+	(*PostalAddress)(nil),                           // 6: aes.invoicing.v1.PostalAddress
+	(*TaxId)(nil),                                   // 7: aes.invoicing.v1.TaxId
+	(*BillingProfile)(nil),                          // 8: aes.invoicing.v1.BillingProfile
+	(*InvoiceLine)(nil),                             // 9: aes.invoicing.v1.InvoiceLine
+	(*InvoicePayment)(nil),                          // 10: aes.invoicing.v1.InvoicePayment
+	(*TaxBreakdown)(nil),                            // 11: aes.invoicing.v1.TaxBreakdown
+	(*Invoice)(nil),                                 // 12: aes.invoicing.v1.Invoice
+	(*InvoicePaymentLimit)(nil),                     // 13: aes.invoicing.v1.InvoicePaymentLimit
+	(*InvoiceOtherWire)(nil),                        // 14: aes.invoicing.v1.InvoiceOtherWire
+	(*InvoicePaymentPreferences)(nil),               // 15: aes.invoicing.v1.InvoicePaymentPreferences
+	(*GetInvoicePaymentPreferencesRequest)(nil),     // 16: aes.invoicing.v1.GetInvoicePaymentPreferencesRequest
+	(*GetInvoicePaymentPreferencesResponse)(nil),    // 17: aes.invoicing.v1.GetInvoicePaymentPreferencesResponse
+	(*UpdateInvoicePaymentPreferencesRequest)(nil),  // 18: aes.invoicing.v1.UpdateInvoicePaymentPreferencesRequest
+	(*UpdateInvoicePaymentPreferencesResponse)(nil), // 19: aes.invoicing.v1.UpdateInvoicePaymentPreferencesResponse
+	(*InvoiceCollectionPayment)(nil),                // 20: aes.invoicing.v1.InvoiceCollectionPayment
+	(*CancelInvoicePaymentRequest)(nil),             // 21: aes.invoicing.v1.CancelInvoicePaymentRequest
+	(*CancelInvoicePaymentResponse)(nil),            // 22: aes.invoicing.v1.CancelInvoicePaymentResponse
+	(*CreateInvoicePaymentRequest)(nil),             // 23: aes.invoicing.v1.CreateInvoicePaymentRequest
+	(*CreateInvoicePaymentResponse)(nil),            // 24: aes.invoicing.v1.CreateInvoicePaymentResponse
+	(*BeginInvoiceWireRequest)(nil),                 // 25: aes.invoicing.v1.BeginInvoiceWireRequest
+	(*BeginInvoiceWireResponse)(nil),                // 26: aes.invoicing.v1.BeginInvoiceWireResponse
+	(*InvoiceCreditNote)(nil),                       // 27: aes.invoicing.v1.InvoiceCreditNote
+	(*ListInvoicesRequest)(nil),                     // 28: aes.invoicing.v1.ListInvoicesRequest
+	(*ListInvoicesResponse)(nil),                    // 29: aes.invoicing.v1.ListInvoicesResponse
+	(*GetInvoiceRequest)(nil),                       // 30: aes.invoicing.v1.GetInvoiceRequest
+	(*GetInvoiceResponse)(nil),                      // 31: aes.invoicing.v1.GetInvoiceResponse
+	(*PayInvoiceFromWalletRequest)(nil),             // 32: aes.invoicing.v1.PayInvoiceFromWalletRequest
+	(*PayInvoiceFromWalletResponse)(nil),            // 33: aes.invoicing.v1.PayInvoiceFromWalletResponse
+	(*GetInvoicePdfUrlRequest)(nil),                 // 34: aes.invoicing.v1.GetInvoicePdfUrlRequest
+	(*GetInvoicePdfUrlResponse)(nil),                // 35: aes.invoicing.v1.GetInvoicePdfUrlResponse
+	(*GetBillingProfileRequest)(nil),                // 36: aes.invoicing.v1.GetBillingProfileRequest
+	(*GetBillingProfileResponse)(nil),               // 37: aes.invoicing.v1.GetBillingProfileResponse
+	(*UpdateBillingProfileRequest)(nil),             // 38: aes.invoicing.v1.UpdateBillingProfileRequest
+	(*UpdateBillingProfileResponse)(nil),            // 39: aes.invoicing.v1.UpdateBillingProfileResponse
 }
 var file_aes_invoicing_v1_invoicing_proto_depIdxs = []int32{
-	5,  // 0: aes.invoicing.v1.BillingProfile.address:type_name -> aes.invoicing.v1.PostalAddress
-	6,  // 1: aes.invoicing.v1.BillingProfile.tax_id:type_name -> aes.invoicing.v1.TaxId
-	5,  // 2: aes.invoicing.v1.BillingProfile.suggested_card_billing_address:type_name -> aes.invoicing.v1.PostalAddress
+	6,  // 0: aes.invoicing.v1.BillingProfile.address:type_name -> aes.invoicing.v1.PostalAddress
+	7,  // 1: aes.invoicing.v1.BillingProfile.tax_id:type_name -> aes.invoicing.v1.TaxId
+	6,  // 2: aes.invoicing.v1.BillingProfile.suggested_card_billing_address:type_name -> aes.invoicing.v1.PostalAddress
 	2,  // 3: aes.invoicing.v1.InvoicePayment.method:type_name -> aes.invoicing.v1.InvoicePaymentMethod
 	0,  // 4: aes.invoicing.v1.Invoice.kind:type_name -> aes.invoicing.v1.InvoiceKind
 	1,  // 5: aes.invoicing.v1.Invoice.status:type_name -> aes.invoicing.v1.InvoiceStatus
-	5,  // 6: aes.invoicing.v1.Invoice.bill_to_address:type_name -> aes.invoicing.v1.PostalAddress
-	6,  // 7: aes.invoicing.v1.Invoice.tax_id:type_name -> aes.invoicing.v1.TaxId
-	8,  // 8: aes.invoicing.v1.Invoice.lines:type_name -> aes.invoicing.v1.InvoiceLine
-	9,  // 9: aes.invoicing.v1.Invoice.payments:type_name -> aes.invoicing.v1.InvoicePayment
-	10, // 10: aes.invoicing.v1.Invoice.tax_breakdown:type_name -> aes.invoicing.v1.TaxBreakdown
-	24, // 11: aes.invoicing.v1.Invoice.credit_notes:type_name -> aes.invoicing.v1.InvoiceCreditNote
-	17, // 12: aes.invoicing.v1.Invoice.active_payment:type_name -> aes.invoicing.v1.InvoiceCollectionPayment
+	6,  // 6: aes.invoicing.v1.Invoice.bill_to_address:type_name -> aes.invoicing.v1.PostalAddress
+	7,  // 7: aes.invoicing.v1.Invoice.tax_id:type_name -> aes.invoicing.v1.TaxId
+	9,  // 8: aes.invoicing.v1.Invoice.lines:type_name -> aes.invoicing.v1.InvoiceLine
+	10, // 9: aes.invoicing.v1.Invoice.payments:type_name -> aes.invoicing.v1.InvoicePayment
+	11, // 10: aes.invoicing.v1.Invoice.tax_breakdown:type_name -> aes.invoicing.v1.TaxBreakdown
+	27, // 11: aes.invoicing.v1.Invoice.credit_notes:type_name -> aes.invoicing.v1.InvoiceCreditNote
+	20, // 12: aes.invoicing.v1.Invoice.active_payment:type_name -> aes.invoicing.v1.InvoiceCollectionPayment
 	2,  // 13: aes.invoicing.v1.Invoice.available_payment_methods:type_name -> aes.invoicing.v1.InvoicePaymentMethod
-	3,  // 14: aes.invoicing.v1.InvoicePaymentPreferences.autopay_method:type_name -> aes.invoicing.v1.InvoiceAutopayMethod
-	3,  // 15: aes.invoicing.v1.InvoicePaymentPreferences.available_autopay_methods:type_name -> aes.invoicing.v1.InvoiceAutopayMethod
-	12, // 16: aes.invoicing.v1.GetInvoicePaymentPreferencesResponse.preferences:type_name -> aes.invoicing.v1.InvoicePaymentPreferences
-	3,  // 17: aes.invoicing.v1.UpdateInvoicePaymentPreferencesRequest.autopay_method:type_name -> aes.invoicing.v1.InvoiceAutopayMethod
-	12, // 18: aes.invoicing.v1.UpdateInvoicePaymentPreferencesResponse.preferences:type_name -> aes.invoicing.v1.InvoicePaymentPreferences
-	2,  // 19: aes.invoicing.v1.InvoiceCollectionPayment.method:type_name -> aes.invoicing.v1.InvoicePaymentMethod
-	4,  // 20: aes.invoicing.v1.InvoiceCollectionPayment.state:type_name -> aes.invoicing.v1.InvoiceCollectionPaymentState
-	17, // 21: aes.invoicing.v1.CancelInvoicePaymentResponse.payment:type_name -> aes.invoicing.v1.InvoiceCollectionPayment
-	17, // 22: aes.invoicing.v1.CreateInvoicePaymentResponse.payment:type_name -> aes.invoicing.v1.InvoiceCollectionPayment
-	17, // 23: aes.invoicing.v1.BeginInvoiceWireResponse.payment:type_name -> aes.invoicing.v1.InvoiceCollectionPayment
-	11, // 24: aes.invoicing.v1.ListInvoicesResponse.invoices:type_name -> aes.invoicing.v1.Invoice
-	11, // 25: aes.invoicing.v1.GetInvoiceResponse.invoice:type_name -> aes.invoicing.v1.Invoice
-	11, // 26: aes.invoicing.v1.PayInvoiceFromWalletResponse.invoice:type_name -> aes.invoicing.v1.Invoice
-	7,  // 27: aes.invoicing.v1.GetBillingProfileResponse.profile:type_name -> aes.invoicing.v1.BillingProfile
-	7,  // 28: aes.invoicing.v1.UpdateBillingProfileRequest.profile:type_name -> aes.invoicing.v1.BillingProfile
-	7,  // 29: aes.invoicing.v1.UpdateBillingProfileResponse.profile:type_name -> aes.invoicing.v1.BillingProfile
-	25, // 30: aes.invoicing.v1.InvoicingService.ListInvoices:input_type -> aes.invoicing.v1.ListInvoicesRequest
-	27, // 31: aes.invoicing.v1.InvoicingService.GetInvoice:input_type -> aes.invoicing.v1.GetInvoiceRequest
-	29, // 32: aes.invoicing.v1.InvoicingService.PayInvoiceFromWallet:input_type -> aes.invoicing.v1.PayInvoiceFromWalletRequest
-	31, // 33: aes.invoicing.v1.InvoicingService.GetInvoicePdfUrl:input_type -> aes.invoicing.v1.GetInvoicePdfUrlRequest
-	33, // 34: aes.invoicing.v1.InvoicingService.GetBillingProfile:input_type -> aes.invoicing.v1.GetBillingProfileRequest
-	35, // 35: aes.invoicing.v1.InvoicingService.UpdateBillingProfile:input_type -> aes.invoicing.v1.UpdateBillingProfileRequest
-	13, // 36: aes.invoicing.v1.InvoicingService.GetInvoicePaymentPreferences:input_type -> aes.invoicing.v1.GetInvoicePaymentPreferencesRequest
-	15, // 37: aes.invoicing.v1.InvoicingService.UpdateInvoicePaymentPreferences:input_type -> aes.invoicing.v1.UpdateInvoicePaymentPreferencesRequest
-	20, // 38: aes.invoicing.v1.InvoicingService.CreateInvoicePayment:input_type -> aes.invoicing.v1.CreateInvoicePaymentRequest
-	22, // 39: aes.invoicing.v1.InvoicingService.BeginInvoiceWire:input_type -> aes.invoicing.v1.BeginInvoiceWireRequest
-	18, // 40: aes.invoicing.v1.InvoicingService.CancelInvoicePayment:input_type -> aes.invoicing.v1.CancelInvoicePaymentRequest
-	26, // 41: aes.invoicing.v1.InvoicingService.ListInvoices:output_type -> aes.invoicing.v1.ListInvoicesResponse
-	28, // 42: aes.invoicing.v1.InvoicingService.GetInvoice:output_type -> aes.invoicing.v1.GetInvoiceResponse
-	30, // 43: aes.invoicing.v1.InvoicingService.PayInvoiceFromWallet:output_type -> aes.invoicing.v1.PayInvoiceFromWalletResponse
-	32, // 44: aes.invoicing.v1.InvoicingService.GetInvoicePdfUrl:output_type -> aes.invoicing.v1.GetInvoicePdfUrlResponse
-	34, // 45: aes.invoicing.v1.InvoicingService.GetBillingProfile:output_type -> aes.invoicing.v1.GetBillingProfileResponse
-	36, // 46: aes.invoicing.v1.InvoicingService.UpdateBillingProfile:output_type -> aes.invoicing.v1.UpdateBillingProfileResponse
-	14, // 47: aes.invoicing.v1.InvoicingService.GetInvoicePaymentPreferences:output_type -> aes.invoicing.v1.GetInvoicePaymentPreferencesResponse
-	16, // 48: aes.invoicing.v1.InvoicingService.UpdateInvoicePaymentPreferences:output_type -> aes.invoicing.v1.UpdateInvoicePaymentPreferencesResponse
-	21, // 49: aes.invoicing.v1.InvoicingService.CreateInvoicePayment:output_type -> aes.invoicing.v1.CreateInvoicePaymentResponse
-	23, // 50: aes.invoicing.v1.InvoicingService.BeginInvoiceWire:output_type -> aes.invoicing.v1.BeginInvoiceWireResponse
-	19, // 51: aes.invoicing.v1.InvoicingService.CancelInvoicePayment:output_type -> aes.invoicing.v1.CancelInvoicePaymentResponse
-	41, // [41:52] is the sub-list for method output_type
-	30, // [30:41] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	13, // 14: aes.invoicing.v1.Invoice.payment_limits:type_name -> aes.invoicing.v1.InvoicePaymentLimit
+	14, // 15: aes.invoicing.v1.Invoice.other_open_wire:type_name -> aes.invoicing.v1.InvoiceOtherWire
+	3,  // 16: aes.invoicing.v1.Invoice.payment_block:type_name -> aes.invoicing.v1.InvoicePaymentBlock
+	2,  // 17: aes.invoicing.v1.InvoicePaymentLimit.method:type_name -> aes.invoicing.v1.InvoicePaymentMethod
+	4,  // 18: aes.invoicing.v1.InvoicePaymentPreferences.autopay_method:type_name -> aes.invoicing.v1.InvoiceAutopayMethod
+	4,  // 19: aes.invoicing.v1.InvoicePaymentPreferences.available_autopay_methods:type_name -> aes.invoicing.v1.InvoiceAutopayMethod
+	13, // 20: aes.invoicing.v1.InvoicePaymentPreferences.payment_limits:type_name -> aes.invoicing.v1.InvoicePaymentLimit
+	15, // 21: aes.invoicing.v1.GetInvoicePaymentPreferencesResponse.preferences:type_name -> aes.invoicing.v1.InvoicePaymentPreferences
+	4,  // 22: aes.invoicing.v1.UpdateInvoicePaymentPreferencesRequest.autopay_method:type_name -> aes.invoicing.v1.InvoiceAutopayMethod
+	15, // 23: aes.invoicing.v1.UpdateInvoicePaymentPreferencesResponse.preferences:type_name -> aes.invoicing.v1.InvoicePaymentPreferences
+	2,  // 24: aes.invoicing.v1.InvoiceCollectionPayment.method:type_name -> aes.invoicing.v1.InvoicePaymentMethod
+	5,  // 25: aes.invoicing.v1.InvoiceCollectionPayment.state:type_name -> aes.invoicing.v1.InvoiceCollectionPaymentState
+	20, // 26: aes.invoicing.v1.CancelInvoicePaymentResponse.payment:type_name -> aes.invoicing.v1.InvoiceCollectionPayment
+	20, // 27: aes.invoicing.v1.CreateInvoicePaymentResponse.payment:type_name -> aes.invoicing.v1.InvoiceCollectionPayment
+	20, // 28: aes.invoicing.v1.BeginInvoiceWireResponse.payment:type_name -> aes.invoicing.v1.InvoiceCollectionPayment
+	12, // 29: aes.invoicing.v1.ListInvoicesResponse.invoices:type_name -> aes.invoicing.v1.Invoice
+	12, // 30: aes.invoicing.v1.GetInvoiceResponse.invoice:type_name -> aes.invoicing.v1.Invoice
+	12, // 31: aes.invoicing.v1.PayInvoiceFromWalletResponse.invoice:type_name -> aes.invoicing.v1.Invoice
+	8,  // 32: aes.invoicing.v1.GetBillingProfileResponse.profile:type_name -> aes.invoicing.v1.BillingProfile
+	8,  // 33: aes.invoicing.v1.UpdateBillingProfileRequest.profile:type_name -> aes.invoicing.v1.BillingProfile
+	8,  // 34: aes.invoicing.v1.UpdateBillingProfileResponse.profile:type_name -> aes.invoicing.v1.BillingProfile
+	28, // 35: aes.invoicing.v1.InvoicingService.ListInvoices:input_type -> aes.invoicing.v1.ListInvoicesRequest
+	30, // 36: aes.invoicing.v1.InvoicingService.GetInvoice:input_type -> aes.invoicing.v1.GetInvoiceRequest
+	32, // 37: aes.invoicing.v1.InvoicingService.PayInvoiceFromWallet:input_type -> aes.invoicing.v1.PayInvoiceFromWalletRequest
+	34, // 38: aes.invoicing.v1.InvoicingService.GetInvoicePdfUrl:input_type -> aes.invoicing.v1.GetInvoicePdfUrlRequest
+	36, // 39: aes.invoicing.v1.InvoicingService.GetBillingProfile:input_type -> aes.invoicing.v1.GetBillingProfileRequest
+	38, // 40: aes.invoicing.v1.InvoicingService.UpdateBillingProfile:input_type -> aes.invoicing.v1.UpdateBillingProfileRequest
+	16, // 41: aes.invoicing.v1.InvoicingService.GetInvoicePaymentPreferences:input_type -> aes.invoicing.v1.GetInvoicePaymentPreferencesRequest
+	18, // 42: aes.invoicing.v1.InvoicingService.UpdateInvoicePaymentPreferences:input_type -> aes.invoicing.v1.UpdateInvoicePaymentPreferencesRequest
+	23, // 43: aes.invoicing.v1.InvoicingService.CreateInvoicePayment:input_type -> aes.invoicing.v1.CreateInvoicePaymentRequest
+	25, // 44: aes.invoicing.v1.InvoicingService.BeginInvoiceWire:input_type -> aes.invoicing.v1.BeginInvoiceWireRequest
+	21, // 45: aes.invoicing.v1.InvoicingService.CancelInvoicePayment:input_type -> aes.invoicing.v1.CancelInvoicePaymentRequest
+	29, // 46: aes.invoicing.v1.InvoicingService.ListInvoices:output_type -> aes.invoicing.v1.ListInvoicesResponse
+	31, // 47: aes.invoicing.v1.InvoicingService.GetInvoice:output_type -> aes.invoicing.v1.GetInvoiceResponse
+	33, // 48: aes.invoicing.v1.InvoicingService.PayInvoiceFromWallet:output_type -> aes.invoicing.v1.PayInvoiceFromWalletResponse
+	35, // 49: aes.invoicing.v1.InvoicingService.GetInvoicePdfUrl:output_type -> aes.invoicing.v1.GetInvoicePdfUrlResponse
+	37, // 50: aes.invoicing.v1.InvoicingService.GetBillingProfile:output_type -> aes.invoicing.v1.GetBillingProfileResponse
+	39, // 51: aes.invoicing.v1.InvoicingService.UpdateBillingProfile:output_type -> aes.invoicing.v1.UpdateBillingProfileResponse
+	17, // 52: aes.invoicing.v1.InvoicingService.GetInvoicePaymentPreferences:output_type -> aes.invoicing.v1.GetInvoicePaymentPreferencesResponse
+	19, // 53: aes.invoicing.v1.InvoicingService.UpdateInvoicePaymentPreferences:output_type -> aes.invoicing.v1.UpdateInvoicePaymentPreferencesResponse
+	24, // 54: aes.invoicing.v1.InvoicingService.CreateInvoicePayment:output_type -> aes.invoicing.v1.CreateInvoicePaymentResponse
+	26, // 55: aes.invoicing.v1.InvoicingService.BeginInvoiceWire:output_type -> aes.invoicing.v1.BeginInvoiceWireResponse
+	22, // 56: aes.invoicing.v1.InvoicingService.CancelInvoicePayment:output_type -> aes.invoicing.v1.CancelInvoicePaymentResponse
+	46, // [46:57] is the sub-list for method output_type
+	35, // [35:46] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_aes_invoicing_v1_invoicing_proto_init() }
@@ -3031,8 +3340,8 @@ func file_aes_invoicing_v1_invoicing_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_invoicing_v1_invoicing_proto_rawDesc), len(file_aes_invoicing_v1_invoicing_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   32,
+			NumEnums:      6,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

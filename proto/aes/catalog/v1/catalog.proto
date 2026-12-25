@@ -24,6 +24,33 @@ service CatalogService {
   // and GPU model. Public + unauthenticated — capacity is non-sensitive catalog data (same
   // posture as GetRegionHealth).
   rpc GetVMCapacity(GetVMCapacityRequest) returns (GetVMCapacityResponse);
+  // ListImages returns the operating system images Metalhost installs, all in one answer. The list
+  // is the same for every datacenter and project.
+  rpc ListImages(ListImagesRequest) returns (ListImagesResponse);
+}
+
+message ListImagesRequest {}
+
+message ListImagesResponse {
+  // In display order: the first image is the default, the images of one family follow each other,
+  // and within a family the newest version comes first.
+  repeated OsImage images = 1;
+}
+
+// An operating system image. Give its id as spec.boot.image of a VM manifest or as os_image of a
+// bare-metal server; the address it is downloaded from is resolved by Metalhost. A datacenter may
+// not have every image ready for bare-metal servers: an order for one that is not is refused.
+message OsImage {
+  // For example "ubuntu-24-04".
+  string id = 1;
+  // Full name, for example "Ubuntu 24.04 LTS".
+  string label = 2;
+  // The distribution, the same for all its versions, for example "ubuntu".
+  string family = 3;
+  // The version as shown next to the others of its family, for example "24.04 LTS".
+  string version = 4;
+  // The login user built into the image, for example "ubuntu".
+  string default_user = 5;
 }
 
 message GetVMCapacityRequest {
@@ -124,6 +151,10 @@ message Datacenter {
   // no more VMs can be scheduled until something stops. Zero when the DC isn't READY/DEGRADED
   // (e.g. PROVISIONING DCs report 0).
   int32 capacity_pct = 11;
+  // Whether a VM can be created here with boot.install_iso (aes.compute.v1.VMBootSpec). It says that the
+  // datacenter is open for such installs, not that there is room for a given ISO right now: the create
+  // decides that before it charges. It does not depend on the state of the datacenter, so check that too.
+  bool vm_install_iso_offered = 12;
 }
 
 message ListDatacentersRequest {
@@ -198,7 +229,8 @@ message MaintenanceWindow {
 message ListMaintenanceWindowsRequest {
   // Optional DC filter; empty = all DCs.
   string datacenter_name = 1;
-  // When true, only windows whose end_time is in the future. Default false (returns history too).
+  // When true, only windows that are scheduled or active and have not ended. Default false
+  // (returns history too).
   bool active_only = 2;
   int32 page_size = 3;
   string page_token = 4;

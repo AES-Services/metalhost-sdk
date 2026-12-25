@@ -26,7 +26,9 @@ type AuditEvent struct {
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	TimestampUnix int64                  `protobuf:"varint,2,opt,name=timestamp_unix,json=timestampUnix,proto3" json:"timestamp_unix,omitempty"`
 	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
-	Principal     string                 `protobuf:"bytes,4,opt,name=principal,proto3" json:"principal,omitempty"`
+	// Who did it. A customer's search returns "Metalhost" for a message to the customer and for what an
+	// operator did, and does not find those by the operator's name.
+	Principal string `protobuf:"bytes,4,opt,name=principal,proto3" json:"principal,omitempty"`
 	// Resource the event is about, e.g. `virtual-machines/<uuid>`. Renamed from `resource` to
 	// match the platform `*_name` convention (proto audit pass).
 	ResourceName     string            `protobuf:"bytes,5,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`

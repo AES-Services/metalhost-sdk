@@ -51,7 +51,7 @@ type Disk struct {
 	SizeGib int32 `protobuf:"varint,5,opt,name=size_gib,json=sizeGib,proto3" json:"size_gib,omitempty"`
 	// [IMMUTABLE] Customer-facing storage tier — currently `nvme` only.
 	StorageClass string `protobuf:"bytes,6,opt,name=storage_class,json=storageClass,proto3" json:"storage_class,omitempty"`
-	// [OUTPUT_ONLY] PROVISIONING / AVAILABLE / ATTACHED / DELETING / DELETED.
+	// [OUTPUT_ONLY] PROVISIONING / AVAILABLE / ATTACHED / DELETING / DELETED / ERROR.
 	State string `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"`
 	// [OUTPUT_ONLY] VM the disk is currently attached to (`virtual-machines/{id}`); empty when AVAILABLE.
 	AttachedVm string `protobuf:"bytes,8,opt,name=attached_vm,json=attachedVm,proto3" json:"attached_vm,omitempty"`
@@ -65,7 +65,9 @@ type Disk struct {
 	Annotations map[string]string `protobuf:"bytes,12,rep,name=annotations,proto3" json:"annotations,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// [IMMUTABLE] Tenant Network the disk lives in (`projects/{p}/networks/{id}`). Set at create
 	// time; immutable. Disks can only attach to VMs on the same Network.
-	NetworkName   string `protobuf:"bytes,13,opt,name=network_name,json=networkName,proto3" json:"network_name,omitempty"`
+	NetworkName string `protobuf:"bytes,13,opt,name=network_name,json=networkName,proto3" json:"network_name,omitempty"`
+	// [OUTPUT_ONLY] Why the disk is in ERROR, in a sentence for the customer. Empty otherwise.
+	StateMessage  string `protobuf:"bytes,14,opt,name=state_message,json=stateMessage,proto3" json:"state_message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -187,6 +189,13 @@ func (x *Disk) GetAnnotations() map[string]string {
 func (x *Disk) GetNetworkName() string {
 	if x != nil {
 		return x.NetworkName
+	}
+	return ""
+}
+
+func (x *Disk) GetStateMessage() string {
+	if x != nil {
+		return x.StateMessage
 	}
 	return ""
 }
@@ -2900,7 +2909,7 @@ var File_aes_storage_v1_storage_proto protoreflect.FileDescriptor
 
 const file_aes_storage_v1_storage_proto_rawDesc = "" +
 	"\n" +
-	"\x1caes/storage/v1/storage.proto\x12\x0eaes.storage.v1\x1a google/protobuf/field_mask.proto\"\xf5\x04\n" +
+	"\x1caes/storage/v1/storage.proto\x12\x0eaes.storage.v1\x1a google/protobuf/field_mask.proto\"\x9a\x05\n" +
 	"\x04Disk\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12!\n" +
@@ -2916,7 +2925,8 @@ const file_aes_storage_v1_storage_proto_rawDesc = "" +
 	" \x01(\x03R\x0eupdateTimeUnix\x128\n" +
 	"\x06labels\x18\v \x03(\v2 .aes.storage.v1.Disk.LabelsEntryR\x06labels\x12G\n" +
 	"\vannotations\x18\f \x03(\v2%.aes.storage.v1.Disk.AnnotationsEntryR\vannotations\x12!\n" +
-	"\fnetwork_name\x18\r \x01(\tR\vnetworkName\x1a9\n" +
+	"\fnetwork_name\x18\r \x01(\tR\vnetworkName\x12#\n" +
+	"\rstate_message\x18\x0e \x01(\tR\fstateMessage\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +

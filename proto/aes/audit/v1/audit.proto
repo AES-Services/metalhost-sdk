@@ -16,6 +16,8 @@ message AuditEvent {
   string id = 1;
   int64 timestamp_unix = 2;
   string action = 3;
+  // Who did it. A customer's search returns "Metalhost" for a message to the customer and for what an
+  // operator did, and does not find those by the operator's name.
   string principal = 4;
   // Resource the event is about, e.g. `virtual-machines/<uuid>`. Renamed from `resource` to
   // match the platform `*_name` convention (proto audit pass).

@@ -83,6 +83,172 @@ func (DatacenterState) EnumDescriptor() ([]byte, []int) {
 	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{0}
 }
 
+type ListImagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListImagesRequest) Reset() {
+	*x = ListImagesRequest{}
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListImagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListImagesRequest) ProtoMessage() {}
+
+func (x *ListImagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListImagesRequest.ProtoReflect.Descriptor instead.
+func (*ListImagesRequest) Descriptor() ([]byte, []int) {
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{0}
+}
+
+type ListImagesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In display order: the first image is the default, the images of one family follow each other,
+	// and within a family the newest version comes first.
+	Images        []*OsImage `protobuf:"bytes,1,rep,name=images,proto3" json:"images,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListImagesResponse) Reset() {
+	*x = ListImagesResponse{}
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListImagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListImagesResponse) ProtoMessage() {}
+
+func (x *ListImagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListImagesResponse.ProtoReflect.Descriptor instead.
+func (*ListImagesResponse) Descriptor() ([]byte, []int) {
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListImagesResponse) GetImages() []*OsImage {
+	if x != nil {
+		return x.Images
+	}
+	return nil
+}
+
+// An operating system image. Give its id as spec.boot.image of a VM manifest or as os_image of a
+// bare-metal server; the address it is downloaded from is resolved by Metalhost. A datacenter may
+// not have every image ready for bare-metal servers: an order for one that is not is refused.
+type OsImage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// For example "ubuntu-24-04".
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Full name, for example "Ubuntu 24.04 LTS".
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// The distribution, the same for all its versions, for example "ubuntu".
+	Family string `protobuf:"bytes,3,opt,name=family,proto3" json:"family,omitempty"`
+	// The version as shown next to the others of its family, for example "24.04 LTS".
+	Version string `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
+	// The login user built into the image, for example "ubuntu".
+	DefaultUser   string `protobuf:"bytes,5,opt,name=default_user,json=defaultUser,proto3" json:"default_user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OsImage) Reset() {
+	*x = OsImage{}
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OsImage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OsImage) ProtoMessage() {}
+
+func (x *OsImage) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OsImage.ProtoReflect.Descriptor instead.
+func (*OsImage) Descriptor() ([]byte, []int) {
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *OsImage) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OsImage) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *OsImage) GetFamily() string {
+	if x != nil {
+		return x.Family
+	}
+	return ""
+}
+
+func (x *OsImage) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *OsImage) GetDefaultUser() string {
+	if x != nil {
+		return x.DefaultUser
+	}
+	return ""
+}
+
 type GetVMCapacityRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional filter to one datacenter. Empty = all READY/DEGRADED DCs.
@@ -93,7 +259,7 @@ type GetVMCapacityRequest struct {
 
 func (x *GetVMCapacityRequest) Reset() {
 	*x = GetVMCapacityRequest{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[0]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -105,7 +271,7 @@ func (x *GetVMCapacityRequest) String() string {
 func (*GetVMCapacityRequest) ProtoMessage() {}
 
 func (x *GetVMCapacityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[0]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -118,7 +284,7 @@ func (x *GetVMCapacityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVMCapacityRequest.ProtoReflect.Descriptor instead.
 func (*GetVMCapacityRequest) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{0}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetVMCapacityRequest) GetDatacenterName() string {
@@ -153,7 +319,7 @@ type GpuModelCapacity struct {
 
 func (x *GpuModelCapacity) Reset() {
 	*x = GpuModelCapacity{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[1]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -165,7 +331,7 @@ func (x *GpuModelCapacity) String() string {
 func (*GpuModelCapacity) ProtoMessage() {}
 
 func (x *GpuModelCapacity) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[1]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -178,7 +344,7 @@ func (x *GpuModelCapacity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GpuModelCapacity.ProtoReflect.Descriptor instead.
 func (*GpuModelCapacity) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{1}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GpuModelCapacity) GetGpuModel() string {
@@ -262,7 +428,7 @@ type VMClassCapacity struct {
 
 func (x *VMClassCapacity) Reset() {
 	*x = VMClassCapacity{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[2]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +440,7 @@ func (x *VMClassCapacity) String() string {
 func (*VMClassCapacity) ProtoMessage() {}
 
 func (x *VMClassCapacity) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[2]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +453,7 @@ func (x *VMClassCapacity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMClassCapacity.ProtoReflect.Descriptor instead.
 func (*VMClassCapacity) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{2}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *VMClassCapacity) GetCpuClass() string {
@@ -372,7 +538,7 @@ type DatacenterVMCapacity struct {
 
 func (x *DatacenterVMCapacity) Reset() {
 	*x = DatacenterVMCapacity{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[3]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -384,7 +550,7 @@ func (x *DatacenterVMCapacity) String() string {
 func (*DatacenterVMCapacity) ProtoMessage() {}
 
 func (x *DatacenterVMCapacity) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[3]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -397,7 +563,7 @@ func (x *DatacenterVMCapacity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatacenterVMCapacity.ProtoReflect.Descriptor instead.
 func (*DatacenterVMCapacity) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{3}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DatacenterVMCapacity) GetDatacenterName() string {
@@ -472,7 +638,7 @@ type GetVMCapacityResponse struct {
 
 func (x *GetVMCapacityResponse) Reset() {
 	*x = GetVMCapacityResponse{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[4]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -484,7 +650,7 @@ func (x *GetVMCapacityResponse) String() string {
 func (*GetVMCapacityResponse) ProtoMessage() {}
 
 func (x *GetVMCapacityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[4]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -497,7 +663,7 @@ func (x *GetVMCapacityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVMCapacityResponse.ProtoReflect.Descriptor instead.
 func (*GetVMCapacityResponse) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{4}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetVMCapacityResponse) GetDatacenters() []*DatacenterVMCapacity {
@@ -527,14 +693,18 @@ type Datacenter struct {
 	// capacity" badge without a second round-trip. 0 means empty (or unmeasurable); 100 means
 	// no more VMs can be scheduled until something stops. Zero when the DC isn't READY/DEGRADED
 	// (e.g. PROVISIONING DCs report 0).
-	CapacityPct   int32 `protobuf:"varint,11,opt,name=capacity_pct,json=capacityPct,proto3" json:"capacity_pct,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CapacityPct int32 `protobuf:"varint,11,opt,name=capacity_pct,json=capacityPct,proto3" json:"capacity_pct,omitempty"`
+	// Whether a VM can be created here with boot.install_iso (aes.compute.v1.VMBootSpec). It says that the
+	// datacenter is open for such installs, not that there is room for a given ISO right now: the create
+	// decides that before it charges. It does not depend on the state of the datacenter, so check that too.
+	VmInstallIsoOffered bool `protobuf:"varint,12,opt,name=vm_install_iso_offered,json=vmInstallIsoOffered,proto3" json:"vm_install_iso_offered,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Datacenter) Reset() {
 	*x = Datacenter{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[5]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -546,7 +716,7 @@ func (x *Datacenter) String() string {
 func (*Datacenter) ProtoMessage() {}
 
 func (x *Datacenter) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[5]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -559,7 +729,7 @@ func (x *Datacenter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Datacenter.ProtoReflect.Descriptor instead.
 func (*Datacenter) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{5}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Datacenter) GetName() string {
@@ -632,6 +802,13 @@ func (x *Datacenter) GetCapacityPct() int32 {
 	return 0
 }
 
+func (x *Datacenter) GetVmInstallIsoOffered() bool {
+	if x != nil {
+		return x.VmInstallIsoOffered
+	}
+	return false
+}
+
 type ListDatacentersRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	PageSize  int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -644,7 +821,7 @@ type ListDatacentersRequest struct {
 
 func (x *ListDatacentersRequest) Reset() {
 	*x = ListDatacentersRequest{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[6]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +833,7 @@ func (x *ListDatacentersRequest) String() string {
 func (*ListDatacentersRequest) ProtoMessage() {}
 
 func (x *ListDatacentersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[6]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +846,7 @@ func (x *ListDatacentersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDatacentersRequest.ProtoReflect.Descriptor instead.
 func (*ListDatacentersRequest) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{6}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListDatacentersRequest) GetPageSize() int32 {
@@ -703,7 +880,7 @@ type ListDatacentersResponse struct {
 
 func (x *ListDatacentersResponse) Reset() {
 	*x = ListDatacentersResponse{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[7]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -715,7 +892,7 @@ func (x *ListDatacentersResponse) String() string {
 func (*ListDatacentersResponse) ProtoMessage() {}
 
 func (x *ListDatacentersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[7]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -728,7 +905,7 @@ func (x *ListDatacentersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDatacentersResponse.ProtoReflect.Descriptor instead.
 func (*ListDatacentersResponse) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{7}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListDatacentersResponse) GetDatacenters() []*Datacenter {
@@ -782,7 +959,7 @@ type RegionHealth struct {
 
 func (x *RegionHealth) Reset() {
 	*x = RegionHealth{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[8]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +971,7 @@ func (x *RegionHealth) String() string {
 func (*RegionHealth) ProtoMessage() {}
 
 func (x *RegionHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[8]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +984,7 @@ func (x *RegionHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegionHealth.ProtoReflect.Descriptor instead.
 func (*RegionHealth) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{8}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RegionHealth) GetDatacenterName() string {
@@ -931,7 +1108,7 @@ type GetRegionHealthRequest struct {
 
 func (x *GetRegionHealthRequest) Reset() {
 	*x = GetRegionHealthRequest{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[9]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -943,7 +1120,7 @@ func (x *GetRegionHealthRequest) String() string {
 func (*GetRegionHealthRequest) ProtoMessage() {}
 
 func (x *GetRegionHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[9]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -956,7 +1133,7 @@ func (x *GetRegionHealthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRegionHealthRequest.ProtoReflect.Descriptor instead.
 func (*GetRegionHealthRequest) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{9}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetRegionHealthRequest) GetDatacenterName() string {
@@ -975,7 +1152,7 @@ type GetRegionHealthResponse struct {
 
 func (x *GetRegionHealthResponse) Reset() {
 	*x = GetRegionHealthResponse{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[10]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -987,7 +1164,7 @@ func (x *GetRegionHealthResponse) String() string {
 func (*GetRegionHealthResponse) ProtoMessage() {}
 
 func (x *GetRegionHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[10]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1000,7 +1177,7 @@ func (x *GetRegionHealthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRegionHealthResponse.ProtoReflect.Descriptor instead.
 func (*GetRegionHealthResponse) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{10}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetRegionHealthResponse) GetHealth() *RegionHealth {
@@ -1027,7 +1204,7 @@ type MaintenanceWindow struct {
 
 func (x *MaintenanceWindow) Reset() {
 	*x = MaintenanceWindow{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[11]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1039,7 +1216,7 @@ func (x *MaintenanceWindow) String() string {
 func (*MaintenanceWindow) ProtoMessage() {}
 
 func (x *MaintenanceWindow) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[11]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1052,7 +1229,7 @@ func (x *MaintenanceWindow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaintenanceWindow.ProtoReflect.Descriptor instead.
 func (*MaintenanceWindow) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{11}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MaintenanceWindow) GetName() string {
@@ -1108,7 +1285,8 @@ type ListMaintenanceWindowsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional DC filter; empty = all DCs.
 	DatacenterName string `protobuf:"bytes,1,opt,name=datacenter_name,json=datacenterName,proto3" json:"datacenter_name,omitempty"`
-	// When true, only windows whose end_time is in the future. Default false (returns history too).
+	// When true, only windows that are scheduled or active and have not ended. Default false
+	// (returns history too).
 	ActiveOnly    bool   `protobuf:"varint,2,opt,name=active_only,json=activeOnly,proto3" json:"active_only,omitempty"`
 	PageSize      int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken     string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
@@ -1118,7 +1296,7 @@ type ListMaintenanceWindowsRequest struct {
 
 func (x *ListMaintenanceWindowsRequest) Reset() {
 	*x = ListMaintenanceWindowsRequest{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[12]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1130,7 +1308,7 @@ func (x *ListMaintenanceWindowsRequest) String() string {
 func (*ListMaintenanceWindowsRequest) ProtoMessage() {}
 
 func (x *ListMaintenanceWindowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[12]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1143,7 +1321,7 @@ func (x *ListMaintenanceWindowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMaintenanceWindowsRequest.ProtoReflect.Descriptor instead.
 func (*ListMaintenanceWindowsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{12}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListMaintenanceWindowsRequest) GetDatacenterName() string {
@@ -1184,7 +1362,7 @@ type ListMaintenanceWindowsResponse struct {
 
 func (x *ListMaintenanceWindowsResponse) Reset() {
 	*x = ListMaintenanceWindowsResponse{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[13]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1196,7 +1374,7 @@ func (x *ListMaintenanceWindowsResponse) String() string {
 func (*ListMaintenanceWindowsResponse) ProtoMessage() {}
 
 func (x *ListMaintenanceWindowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[13]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1209,7 +1387,7 @@ func (x *ListMaintenanceWindowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMaintenanceWindowsResponse.ProtoReflect.Descriptor instead.
 func (*ListMaintenanceWindowsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{13}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListMaintenanceWindowsResponse) GetMaintenanceWindows() []*MaintenanceWindow {
@@ -1247,7 +1425,7 @@ type QuoteVirtualMachineRequest struct {
 
 func (x *QuoteVirtualMachineRequest) Reset() {
 	*x = QuoteVirtualMachineRequest{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[14]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1259,7 +1437,7 @@ func (x *QuoteVirtualMachineRequest) String() string {
 func (*QuoteVirtualMachineRequest) ProtoMessage() {}
 
 func (x *QuoteVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[14]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1272,7 +1450,7 @@ func (x *QuoteVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*QuoteVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{14}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *QuoteVirtualMachineRequest) GetVcpus() int32 {
@@ -1366,7 +1544,7 @@ type QuoteVirtualMachineResponse struct {
 
 func (x *QuoteVirtualMachineResponse) Reset() {
 	*x = QuoteVirtualMachineResponse{}
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[15]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1378,7 +1556,7 @@ func (x *QuoteVirtualMachineResponse) String() string {
 func (*QuoteVirtualMachineResponse) ProtoMessage() {}
 
 func (x *QuoteVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[15]
+	mi := &file_aes_catalog_v1_catalog_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1391,7 +1569,7 @@ func (x *QuoteVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*QuoteVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{15}
+	return file_aes_catalog_v1_catalog_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *QuoteVirtualMachineResponse) GetHourlyMinor() int64 {
@@ -1475,7 +1653,16 @@ var File_aes_catalog_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_aes_catalog_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x1caes/catalog/v1/catalog.proto\x12\x0eaes.catalog.v1\"?\n" +
+	"\x1caes/catalog/v1/catalog.proto\x12\x0eaes.catalog.v1\"\x13\n" +
+	"\x11ListImagesRequest\"E\n" +
+	"\x12ListImagesResponse\x12/\n" +
+	"\x06images\x18\x01 \x03(\v2\x17.aes.catalog.v1.OsImageR\x06images\"\x84\x01\n" +
+	"\aOsImage\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
+	"\x06family\x18\x03 \x01(\tR\x06family\x12\x18\n" +
+	"\aversion\x18\x04 \x01(\tR\aversion\x12!\n" +
+	"\fdefault_user\x18\x05 \x01(\tR\vdefaultUser\"?\n" +
 	"\x14GetVMCapacityRequest\x12'\n" +
 	"\x0fdatacenter_name\x18\x01 \x01(\tR\x0edatacenterName\"\xb0\x02\n" +
 	"\x10GpuModelCapacity\x12\x1b\n" +
@@ -1511,7 +1698,7 @@ const file_aes_catalog_v1_catalog_proto_rawDesc = "" +
 	"\fby_cpu_class\x18\t \x03(\v2\x1f.aes.catalog.v1.VMClassCapacityR\n" +
 	"byCpuClass\"_\n" +
 	"\x15GetVMCapacityResponse\x12F\n" +
-	"\vdatacenters\x18\x01 \x03(\v2$.aes.catalog.v1.DatacenterVMCapacityR\vdatacenters\"\xef\x04\n" +
+	"\vdatacenters\x18\x01 \x03(\v2$.aes.catalog.v1.DatacenterVMCapacityR\vdatacenters\"\xa4\x05\n" +
 	"\n" +
 	"Datacenter\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
@@ -1524,7 +1711,8 @@ const file_aes_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x10kubevirt_version\x18\t \x01(\tR\x0fkubevirtVersion\x12%\n" +
 	"\x0ehealth_summary\x18\n" +
 	" \x01(\tR\rhealthSummary\x12!\n" +
-	"\fcapacity_pct\x18\v \x01(\x05R\vcapacityPct\x1a9\n" +
+	"\fcapacity_pct\x18\v \x01(\x05R\vcapacityPct\x123\n" +
+	"\x16vm_install_iso_offered\x18\f \x01(\bR\x13vmInstallIsoOffered\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +
@@ -1610,13 +1798,15 @@ const file_aes_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x16DATACENTER_STATE_READY\x10\x03\x12\x1d\n" +
 	"\x19DATACENTER_STATE_DEGRADED\x10\x04\x12#\n" +
 	"\x1fDATACENTER_STATE_DEPROVISIONING\x10\x05\x12\x1c\n" +
-	"\x18DATACENTER_STATE_RETIRED\x10\x062\x9f\x04\n" +
+	"\x18DATACENTER_STATE_RETIRED\x10\x062\xf4\x04\n" +
 	"\x0eCatalogService\x12b\n" +
 	"\x0fListDatacenters\x12&.aes.catalog.v1.ListDatacentersRequest\x1a'.aes.catalog.v1.ListDatacentersResponse\x12b\n" +
 	"\x0fGetRegionHealth\x12&.aes.catalog.v1.GetRegionHealthRequest\x1a'.aes.catalog.v1.GetRegionHealthResponse\x12w\n" +
 	"\x16ListMaintenanceWindows\x12-.aes.catalog.v1.ListMaintenanceWindowsRequest\x1a..aes.catalog.v1.ListMaintenanceWindowsResponse\x12n\n" +
 	"\x13QuoteVirtualMachine\x12*.aes.catalog.v1.QuoteVirtualMachineRequest\x1a+.aes.catalog.v1.QuoteVirtualMachineResponse\x12\\\n" +
-	"\rGetVMCapacity\x12$.aes.catalog.v1.GetVMCapacityRequest\x1a%.aes.catalog.v1.GetVMCapacityResponseB\xc3\x01\n" +
+	"\rGetVMCapacity\x12$.aes.catalog.v1.GetVMCapacityRequest\x1a%.aes.catalog.v1.GetVMCapacityResponse\x12S\n" +
+	"\n" +
+	"ListImages\x12!.aes.catalog.v1.ListImagesRequest\x1a\".aes.catalog.v1.ListImagesResponseB\xc3\x01\n" +
 	"\x12com.aes.catalog.v1B\fCatalogProtoP\x01ZEgithub.com/AES-Services/metalhost-sdk/gen/go/aes/catalog/v1;catalogv1\xa2\x02\x03ACX\xaa\x02\x0eAes.Catalog.V1\xca\x02\x0eAes\\Catalog\\V1\xe2\x02\x1aAes\\Catalog\\V1\\GPBMetadata\xea\x02\x10Aes::Catalog::V1b\x06proto3"
 
 var (
@@ -1632,53 +1822,59 @@ func file_aes_catalog_v1_catalog_proto_rawDescGZIP() []byte {
 }
 
 var file_aes_catalog_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_aes_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_aes_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_aes_catalog_v1_catalog_proto_goTypes = []any{
 	(DatacenterState)(0),                   // 0: aes.catalog.v1.DatacenterState
-	(*GetVMCapacityRequest)(nil),           // 1: aes.catalog.v1.GetVMCapacityRequest
-	(*GpuModelCapacity)(nil),               // 2: aes.catalog.v1.GpuModelCapacity
-	(*VMClassCapacity)(nil),                // 3: aes.catalog.v1.VMClassCapacity
-	(*DatacenterVMCapacity)(nil),           // 4: aes.catalog.v1.DatacenterVMCapacity
-	(*GetVMCapacityResponse)(nil),          // 5: aes.catalog.v1.GetVMCapacityResponse
-	(*Datacenter)(nil),                     // 6: aes.catalog.v1.Datacenter
-	(*ListDatacentersRequest)(nil),         // 7: aes.catalog.v1.ListDatacentersRequest
-	(*ListDatacentersResponse)(nil),        // 8: aes.catalog.v1.ListDatacentersResponse
-	(*RegionHealth)(nil),                   // 9: aes.catalog.v1.RegionHealth
-	(*GetRegionHealthRequest)(nil),         // 10: aes.catalog.v1.GetRegionHealthRequest
-	(*GetRegionHealthResponse)(nil),        // 11: aes.catalog.v1.GetRegionHealthResponse
-	(*MaintenanceWindow)(nil),              // 12: aes.catalog.v1.MaintenanceWindow
-	(*ListMaintenanceWindowsRequest)(nil),  // 13: aes.catalog.v1.ListMaintenanceWindowsRequest
-	(*ListMaintenanceWindowsResponse)(nil), // 14: aes.catalog.v1.ListMaintenanceWindowsResponse
-	(*QuoteVirtualMachineRequest)(nil),     // 15: aes.catalog.v1.QuoteVirtualMachineRequest
-	(*QuoteVirtualMachineResponse)(nil),    // 16: aes.catalog.v1.QuoteVirtualMachineResponse
-	nil,                                    // 17: aes.catalog.v1.Datacenter.LabelsEntry
-	nil,                                    // 18: aes.catalog.v1.Datacenter.AnnotationsEntry
+	(*ListImagesRequest)(nil),              // 1: aes.catalog.v1.ListImagesRequest
+	(*ListImagesResponse)(nil),             // 2: aes.catalog.v1.ListImagesResponse
+	(*OsImage)(nil),                        // 3: aes.catalog.v1.OsImage
+	(*GetVMCapacityRequest)(nil),           // 4: aes.catalog.v1.GetVMCapacityRequest
+	(*GpuModelCapacity)(nil),               // 5: aes.catalog.v1.GpuModelCapacity
+	(*VMClassCapacity)(nil),                // 6: aes.catalog.v1.VMClassCapacity
+	(*DatacenterVMCapacity)(nil),           // 7: aes.catalog.v1.DatacenterVMCapacity
+	(*GetVMCapacityResponse)(nil),          // 8: aes.catalog.v1.GetVMCapacityResponse
+	(*Datacenter)(nil),                     // 9: aes.catalog.v1.Datacenter
+	(*ListDatacentersRequest)(nil),         // 10: aes.catalog.v1.ListDatacentersRequest
+	(*ListDatacentersResponse)(nil),        // 11: aes.catalog.v1.ListDatacentersResponse
+	(*RegionHealth)(nil),                   // 12: aes.catalog.v1.RegionHealth
+	(*GetRegionHealthRequest)(nil),         // 13: aes.catalog.v1.GetRegionHealthRequest
+	(*GetRegionHealthResponse)(nil),        // 14: aes.catalog.v1.GetRegionHealthResponse
+	(*MaintenanceWindow)(nil),              // 15: aes.catalog.v1.MaintenanceWindow
+	(*ListMaintenanceWindowsRequest)(nil),  // 16: aes.catalog.v1.ListMaintenanceWindowsRequest
+	(*ListMaintenanceWindowsResponse)(nil), // 17: aes.catalog.v1.ListMaintenanceWindowsResponse
+	(*QuoteVirtualMachineRequest)(nil),     // 18: aes.catalog.v1.QuoteVirtualMachineRequest
+	(*QuoteVirtualMachineResponse)(nil),    // 19: aes.catalog.v1.QuoteVirtualMachineResponse
+	nil,                                    // 20: aes.catalog.v1.Datacenter.LabelsEntry
+	nil,                                    // 21: aes.catalog.v1.Datacenter.AnnotationsEntry
 }
 var file_aes_catalog_v1_catalog_proto_depIdxs = []int32{
-	2,  // 0: aes.catalog.v1.VMClassCapacity.gpus:type_name -> aes.catalog.v1.GpuModelCapacity
-	3,  // 1: aes.catalog.v1.DatacenterVMCapacity.by_cpu_class:type_name -> aes.catalog.v1.VMClassCapacity
-	4,  // 2: aes.catalog.v1.GetVMCapacityResponse.datacenters:type_name -> aes.catalog.v1.DatacenterVMCapacity
-	0,  // 3: aes.catalog.v1.Datacenter.state:type_name -> aes.catalog.v1.DatacenterState
-	17, // 4: aes.catalog.v1.Datacenter.labels:type_name -> aes.catalog.v1.Datacenter.LabelsEntry
-	18, // 5: aes.catalog.v1.Datacenter.annotations:type_name -> aes.catalog.v1.Datacenter.AnnotationsEntry
-	6,  // 6: aes.catalog.v1.ListDatacentersResponse.datacenters:type_name -> aes.catalog.v1.Datacenter
-	9,  // 7: aes.catalog.v1.GetRegionHealthResponse.health:type_name -> aes.catalog.v1.RegionHealth
-	12, // 8: aes.catalog.v1.ListMaintenanceWindowsResponse.maintenance_windows:type_name -> aes.catalog.v1.MaintenanceWindow
-	7,  // 9: aes.catalog.v1.CatalogService.ListDatacenters:input_type -> aes.catalog.v1.ListDatacentersRequest
-	10, // 10: aes.catalog.v1.CatalogService.GetRegionHealth:input_type -> aes.catalog.v1.GetRegionHealthRequest
-	13, // 11: aes.catalog.v1.CatalogService.ListMaintenanceWindows:input_type -> aes.catalog.v1.ListMaintenanceWindowsRequest
-	15, // 12: aes.catalog.v1.CatalogService.QuoteVirtualMachine:input_type -> aes.catalog.v1.QuoteVirtualMachineRequest
-	1,  // 13: aes.catalog.v1.CatalogService.GetVMCapacity:input_type -> aes.catalog.v1.GetVMCapacityRequest
-	8,  // 14: aes.catalog.v1.CatalogService.ListDatacenters:output_type -> aes.catalog.v1.ListDatacentersResponse
-	11, // 15: aes.catalog.v1.CatalogService.GetRegionHealth:output_type -> aes.catalog.v1.GetRegionHealthResponse
-	14, // 16: aes.catalog.v1.CatalogService.ListMaintenanceWindows:output_type -> aes.catalog.v1.ListMaintenanceWindowsResponse
-	16, // 17: aes.catalog.v1.CatalogService.QuoteVirtualMachine:output_type -> aes.catalog.v1.QuoteVirtualMachineResponse
-	5,  // 18: aes.catalog.v1.CatalogService.GetVMCapacity:output_type -> aes.catalog.v1.GetVMCapacityResponse
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	3,  // 0: aes.catalog.v1.ListImagesResponse.images:type_name -> aes.catalog.v1.OsImage
+	5,  // 1: aes.catalog.v1.VMClassCapacity.gpus:type_name -> aes.catalog.v1.GpuModelCapacity
+	6,  // 2: aes.catalog.v1.DatacenterVMCapacity.by_cpu_class:type_name -> aes.catalog.v1.VMClassCapacity
+	7,  // 3: aes.catalog.v1.GetVMCapacityResponse.datacenters:type_name -> aes.catalog.v1.DatacenterVMCapacity
+	0,  // 4: aes.catalog.v1.Datacenter.state:type_name -> aes.catalog.v1.DatacenterState
+	20, // 5: aes.catalog.v1.Datacenter.labels:type_name -> aes.catalog.v1.Datacenter.LabelsEntry
+	21, // 6: aes.catalog.v1.Datacenter.annotations:type_name -> aes.catalog.v1.Datacenter.AnnotationsEntry
+	9,  // 7: aes.catalog.v1.ListDatacentersResponse.datacenters:type_name -> aes.catalog.v1.Datacenter
+	12, // 8: aes.catalog.v1.GetRegionHealthResponse.health:type_name -> aes.catalog.v1.RegionHealth
+	15, // 9: aes.catalog.v1.ListMaintenanceWindowsResponse.maintenance_windows:type_name -> aes.catalog.v1.MaintenanceWindow
+	10, // 10: aes.catalog.v1.CatalogService.ListDatacenters:input_type -> aes.catalog.v1.ListDatacentersRequest
+	13, // 11: aes.catalog.v1.CatalogService.GetRegionHealth:input_type -> aes.catalog.v1.GetRegionHealthRequest
+	16, // 12: aes.catalog.v1.CatalogService.ListMaintenanceWindows:input_type -> aes.catalog.v1.ListMaintenanceWindowsRequest
+	18, // 13: aes.catalog.v1.CatalogService.QuoteVirtualMachine:input_type -> aes.catalog.v1.QuoteVirtualMachineRequest
+	4,  // 14: aes.catalog.v1.CatalogService.GetVMCapacity:input_type -> aes.catalog.v1.GetVMCapacityRequest
+	1,  // 15: aes.catalog.v1.CatalogService.ListImages:input_type -> aes.catalog.v1.ListImagesRequest
+	11, // 16: aes.catalog.v1.CatalogService.ListDatacenters:output_type -> aes.catalog.v1.ListDatacentersResponse
+	14, // 17: aes.catalog.v1.CatalogService.GetRegionHealth:output_type -> aes.catalog.v1.GetRegionHealthResponse
+	17, // 18: aes.catalog.v1.CatalogService.ListMaintenanceWindows:output_type -> aes.catalog.v1.ListMaintenanceWindowsResponse
+	19, // 19: aes.catalog.v1.CatalogService.QuoteVirtualMachine:output_type -> aes.catalog.v1.QuoteVirtualMachineResponse
+	8,  // 20: aes.catalog.v1.CatalogService.GetVMCapacity:output_type -> aes.catalog.v1.GetVMCapacityResponse
+	2,  // 21: aes.catalog.v1.CatalogService.ListImages:output_type -> aes.catalog.v1.ListImagesResponse
+	16, // [16:22] is the sub-list for method output_type
+	10, // [10:16] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_aes_catalog_v1_catalog_proto_init() }
@@ -1692,7 +1888,7 @@ func file_aes_catalog_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_catalog_v1_catalog_proto_rawDesc), len(file_aes_catalog_v1_catalog_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   18,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -29,10 +29,14 @@ service IamService {
   // Public availability of email/password self-registration on this deployment.
   rpc GetSignupStatus(GetSignupStatusRequest) returns (GetSignupStatusResponse);
 
-  // Public copy of the effective platform-wide Terms, empty until a version takes effect.
+  // Public copy of the platform-wide Terms a new customer accepts at signup, empty until a version
+  // takes effect for new customers.
   rpc GetPlatformTerms(GetPlatformTermsRequest) returns (GetPlatformTermsResponse);
-  // Returns the version the authenticated user still needs to accept.
+  // Returns the version the authenticated user must accept now, or the next one that will apply to
+  // them, which they can accept early.
   rpc GetPlatformTermsStatus(GetPlatformTermsStatusRequest) returns (GetPlatformTermsStatusResponse);
+  // Records the authenticated user's acceptance of a published version, also before it applies to
+  // them. Accepting a version covers every older one. Only a portal session can accept.
   rpc AcceptPlatformTerms(AcceptPlatformTermsRequest) returns (AcceptPlatformTermsResponse);
 
   // Organization agreements are accepted separately from personal platform Terms.
@@ -144,6 +148,13 @@ service IamService {
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
   rpc RevokeAllOtherSessions(RevokeAllOtherSessionsRequest) returns (RevokeAllOtherSessionsResponse);
+
+  // CloseMyAccount closes the calling person's own account: it signs them out everywhere, revokes
+  // their keys and ends their membership in every organization. Refused with SOLE_ADMINISTRATOR
+  // while they are the only administrator of an organization; the error's `organizations`
+  // metadata lists those organizations, separated by commas. Only a portal session can close an
+  // account.
+  rpc CloseMyAccount(CloseMyAccountRequest) returns (CloseMyAccountResponse);
   // Logout revokes the calling session + its API key in one shot. Distinct from RevokeSession
   // (which takes a session id) because the SPA's session cookie is HttpOnly — JS can't read
   // the session id to pass into RevokeSession. The gateway clears the mh_session +
@@ -374,6 +385,24 @@ enum SignupIntent {
   SIGNUP_INTENT_COMPARING_PROVIDERS = 4;
   // Something else — see SignupSurvey.something_else.
   SIGNUP_INTENT_SOMETHING_ELSE = 5;
+}
+
+// Why a customer closes their account or deletes their organization. No answer is needed, and
+// one the server does not know counts as none: leaving never fails for it.
+enum LeavingReason {
+  LEAVING_REASON_UNSPECIFIED = 0;
+  // Finished what Metalhost was needed for.
+  LEAVING_REASON_FINISHED = 1;
+  // Too expensive.
+  LEAVING_REASON_TOO_EXPENSIVE = 2;
+  // Something they need is missing.
+  LEAVING_REASON_SOMETHING_MISSING = 3;
+  // It did not work well.
+  LEAVING_REASON_DID_NOT_WORK_WELL = 4;
+  // Moving somewhere else.
+  LEAVING_REASON_MOVING_ELSEWHERE = 5;
+  // Another reason.
+  LEAVING_REASON_OTHER = 6;
 }
 
 // Single-question signup survey. Optional; empty/unspecified is stored as SQL NULL.
@@ -952,11 +981,14 @@ message Notification {
   // The underlying audit event id; reuse it as the key when calling MarkNotificationsRead.
   string id = 1;
   int64 timestamp_unix = 2;
+  // Who did it. "Metalhost" for a message (kind is set): which worker or member of staff wrote it is
+  // not returned.
   string actor = 3;
   // Humanized summary, same string ListOrgActivity produces.
   string summary = 4;
   string resource_name = 5;
-  // SUCCESS / FAILURE / WARNING.
+  // SUCCESS / FAILURE / WARNING. A message reports no result: INFO, or WARNING when something is held
+  // up, unpaid or about to stop until the customer acts.
   string outcome = 6;
   // Whether the calling user has marked this notification as read.
   bool read = 7;
@@ -1000,14 +1032,24 @@ message RegenerateRecoveryCodesResponse {
   repeated string recovery_codes = 1;
 }
 
-message GetPlatformTermsRequest {}
+message GetPlatformTermsRequest {
+  // A published version to read, such as the upcoming_version of GetPlatformTermsStatus. Empty
+  // returns the version a new customer accepts at signup.
+  string version = 1;
+}
 message GetPlatformTermsResponse {
   string version = 1;
   string document_text = 2;
 }
 message GetPlatformTermsStatusRequest {}
 message GetPlatformTermsStatusResponse {
+  // The version this user must accept before the portal continues. Empty when there is none.
   string required_version = 1;
+  // The next published version that will apply to this user and that they have not accepted. Empty
+  // when there is none, or while required_version is set.
+  string upcoming_version = 2;
+  // When upcoming_version becomes required for this user. 0 when upcoming_version is empty.
+  int64 upcoming_from_unix = 3;
 }
 message AcceptPlatformTermsRequest {
   string version = 1;
@@ -1047,3 +1089,11 @@ message GetSignupStatusRequest {}
 message GetSignupStatusResponse {
   bool email_signup_enabled = 1;
 }
+
+message CloseMyAccountRequest {
+  // The account's own email address, typed again to confirm.
+  string confirm_email = 1;
+  // Optional. Why the person leaves. Only Metalhost's staff read it.
+  LeavingReason leaving_reason = 2;
+}
+message CloseMyAccountResponse {}

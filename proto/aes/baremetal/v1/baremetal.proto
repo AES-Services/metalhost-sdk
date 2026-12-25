@@ -164,9 +164,10 @@ message BareMetalInstance {
   // The order and catalog configuration this server came from. Empty for older servers.
   string order_name = 30;
   string sku_name = 31;
-  // True while the server is powered off because a payment is overdue.
+  // True while the server is powered off because a payment is overdue or the account is suspended
+  // (payment_hold_cause).
   bool payment_hold = 32;
-  // Set while a payment is overdue: the date the server will be powered off (YYYY-MM-DD, UTC).
+  // The date the server was powered off for that, or will be if nothing changes (YYYY-MM-DD, UTC).
   string payment_hold_date = 33;
   // True while the server is set to start the rescue system.
   bool rescue_active = 34;
@@ -196,6 +197,29 @@ message BareMetalInstance {
   // A sentence to show the server's customer after a reinstall that did not start and changed
   // nothing, until another one is asked for or a day has passed. Empty otherwise. Output only.
   string reinstall_notice = 43;
+  // Metalhost keeps the hardware controls of this server: the customer cannot change its boot
+  // settings, attach media, start the rescue system, reinstall it or return it, and has its power
+  // and console only where customer_power and customer_console leave them. controls says so in
+  // plain words.
+  bool provider_managed = 44;
+  // For a provider-managed server: its customer may still open the graphical console.
+  bool customer_console = 45;
+  // For a provider-managed server: its customer may still switch it on and off and reboot it.
+  bool customer_power = 46;
+  // Why payment_hold or payment_hold_date is set. Unspecified while neither is.
+  PaymentHoldCause payment_hold_cause = 47;
+}
+
+// Why a server is powered off, or will be.
+enum PaymentHoldCause {
+  PAYMENT_HOLD_CAUSE_UNSPECIFIED = 0;
+  // A payment is overdue. The server is turned back on once it is received.
+  PAYMENT_HOLD_CAUSE_PAYMENT = 1;
+  // The account is suspended and nothing is overdue for the server, so there is nothing to pay. The
+  // server is turned back on once the account is active again.
+  PAYMENT_HOLD_CAUSE_SUSPENSION = 2;
+  // Both, and both have to end.
+  PAYMENT_HOLD_CAUSE_PAYMENT_AND_SUSPENSION = 3;
 }
 
 // What the customer can do with a server right now. The apps show only the controls set here.
@@ -221,13 +245,17 @@ message BareMetalControls {
   // reinstall is on, and when limited_reason already explains that no control is available. It is
   // never a reason for another control, or for a server that cannot be returned.
   string reinstall_unavailable_reason = 11;
+  // Plain sentence saying why the console is off when only the server's hardware is the reason: it
+  // never has one. Shown where a console is opened. Empty when the console is on, and when
+  // limited_reason explains the controls that are off.
+  string console_unavailable_reason = 12;
 }
 
 // BareMetalPowerAction selects the BMC power operation.
 enum BareMetalPowerAction {
   BARE_METAL_POWER_ACTION_UNSPECIFIED = 0;
   BARE_METAL_POWER_ACTION_ON = 1;
-  BARE_METAL_POWER_ACTION_OFF = 2;     // graceful shutdown, force-off fallback
+  BARE_METAL_POWER_ACTION_OFF = 2;     // off at once; the operating system is not asked to shut down
   BARE_METAL_POWER_ACTION_REBOOT = 3;
 }
 
@@ -363,7 +391,7 @@ message CreateBareMetalInstanceRequest {
   aes.compute.v1.BillingMode billing_mode = 7;
   // For MONTHLY_*: enable auto-renewal at term end. Ignored when HOURLY.
   bool autorenew = 8;
-  // OS + cloud-init. os_image is a catalog id (e.g. "ubuntu-2404"); custom_image_url overrides it
+  // OS + cloud-init. os_image is a catalog id (e.g. "ubuntu-24-04"); custom_image_url overrides it
   // with a direct image URL. hostname + linux_username + ssh_key_names + user_data seed cloud-init.
   string os_image = 9;
   string custom_image_url = 10;

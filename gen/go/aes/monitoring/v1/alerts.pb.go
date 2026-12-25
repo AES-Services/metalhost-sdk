@@ -37,10 +37,16 @@ type AlertRuleSpec struct {
 	Enabled               bool     `protobuf:"varint,9,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	RepeatIntervalSeconds int32    `protobuf:"varint,10,opt,name=repeat_interval_seconds,json=repeatIntervalSeconds,proto3" json:"repeat_interval_seconds,omitempty"`
 	DestinationNames      []string `protobuf:"bytes,11,rep,name=destination_names,json=destinationNames,proto3" json:"destination_names,omitempty"`
-	// Optional exact observed dimensions; never arbitrary PromQL or regex.
-	Dimensions    map[string]string `protobuf:"bytes,12,rep,name=dimensions,proto3" json:"dimensions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Optional exact observed dimensions; never arbitrary PromQL or regex. A rule
+	// for load balancers accepts listener_port.
+	Dimensions map[string]string `protobuf:"bytes,12,rep,name=dimensions,proto3" json:"dimensions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// A rule is about VMs or about load balancers, by its metric. One for load
+	// balancers sets all_load_balancers or load_balancer_names (1 to 200 names in
+	// the project), and neither all_vms nor vm_names.
+	AllLoadBalancers  bool     `protobuf:"varint,13,opt,name=all_load_balancers,json=allLoadBalancers,proto3" json:"all_load_balancers,omitempty"`
+	LoadBalancerNames []string `protobuf:"bytes,14,rep,name=load_balancer_names,json=loadBalancerNames,proto3" json:"load_balancer_names,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AlertRuleSpec) Reset() {
@@ -153,6 +159,20 @@ func (x *AlertRuleSpec) GetDestinationNames() []string {
 func (x *AlertRuleSpec) GetDimensions() map[string]string {
 	if x != nil {
 		return x.Dimensions
+	}
+	return nil
+}
+
+func (x *AlertRuleSpec) GetAllLoadBalancers() bool {
+	if x != nil {
+		return x.AllLoadBalancers
+	}
+	return false
+}
+
+func (x *AlertRuleSpec) GetLoadBalancerNames() []string {
+	if x != nil {
+		return x.LoadBalancerNames
 	}
 	return nil
 }
@@ -685,8 +705,10 @@ type AlertPreviewResource struct {
 	HistoricalFiringEpisodes   int32    `protobuf:"varint,6,opt,name=historical_firing_episodes,json=historicalFiringEpisodes,proto3" json:"historical_firing_episodes,omitempty"`
 	HistoricalEvaluatedSamples int32    `protobuf:"varint,7,opt,name=historical_evaluated_samples,json=historicalEvaluatedSamples,proto3" json:"historical_evaluated_samples,omitempty"`
 	HistoricalExpectedSamples  int32    `protobuf:"varint,8,opt,name=historical_expected_samples,json=historicalExpectedSamples,proto3" json:"historical_expected_samples,omitempty"`
-	unknownFields              protoimpl.UnknownFields
-	sizeCache                  protoimpl.SizeCache
+	// Set instead of vm_name when the rule is about load balancers.
+	LoadBalancerName string `protobuf:"bytes,9,opt,name=load_balancer_name,json=loadBalancerName,proto3" json:"load_balancer_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AlertPreviewResource) Reset() {
@@ -773,6 +795,13 @@ func (x *AlertPreviewResource) GetHistoricalExpectedSamples() int32 {
 		return x.HistoricalExpectedSamples
 	}
 	return 0
+}
+
+func (x *AlertPreviewResource) GetLoadBalancerName() string {
+	if x != nil {
+		return x.LoadBalancerName
+	}
+	return ""
 }
 
 type PreviewAlertRuleResponse struct {
@@ -1570,8 +1599,10 @@ type IncidentSnapshot struct {
 	Value            *float64               `protobuf:"fixed64,7,opt,name=value,proto3,oneof" json:"value,omitempty"`
 	DatacenterName   string                 `protobuf:"bytes,8,opt,name=datacenter_name,json=datacenterName,proto3" json:"datacenter_name,omitempty"`
 	ObservedAtUnix   int64                  `protobuf:"varint,9,opt,name=observed_at_unix,json=observedAtUnix,proto3" json:"observed_at_unix,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The one listener that a rule for load balancers watches; empty for all.
+	ListenerPort  string `protobuf:"bytes,10,opt,name=listener_port,json=listenerPort,proto3" json:"listener_port,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *IncidentSnapshot) Reset() {
@@ -1667,6 +1698,13 @@ func (x *IncidentSnapshot) GetObservedAtUnix() int64 {
 	return 0
 }
 
+func (x *IncidentSnapshot) GetListenerPort() string {
+	if x != nil {
+		return x.ListenerPort
+	}
+	return ""
+}
+
 type Incident struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1688,8 +1726,12 @@ type Incident struct {
 	EvaluationHealth string `protobuf:"bytes,15,opt,name=evaluation_health,json=evaluationHealth,proto3" json:"evaluation_health,omitempty"`
 	// Current hostname only when the immutable resource still matches this incident.
 	VmDisplayName string `protobuf:"bytes,16,opt,name=vm_display_name,json=vmDisplayName,proto3" json:"vm_display_name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Set instead of vm_name and vm_display_name when the incident is about a load
+	// balancer. The display name is the current one, or the ID when it has none.
+	LoadBalancerName        string `protobuf:"bytes,17,opt,name=load_balancer_name,json=loadBalancerName,proto3" json:"load_balancer_name,omitempty"`
+	LoadBalancerDisplayName string `protobuf:"bytes,18,opt,name=load_balancer_display_name,json=loadBalancerDisplayName,proto3" json:"load_balancer_display_name,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *Incident) Reset() {
@@ -1830,6 +1872,20 @@ func (x *Incident) GetEvaluationHealth() string {
 func (x *Incident) GetVmDisplayName() string {
 	if x != nil {
 		return x.VmDisplayName
+	}
+	return ""
+}
+
+func (x *Incident) GetLoadBalancerName() string {
+	if x != nil {
+		return x.LoadBalancerName
+	}
+	return ""
+}
+
+func (x *Incident) GetLoadBalancerDisplayName() string {
+	if x != nil {
+		return x.LoadBalancerDisplayName
 	}
 	return ""
 }
@@ -2119,12 +2175,14 @@ type ListIncidentsRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	ProjectName string                 `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
 	// Empty for all; otherwise OPEN, RECOVERED, or RETIRED.
-	State         string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
-	VmName        string `protobuf:"bytes,3,opt,name=vm_name,json=vmName,proto3" json:"vm_name,omitempty"`
-	PageSize      int32  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	State     string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	VmName    string `protobuf:"bytes,3,opt,name=vm_name,json=vmName,proto3" json:"vm_name,omitempty"`
+	PageSize  int32  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Empty for all. At most one of vm_name and load_balancer_name.
+	LoadBalancerName string `protobuf:"bytes,6,opt,name=load_balancer_name,json=loadBalancerName,proto3" json:"load_balancer_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListIncidentsRequest) Reset() {
@@ -2188,6 +2246,13 @@ func (x *ListIncidentsRequest) GetPageSize() int32 {
 func (x *ListIncidentsRequest) GetPageToken() string {
 	if x != nil {
 		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListIncidentsRequest) GetLoadBalancerName() string {
+	if x != nil {
+		return x.LoadBalancerName
 	}
 	return ""
 }
@@ -2512,8 +2577,10 @@ type AlertInstance struct {
 	Condition          string                 `protobuf:"bytes,5,opt,name=condition,proto3" json:"condition,omitempty"`
 	IncidentId         string                 `protobuf:"bytes,6,opt,name=incident_id,json=incidentId,proto3" json:"incident_id,omitempty"`
 	TransitionTimeUnix int64                  `protobuf:"varint,7,opt,name=transition_time_unix,json=transitionTimeUnix,proto3" json:"transition_time_unix,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Set instead of vm_name when the rule is about load balancers.
+	LoadBalancerName string `protobuf:"bytes,8,opt,name=load_balancer_name,json=loadBalancerName,proto3" json:"load_balancer_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AlertInstance) Reset() {
@@ -2593,6 +2660,13 @@ func (x *AlertInstance) GetTransitionTimeUnix() int64 {
 		return x.TransitionTimeUnix
 	}
 	return 0
+}
+
+func (x *AlertInstance) GetLoadBalancerName() string {
+	if x != nil {
+		return x.LoadBalancerName
+	}
+	return ""
 }
 
 type ListAlertInstancesRequest struct {
@@ -3194,7 +3268,7 @@ var File_aes_monitoring_v1_alerts_proto protoreflect.FileDescriptor
 
 const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\n" +
-	"\x1eaes/monitoring/v1/alerts.proto\x12\x11aes.monitoring.v1\"\x96\x04\n" +
+	"\x1eaes/monitoring/v1/alerts.proto\x12\x11aes.monitoring.v1\"\xf4\x04\n" +
 	"\rAlertRuleSpec\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x1b\n" +
 	"\tmetric_id\x18\x02 \x01(\tR\bmetricId\x12\x1a\n" +
@@ -3210,7 +3284,9 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\x11destination_names\x18\v \x03(\tR\x10destinationNames\x12P\n" +
 	"\n" +
 	"dimensions\x18\f \x03(\v20.aes.monitoring.v1.AlertRuleSpec.DimensionsEntryR\n" +
-	"dimensions\x1a=\n" +
+	"dimensions\x12,\n" +
+	"\x12all_load_balancers\x18\r \x01(\bR\x10allLoadBalancers\x12.\n" +
+	"\x13load_balancer_names\x18\x0e \x03(\tR\x11loadBalancerNames\x1a=\n" +
 	"\x0fDimensionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x80\x03\n" +
@@ -3256,7 +3332,7 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\x17PreviewAlertRuleRequest\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x124\n" +
 	"\x04spec\x18\x02 \x01(\v2 .aes.monitoring.v1.AlertRuleSpecR\x04spec\x12'\n" +
-	"\x0fhistory_seconds\x18\x03 \x01(\x05R\x0ehistorySeconds\"\xf4\x02\n" +
+	"\x0fhistory_seconds\x18\x03 \x01(\x05R\x0ehistorySeconds\"\xa2\x03\n" +
 	"\x14AlertPreviewResource\x12\x17\n" +
 	"\avm_name\x18\x01 \x01(\tR\x06vmName\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x16\n" +
@@ -3265,7 +3341,8 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\rcondition_met\x18\x05 \x01(\bR\fconditionMet\x12<\n" +
 	"\x1ahistorical_firing_episodes\x18\x06 \x01(\x05R\x18historicalFiringEpisodes\x12@\n" +
 	"\x1chistorical_evaluated_samples\x18\a \x01(\x05R\x1ahistoricalEvaluatedSamples\x12>\n" +
-	"\x1bhistorical_expected_samples\x18\b \x01(\x05R\x19historicalExpectedSamplesB\b\n" +
+	"\x1bhistorical_expected_samples\x18\b \x01(\x05R\x19historicalExpectedSamples\x12,\n" +
+	"\x12load_balancer_name\x18\t \x01(\tR\x10loadBalancerNameB\b\n" +
 	"\x06_value\"\xae\x03\n" +
 	"\x18PreviewAlertRuleResponse\x124\n" +
 	"\x16matched_resource_count\x18\x01 \x01(\x05R\x14matchedResourceCount\x12E\n" +
@@ -3327,7 +3404,7 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
 	"\x0fverification_id\x18\x03 \x01(\tR\x0everificationId\x12\x12\n" +
 	"\x04code\x18\x04 \x01(\tR\x04code\" \n" +
-	"\x1eVerifyAlertDestinationResponse\"\xc7\x02\n" +
+	"\x1eVerifyAlertDestinationResponse\"\xec\x02\n" +
 	"\x10IncidentSnapshot\x12\x1b\n" +
 	"\trule_name\x18\x01 \x01(\tR\bruleName\x12\x1b\n" +
 	"\tmetric_id\x18\x02 \x01(\tR\bmetricId\x12\x1a\n" +
@@ -3337,8 +3414,10 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\bseverity\x18\x06 \x01(\tR\bseverity\x12\x19\n" +
 	"\x05value\x18\a \x01(\x01H\x00R\x05value\x88\x01\x01\x12'\n" +
 	"\x0fdatacenter_name\x18\b \x01(\tR\x0edatacenterName\x12(\n" +
-	"\x10observed_at_unix\x18\t \x01(\x03R\x0eobservedAtUnixB\b\n" +
-	"\x06_value\"\xd0\x04\n" +
+	"\x10observed_at_unix\x18\t \x01(\x03R\x0eobservedAtUnix\x12#\n" +
+	"\rlistener_port\x18\n" +
+	" \x01(\tR\flistenerPortB\b\n" +
+	"\x06_value\"\xbb\x05\n" +
 	"\bIncident\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fproject_name\x18\x02 \x01(\tR\vprojectName\x12\x17\n" +
@@ -3356,7 +3435,9 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\aversion\x18\r \x01(\x03R\aversion\x12?\n" +
 	"\bsnapshot\x18\x0e \x01(\v2#.aes.monitoring.v1.IncidentSnapshotR\bsnapshot\x12+\n" +
 	"\x11evaluation_health\x18\x0f \x01(\tR\x10evaluationHealth\x12&\n" +
-	"\x0fvm_display_name\x18\x10 \x01(\tR\rvmDisplayName\">\n" +
+	"\x0fvm_display_name\x18\x10 \x01(\tR\rvmDisplayName\x12,\n" +
+	"\x12load_balancer_name\x18\x11 \x01(\tR\x10loadBalancerName\x12;\n" +
+	"\x1aload_balancer_display_name\x18\x12 \x01(\tR\x17loadBalancerDisplayName\">\n" +
 	"\x19GetIncidentSummaryRequest\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\"\x9d\x01\n" +
 	"\x1aGetIncidentSummaryResponse\x12\x1d\n" +
@@ -3379,14 +3460,15 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\x10create_time_unix\x18\x06 \x01(\x03R\x0ecreateTimeUnix\x12*\n" +
 	"\x11completed_at_unix\x18\a \x01(\x03R\x0fcompletedAtUnix\x12\x1d\n" +
 	"\n" +
-	"last_error\x18\b \x01(\tR\tlastError\"\xa4\x01\n" +
+	"last_error\x18\b \x01(\tR\tlastError\"\xd2\x01\n" +
 	"\x14ListIncidentsRequest\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x17\n" +
 	"\avm_name\x18\x03 \x01(\tR\x06vmName\x12\x1b\n" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x05 \x01(\tR\tpageToken\"z\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\x12,\n" +
+	"\x12load_balancer_name\x18\x06 \x01(\tR\x10loadBalancerName\"z\n" +
 	"\x15ListIncidentsResponse\x129\n" +
 	"\tincidents\x18\x01 \x03(\v2\x1b.aes.monitoring.v1.IncidentR\tincidents\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"f\n" +
@@ -3411,7 +3493,7 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\x06action\x18\x05 \x01(\tR\x06action\x12)\n" +
 	"\x10duration_seconds\x18\x06 \x01(\x05R\x0fdurationSeconds\"Q\n" +
 	"\x16UpdateIncidentResponse\x127\n" +
-	"\bincident\x18\x01 \x01(\v2\x1b.aes.monitoring.v1.IncidentR\bincident\"\xed\x01\n" +
+	"\bincident\x18\x01 \x01(\v2\x1b.aes.monitoring.v1.IncidentR\bincident\"\x9b\x02\n" +
 	"\rAlertInstance\x12\x17\n" +
 	"\arule_id\x18\x01 \x01(\tR\x06ruleId\x12!\n" +
 	"\frule_version\x18\x02 \x01(\x03R\vruleVersion\x12\x17\n" +
@@ -3420,7 +3502,8 @@ const file_aes_monitoring_v1_alerts_proto_rawDesc = "" +
 	"\tcondition\x18\x05 \x01(\tR\tcondition\x12\x1f\n" +
 	"\vincident_id\x18\x06 \x01(\tR\n" +
 	"incidentId\x120\n" +
-	"\x14transition_time_unix\x18\a \x01(\x03R\x12transitionTimeUnix\"\x93\x01\n" +
+	"\x14transition_time_unix\x18\a \x01(\x03R\x12transitionTimeUnix\x12,\n" +
+	"\x12load_balancer_name\x18\b \x01(\tR\x10loadBalancerName\"\x93\x01\n" +
 	"\x19ListAlertInstancesRequest\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12\x17\n" +
 	"\arule_id\x18\x02 \x01(\tR\x06ruleId\x12\x1b\n" +

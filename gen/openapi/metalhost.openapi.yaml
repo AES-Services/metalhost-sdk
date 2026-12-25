@@ -883,7 +883,8 @@ paths:
         - aes.baremetal.v1.BareMetalOrderService
       summary: CancelBareMetalOrder
       description: |-
-        Cancels an order before it is confirmed. Any prepayment already paid goes back to the wallet.
+        Cancels an order before it is confirmed. Everything paid for it goes back to the wallet, and a
+         prepayment that is still open is no longer owed.
          Once the order form is signed by both sides, the order can only be cancelled by contacting
          support.
       operationId: aes.baremetal.v1.BareMetalOrderService.CancelBareMetalOrder
@@ -923,8 +924,8 @@ paths:
       summary: CancelDelayedBareMetalServer
       description: |-
         Cancels one server whose delivery is more than 10 business days later than estimated. Any
-         prepayment for it is refunded in full. Not for a server built to order from chosen parts: its
-         line's cancel_allowed_from_unix is always 0 and the call is refused, so do not offer it.
+         prepayment for it is refunded in full. Offer it from the line's cancel_allowed_from_unix, for a
+         server built to order from chosen parts too; while that is 0 the call is refused.
       operationId: aes.baremetal.v1.BareMetalOrderService.CancelDelayedBareMetalServer
       parameters:
         - name: Connect-Protocol-Version
@@ -2335,6 +2336,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/aes.catalog.v1.ListDatacentersResponse'
+  /aes.catalog.v1.CatalogService/ListImages:
+    post:
+      tags:
+        - aes.catalog.v1.CatalogService
+      summary: ListImages
+      description: |-
+        ListImages returns the operating system images Metalhost installs, all in one answer. The list
+         is the same for every datacenter and project.
+      operationId: aes.catalog.v1.CatalogService.ListImages
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/aes.catalog.v1.ListImagesRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/aes.catalog.v1.ListImagesResponse'
   /aes.catalog.v1.CatalogService/ListMaintenanceWindows:
     post:
       tags:
@@ -2425,7 +2464,7 @@ paths:
         CloneVirtualMachine creates a new VM whose BOOT disk is a copy of an existing VM's boot
          disk at the point of clone. Async, disk-first: snapshots the source boot disk, copies it,
          and provisions the new VM from the copy; returns an Operation the caller polls like a
-         create. The new VM gets a fresh name +
+         create. The new VM keeps the logins of the copied disk, and gets a fresh name +
          project-scoped resource ID. Custom firewall rules ARE copied; networks are NOT (clone is
          per-VM, not per-stack). Boot disk only — any attached DATA disks on the source are NOT
          cloned (tracked as a follow-on, mirrors CreateVirtualMachineFromBackup).
@@ -2609,6 +2648,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/aes.compute.v1.DeleteVmSnapshotResponse'
+  /aes.compute.v1.ComputeService/EjectInstallMedia:
+    post:
+      tags:
+        - aes.compute.v1.ComputeService
+      summary: EjectInstallMedia
+      description: |-
+        EjectInstallMedia takes the disc out of the CD-ROM drive of a VM that was created to install
+         from an ISO, and removes it for good: it cannot be inserted again. The VM keeps running, or
+         stays stopped, and keeps an empty drive. Until then backups, snapshot schedules and clones
+         of the VM are refused. If the VM's operating system holds on to the disc, the operation
+         fails; unmount the disc in the VM, or stop the VM, and eject again. Ejecting an empty drive
+         succeeds. An Idempotency-Key header makes the call safe to repeat.
+      operationId: aes.compute.v1.ComputeService.EjectInstallMedia
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/aes.compute.v1.EjectInstallMediaRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/aes.compute.v1.EjectInstallMediaResponse'
   /aes.compute.v1.ComputeService/GetVMMetrics:
     post:
       tags:
@@ -2717,6 +2798,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/aes.compute.v1.GetVmSnapshotResponse'
+  /aes.compute.v1.ComputeService/ListDeletedVirtualMachines:
+    post:
+      tags:
+        - aes.compute.v1.ComputeService
+      summary: ListDeletedVirtualMachines
+      description: |-
+        ListDeletedVirtualMachines lists a project's deleted VMs, the last deleted first, with what
+         is still known about each: its shape, public addresses, disks and spend.
+      operationId: aes.compute.v1.ComputeService.ListDeletedVirtualMachines
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/aes.compute.v1.ListDeletedVirtualMachinesRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/aes.compute.v1.ListDeletedVirtualMachinesResponse'
   /aes.compute.v1.ComputeService/ListVMUtilization:
     post:
       tags:
@@ -2996,11 +3115,11 @@ paths:
         - aes.compute.v1.ComputeService
       summary: ResizeVirtualMachine
       description: |-
-        ResizeVirtualMachine changes the configurator shape (vcpus / ram_gib / cpu_class). CPU and
+        ResizeVirtualMachine changes the vCPUs and the RAM of a VM. CPU and
          memory can't change on a running VM, so this is a stop → reshape → start sequence run as a
          long-running Operation; the response carries the Operation so the client returns immediately
-         and polls. Brief downtime. Disks, networks, and IP addresses survive. A cpu_class change
-         requires capacity for the new class in the datacenter, or the operation fails.
+         and polls. Brief downtime. Disks, networks, and IP addresses survive. The CPU class can't
+         change: back up the VM and restore the backup with the class you want.
       operationId: aes.compute.v1.ComputeService.ResizeVirtualMachine
       parameters:
         - name: Connect-Protocol-Version
@@ -4171,6 +4290,9 @@ paths:
       tags:
         - aes.iam.v1.IamService
       summary: AcceptPlatformTerms
+      description: |-
+        Records the authenticated user's acceptance of a published version, also before it applies to
+         them. Accepting a version covers every older one. Only a portal session can accept.
       operationId: aes.iam.v1.IamService.AcceptPlatformTerms
       parameters:
         - name: Connect-Protocol-Version
@@ -4236,6 +4358,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/aes.iam.v1.ChangePasswordResponse'
+  /aes.iam.v1.IamService/CloseMyAccount:
+    post:
+      tags:
+        - aes.iam.v1.IamService
+      summary: CloseMyAccount
+      description: |-
+        CloseMyAccount closes the calling person's own account: it signs them out everywhere, revokes
+         their keys and ends their membership in every organization. Refused with SOLE_ADMINISTRATOR
+         while they are the only administrator of an organization; the error's `organizations`
+         metadata lists those organizations, separated by commas. Only a portal session can close an
+         account.
+      operationId: aes.iam.v1.IamService.CloseMyAccount
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/aes.iam.v1.CloseMyAccountRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/aes.iam.v1.CloseMyAccountResponse'
   /aes.iam.v1.IamService/CompleteOidcLogin:
     post:
       tags:
@@ -4511,7 +4674,9 @@ paths:
       tags:
         - aes.iam.v1.IamService
       summary: GetPlatformTerms
-      description: Public copy of the effective platform-wide Terms, empty until a version takes effect.
+      description: |-
+        Public copy of the platform-wide Terms a new customer accepts at signup, empty until a version
+         takes effect for new customers.
       operationId: aes.iam.v1.IamService.GetPlatformTerms
       parameters:
         - name: Connect-Protocol-Version
@@ -4547,7 +4712,9 @@ paths:
       tags:
         - aes.iam.v1.IamService
       summary: GetPlatformTermsStatus
-      description: Returns the version the authenticated user still needs to accept.
+      description: |-
+        Returns the version the authenticated user must accept now, or the next one that will apply to
+         them, which they can accept early.
       operationId: aes.iam.v1.IamService.GetPlatformTermsStatus
       parameters:
         - name: Connect-Protocol-Version
@@ -6970,6 +7137,9 @@ paths:
       tags:
         - aes.monitoring.v1.MonitoringService
       summary: GetProjectTrafficAnalytics
+      description: |-
+        Daily network traffic of a project's servers, for a period of up to 32 days. Measurements are
+         kept for 40 days: an older day is left out, as is a day with no measurements.
       operationId: aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics
       parameters:
         - name: Connect-Protocol-Version
@@ -9058,8 +9228,10 @@ paths:
         - aes.project.v1.ProjectService
       summary: DeleteOrganization
       description: |-
-        DeleteOrganization soft-deletes the org. Fails when the org still has projects/billing
-         accounts under it — clean those up first.
+        DeleteOrganization soft-deletes the organization and closes its billing account.
+         PRECONDITION_FAILED while it has projects, an open bare-metal order, contract or invoice, money
+         in its wallet or owed by it, or a payment without an outcome. The message says what has to be
+         settled first. Promotional credit alone is no reason: it ends with the organization.
       operationId: aes.project.v1.ProjectService.DeleteOrganization
       parameters:
         - name: Connect-Protocol-Version
@@ -9099,6 +9271,9 @@ paths:
         DeleteProject soft-deletes the project. Cascading FKs on compute_instances / tenant_networks /
          service_accounts wipe project resources via ON DELETE CASCADE; compact billing history keeps the project_name
          as history (FK is ON DELETE SET NULL).
+         Refused with PRECONDITION_FAILED while something in the project is unfinished. The message says
+         what; the error's metadata "blocked_by" lists the kinds, separated by commas: resources, orders,
+         contracts, invoices, charges (of ended contracts, not on an invoice yet).
       operationId: aes.project.v1.ProjectService.DeleteProject
       parameters:
         - name: Connect-Protocol-Version
@@ -11884,6 +12059,10 @@ components:
         declineReason:
           type: string
           title: decline_reason
+        signedOutside:
+          type: boolean
+          title: signed_outside
+          description: Both sides signed it outside Metalhost; the signed copy is kept here.
       title: Agreement
       additionalProperties: false
     aes.agreements.v1.AgreementDocument:
@@ -12079,6 +12258,9 @@ components:
         principal:
           type: string
           title: principal
+          description: |-
+            Who did it. A customer's search returns "Metalhost" for a message to the customer and for what an
+             operator did, and does not find those by the operator's name.
         resourceName:
           type: string
           title: resource_name
@@ -12645,7 +12827,9 @@ components:
         orderName:
           type: string
           title: order_name
-          description: The order placed with this quote, once there is one.
+          description: |-
+            The order placed with this quote. Empty again when that order expired, was declined or was
+             cancelled before it was confirmed: the quote can then be ordered again until valid_until_unix.
         createdBy:
           type: string
           title: created_by
@@ -12780,7 +12964,9 @@ components:
             - string
           title: remaining_commitment_minor
           format: int64
-          description: What ending today would still owe (after any prepayment), before tax.
+          description: |-
+            What ending today would still owe (after any prepayment), before tax. When an end is already
+             scheduled, it includes what that end charges for the months after its date.
         paymentHold:
           type: boolean
           title: payment_hold
@@ -12801,13 +12987,33 @@ components:
           format: int64
           description: |-
             What is overdue for this server now: wallet charges of this contract that could not be paid,
-             plus the amount still due on invoices past their due date that include its charges.
+             plus the amount still due on invoices past their due date that include its charges. A wallet charge
+             counts before tax and less the prepayment applied to it, so this is 0 while only the tax on a
+             month that the prepayment covers could not be paid.
         overdueInvoiceNames:
           type: array
           items:
             type: string
           title: overdue_invoice_names
           description: Those overdue invoices.
+        billingPeriodBasis:
+          title: billing_period_basis
+          $ref: '#/components/schemas/aes.baremetal.v1.BillingPeriodBasis'
+        providerManaged:
+          type: boolean
+          title: provider_managed
+          description: |-
+            Metalhost keeps the hardware controls of the contract's server. It is not powered off for an
+             overdue payment, and the customer cannot end its service at once.
+        terminationAllowedFromUnix:
+          type:
+            - integer
+            - string
+          title: termination_allowed_from_unix
+          format: int64
+          description: |-
+            From when Metalhost may end the contract because a payment it told the customer is overdue is still
+             missing. 0 while no such payment is missing, and while one is being processed.
       title: BareMetalCommitment
       additionalProperties: false
       description: The contract of one server.
@@ -12936,6 +13142,13 @@ components:
             Plain sentence saying why reinstall is off, shown where a reinstall is started. Empty when
              reinstall is on, and when limited_reason already explains that no control is available. It is
              never a reason for another control, or for a server that cannot be returned.
+        consoleUnavailableReason:
+          type: string
+          title: console_unavailable_reason
+          description: |-
+            Plain sentence saying why the console is off when only the server's hardware is the reason: it
+             never has one. Shown where a console is opened. Empty when the console is on, and when
+             limited_reason explains the controls that are off.
       title: BareMetalControls
       additionalProperties: false
       description: What the customer can do with a server right now. The apps show only the controls set here.
@@ -13245,11 +13458,13 @@ components:
         paymentHold:
           type: boolean
           title: payment_hold
-          description: True while the server is powered off because a payment is overdue.
+          description: |-
+            True while the server is powered off because a payment is overdue or the account is suspended
+             (payment_hold_cause).
         paymentHoldDate:
           type: string
           title: payment_hold_date
-          description: 'Set while a payment is overdue: the date the server will be powered off (YYYY-MM-DD, UTC).'
+          description: The date the server was powered off for that, or will be if nothing changes (YYYY-MM-DD, UTC).
         rescueActive:
           type: boolean
           title: rescue_active
@@ -13307,6 +13522,26 @@ components:
           description: |-
             A sentence to show the server's customer after a reinstall that did not start and changed
              nothing, until another one is asked for or a day has passed. Empty otherwise. Output only.
+        providerManaged:
+          type: boolean
+          title: provider_managed
+          description: |-
+            Metalhost keeps the hardware controls of this server: the customer cannot change its boot
+             settings, attach media, start the rescue system, reinstall it or return it, and has its power
+             and console only where customer_power and customer_console leave them. controls says so in
+             plain words.
+        customerConsole:
+          type: boolean
+          title: customer_console
+          description: 'For a provider-managed server: its customer may still open the graphical console.'
+        customerPower:
+          type: boolean
+          title: customer_power
+          description: 'For a provider-managed server: its customer may still switch it on and off and reboot it.'
+        paymentHoldCause:
+          title: payment_hold_cause
+          description: Why payment_hold or payment_hold_date is set. Unspecified while neither is.
+          $ref: '#/components/schemas/aes.baremetal.v1.PaymentHoldCause'
       title: BareMetalInstance
       additionalProperties: false
     aes.baremetal.v1.BareMetalInstance.AnnotationsEntry:
@@ -13775,8 +14010,9 @@ components:
           format: int64
           description: |-
             The date from which the customer may cancel this server with a full refund because delivery is
-             late: 10 business days after the first estimate, never moved by later estimate updates. 0 when
-             not applicable, and always 0 for a server built to order from chosen parts.
+             late: 10 business days after the first estimate, never moved by later estimate updates. 0 until
+             the order is confirmed, for a server the customer already has, and for a server built to order
+             from chosen parts on an older order whose order form says it cannot be cancelled for lateness.
         version:
           type:
             - integer
@@ -13809,6 +14045,10 @@ components:
           description: |-
             The server is installed and its delivery waits for a check of its network. Its state is still
              INSTALLING, but from cancel_allowed_from_unix it can be cancelled like one that is not installed.
+        remoteConsole:
+          title: remote_console
+          description: The remote console of the line's configuration. Unset for a server the customer already has.
+          $ref: '#/components/schemas/aes.baremetal.v1.RemoteConsole'
       title: BareMetalOrderLine
       additionalProperties: false
       description: One server of an order.
@@ -13880,9 +14120,9 @@ components:
           title: prepayment_shortfall_minor
           format: int64
           description: |-
-            Amount needed to leave a positive wallet balance after the prepayment and its estimated tax
-             (the prepayment alone when no tax estimate is available). Zero if there is no prepayment or
-             the wallet already covers it.
+            Amount to add before the wallet can pay the prepayment and its estimated tax (the prepayment
+             alone when no tax estimate is available) without promotional credit and stay above zero. Zero if
+             there is no prepayment or the wallet already covers it.
         estimatedAutoTopUpMinor:
           type:
             - integer
@@ -13890,6 +14130,13 @@ components:
           title: estimated_auto_top_up_minor
           format: int64
           description: Estimated card charge for that shortfall, when automatic top-up is available and within its limit.
+        promotionalMinor:
+          type:
+            - integer
+            - string
+          title: promotional_minor
+          format: int64
+          description: The part of balance_minor that is promotional credit, which can't pay for servers.
       title: BareMetalOrderWalletPreview
       additionalProperties: false
     aes.baremetal.v1.BareMetalPowerAction:
@@ -14121,7 +14368,9 @@ components:
           description: Per server.
         stock:
           title: stock
-          description: Availability now. A quote does not reserve servers.
+          description: |-
+            Availability now of the line's first server, counting the servers of the lines before it. It is
+             what expected_stock_states repeats when the quote is accepted. A quote does not reserve servers.
           $ref: '#/components/schemas/aes.baremetal.v1.BareMetalStockInfo'
         renewalPolicy:
           title: renewal_policy
@@ -14150,6 +14399,29 @@ components:
         networkAttachment:
           title: network_attachment
           $ref: '#/components/schemas/aes.baremetal.v1.BareMetalNetworkAttachment'
+        inStockQuantity:
+          type: integer
+          title: in_stock_quantity
+          format: int32
+          description: How many of the line's servers are in stock now. 0 for a server the customer already has.
+        laterEtaBusinessDays:
+          type: integer
+          title: later_eta_business_days
+          format: int32
+          description: |-
+            Estimated business days to the delivery of the servers that can be ordered but are not in stock.
+             0 when there are none.
+        unavailableQuantity:
+          type: integer
+          title: unavailable_quantity
+          format: int32
+          description: |-
+            How many of the line's servers cannot be ordered now. While any line has some, the quote cannot
+             be accepted.
+        remoteConsole:
+          title: remote_console
+          description: The remote console of the line's configuration. Unset for a server the customer already has.
+          $ref: '#/components/schemas/aes.baremetal.v1.RemoteConsole'
       title: BareMetalQuoteLine
       additionalProperties: false
       description: One line of a quote.
@@ -14228,6 +14500,10 @@ components:
         osImage:
           type: string
           title: os_image
+          description: |-
+            The id of an image from CatalogService.ListImages, or "none" for a server without an operating
+             system. Empty: the first image, unless custom_image_url is set. An id the catalog does not have
+             is refused.
         customImageUrl:
           type: string
           title: custom_image_url
@@ -14344,6 +14620,9 @@ components:
           description: |-
             The server is built to order from parts the customer chooses: read its choices and prices with
              GetBareMetalConfigurator. The summary fields above then describe the default build.
+        remoteConsole:
+          title: remote_console
+          $ref: '#/components/schemas/aes.baremetal.v1.RemoteConsole'
       title: BareMetalSku
       additionalProperties: false
       description: A server configuration for sale in one datacenter.
@@ -14441,6 +14720,14 @@ components:
           description: The organization was told the configuration can be ordered again.
       title: BareMetalWaitlistEntry
       additionalProperties: false
+    aes.baremetal.v1.BillingPeriodBasis:
+      type: string
+      title: BillingPeriodBasis
+      enum:
+        - BILLING_PERIOD_BASIS_UNSPECIFIED
+        - BILLING_PERIOD_BASIS_CALENDAR
+        - BILLING_PERIOD_BASIS_ANNIVERSARY
+      description: Where a contract's monthly periods start.
     aes.baremetal.v1.BuildGroupKind:
       type: string
       title: BuildGroupKind
@@ -14708,7 +14995,7 @@ components:
           type: string
           title: os_image
           description: |-
-            OS + cloud-init. os_image is a catalog id (e.g. "ubuntu-2404"); custom_image_url overrides it
+            OS + cloud-init. os_image is a catalog id (e.g. "ubuntu-24-04"); custom_image_url overrides it
              with a direct image URL. hostname + linux_username + ssh_key_names + user_data seed cloud-init.
         customImageUrl:
           type: string
@@ -15695,6 +15982,15 @@ components:
         - ORDER_STEP_ACCEPTED
         - ORDER_STEP_RUNNING
       description: The status trail shown to the customer.
+    aes.baremetal.v1.PaymentHoldCause:
+      type: string
+      title: PaymentHoldCause
+      enum:
+        - PAYMENT_HOLD_CAUSE_UNSPECIFIED
+        - PAYMENT_HOLD_CAUSE_PAYMENT
+        - PAYMENT_HOLD_CAUSE_SUSPENSION
+        - PAYMENT_HOLD_CAUSE_PAYMENT_AND_SUSPENSION
+      description: Why a server is powered off, or will be.
     aes.baremetal.v1.PlaceBareMetalOrderRequest:
       type: object
       properties:
@@ -16007,12 +16303,16 @@ components:
             - string
           title: prepayment_applied_minor
           format: int64
+          description: The prepayment set against charges, without what Metalhost keeps.
         prepaymentRefundMinor:
           type:
             - integer
             - string
           title: prepayment_refund_minor
           format: int64
+          description: |-
+            Credited to the wallet when the service ends. 0 while the prepayment is not paid: what is not
+             used then comes off its invoice.
         currency:
           type: string
           title: currency
@@ -16046,6 +16346,13 @@ components:
             - string
           title: version
           format: int64
+        prepaymentRetainedMinor:
+          type:
+            - integer
+            - string
+          title: prepayment_retained_minor
+          format: int64
+          description: The part of the prepayment beyond the last month, which is neither used nor refunded.
       title: PreviewEndBareMetalServiceResponse
       additionalProperties: false
     aes.baremetal.v1.QuoteBareMetalRequest:
@@ -16177,6 +16484,14 @@ components:
       type: object
       title: ReleaseBareMetalInstanceResponse
       additionalProperties: false
+    aes.baremetal.v1.RemoteConsole:
+      type: string
+      title: RemoteConsole
+      enum:
+        - REMOTE_CONSOLE_UNSPECIFIED
+        - REMOTE_CONSOLE_AVAILABLE
+        - REMOTE_CONSOLE_NONE
+      description: Whether Metalhost can open a remote console (screen and keyboard) on a server's hardware.
     aes.baremetal.v1.RenewBareMetalNowRequest:
       type: object
       properties:
@@ -16488,6 +16803,13 @@ components:
              capacity" badge without a second round-trip. 0 means empty (or unmeasurable); 100 means
              no more VMs can be scheduled until something stops. Zero when the DC isn't READY/DEGRADED
              (e.g. PROVISIONING DCs report 0).
+        vmInstallIsoOffered:
+          type: boolean
+          title: vm_install_iso_offered
+          description: |-
+            Whether a VM can be created here with boot.install_iso (aes.compute.v1.VMBootSpec). It says that the
+             datacenter is open for such installs, not that there is room for a given ISO right now: the create
+             decides that before it charges. It does not depend on the state of the datacenter, so check that too.
       title: Datacenter
       additionalProperties: false
     aes.catalog.v1.Datacenter.AnnotationsEntry:
@@ -16701,6 +17023,23 @@ components:
           title: next_page_token
       title: ListDatacentersResponse
       additionalProperties: false
+    aes.catalog.v1.ListImagesRequest:
+      type: object
+      title: ListImagesRequest
+      additionalProperties: false
+    aes.catalog.v1.ListImagesResponse:
+      type: object
+      properties:
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/aes.catalog.v1.OsImage'
+          title: images
+          description: |-
+            In display order: the first image is the default, the images of one family follow each other,
+             and within a family the newest version comes first.
+      title: ListImagesResponse
+      additionalProperties: false
     aes.catalog.v1.ListMaintenanceWindowsRequest:
       type: object
       properties:
@@ -16711,7 +17050,9 @@ components:
         activeOnly:
           type: boolean
           title: active_only
-          description: When true, only windows whose end_time is in the future. Default false (returns history too).
+          description: |-
+            When true, only windows that are scheduled or active and have not ended. Default false
+             (returns history too).
         pageSize:
           type: integer
           title: page_size
@@ -16770,6 +17111,35 @@ components:
           description: '''SCHEDULED'' | ''ACTIVE'' | ''COMPLETED'' | ''CANCELLED''.'
       title: MaintenanceWindow
       additionalProperties: false
+    aes.catalog.v1.OsImage:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: For example "ubuntu-24-04".
+        label:
+          type: string
+          title: label
+          description: Full name, for example "Ubuntu 24.04 LTS".
+        family:
+          type: string
+          title: family
+          description: The distribution, the same for all its versions, for example "ubuntu".
+        version:
+          type: string
+          title: version
+          description: The version as shown next to the others of its family, for example "24.04 LTS".
+        defaultUser:
+          type: string
+          title: default_user
+          description: The login user built into the image, for example "ubuntu".
+      title: OsImage
+      additionalProperties: false
+      description: |-
+        An operating system image. Give its id as spec.boot.image of a VM manifest or as os_image of a
+         bare-metal server; the address it is downloaded from is resolved by Metalhost. A datacenter may
+         not have every image ready for bare-metal servers: an order for one that is not is refused.
     aes.catalog.v1.QuoteVirtualMachineRequest:
       type: object
       properties:
@@ -17240,7 +17610,10 @@ components:
         sshKeyId:
           type: string
           title: ssh_key_id
-          description: DNS-safe slug. Resource name becomes `projects/{project_name}/ssh-keys/{ssh_key_id}`.
+          description: |-
+            DNS-safe slug. Resource name becomes `projects/{project_name}/ssh-keys/{ssh_key_id}`.
+             The ID of a deleted key can be used again, for another public key only when no bare-metal server
+             or order still uses the deleted one (FAILED_PRECONDITION).
         displayName:
           type: string
           title: display_name
@@ -17335,14 +17708,30 @@ components:
         assignPublicIpv4:
           type: boolean
           title: assign_public_ipv4
+          description: |-
+            Also adds the firewall rule of a new VM: inbound SSH (TCP 22) from anywhere over IPv4 and IPv6.
+             It can be removed later. Without a public IPv4 the new VM has no firewall rule, and its firewall
+             lets nothing in from the internet. The rules of the original VM are not copied. Ignored when the
+             backed-up VM was private-only.
         sshKeyNames:
           type: array
           items:
             type: string
           title: ssh_key_names
+          description: |-
+            Keys to add for the login user of the backed-up VM, who also gets passwordless sudo. With or
+             without keys, the new VM keeps the logins of the backup: passwords and sshd's password setting
+             stay as they are. Refused when the backup has none on record, for
+             example because the VM was installed from an ISO, its own cloud_init made its users, or it was
+             created from an image URL or an existing disk without users.
         userData:
           type: string
           title: user_data
+          description: |-
+            Raw cloud-init userdata for the new VM. The keys are added to it. What it says about users and
+             sshd is applied. A MIME multipart document can't be combined with keys, and is used exactly as it
+             is: cloud-init then locks the password of the image's default user, unless the document has
+             `users: []`.
         labels:
           type: object
           title: labels
@@ -17481,6 +17870,155 @@ components:
       type: object
       title: DeleteVmSnapshotResponse
       additionalProperties: false
+    aes.compute.v1.DeletedVirtualMachine:
+      type: object
+      properties:
+        name:
+          type: string
+          title: name
+          description: Resource name, e.g. `virtual-machines/{id}`.
+        hostname:
+          type: string
+          title: hostname
+        datacenterName:
+          type: string
+          title: datacenter_name
+        vcpus:
+          type: integer
+          title: vcpus
+          format: int32
+        ramGib:
+          type: integer
+          title: ram_gib
+          format: int32
+        cpuClass:
+          type: string
+          title: cpu_class
+        gpuModel:
+          type: string
+          title: gpu_model
+        gpuCount:
+          type: integer
+          title: gpu_count
+          format: int32
+        createTimeUnix:
+          type:
+            - integer
+            - string
+          title: create_time_unix
+          format: int64
+        deleteTimeUnix:
+          type:
+            - integer
+            - string
+          title: delete_time_unix
+          format: int64
+        addresses:
+          type: array
+          items:
+            $ref: '#/components/schemas/aes.compute.v1.DeletedVmAddress'
+          title: addresses
+          description: The public addresses the VM had. Another customer may have one of them now.
+        disks:
+          type: array
+          items:
+            $ref: '#/components/schemas/aes.compute.v1.DeletedVmDisk'
+          title: disks
+          description: The disks that were attached when the VM was deleted.
+        spendMinorDecimal:
+          type: string
+          title: spend_minor_decimal
+          description: |-
+            What the VM cost since spend_from_unix, before tax, in whole minor units of currency: its
+             hourly usage, also what is metered but not billed yet, and its prepaid terms. Hourly usage is
+             of the VM alone: disks, public IPs and backups are charged under their own names and are not
+             part of it. A prepaid term is the price paid for the whole term, which includes the boot disk
+             and public IPv4 it covers. Empty when the VM was deleted before the oldest usage records
+             still kept.
+        currency:
+          type: string
+          title: currency
+        spendFromUnix:
+          type:
+            - integer
+            - string
+          title: spend_from_unix
+          format: int64
+          description: |-
+            The day the spend counts from: the VM's creation, or a later day when older usage records
+             are no longer kept. Zero when spend_minor_decimal is empty.
+        spendPending:
+          type: boolean
+          title: spend_pending
+          description: |-
+            True while some of the VM's usage is not metered or not billed yet, as for a day or so after
+             its deletion. The spend can still change until then.
+      title: DeletedVirtualMachine
+      additionalProperties: false
+      description: DeletedVirtualMachine is what is still known about a VM that was deleted.
+    aes.compute.v1.DeletedVmAddress:
+      type: object
+      properties:
+        address:
+          type: string
+          title: address
+          description: An IPv4 address, an IPv6 address or an IPv6 range such as `2001:db8:1::/64`.
+        fromUnix:
+          type:
+            - integer
+            - string
+          title: from_unix
+          format: int64
+          description: When the VM had it. Zero when that was not recorded.
+        toUnix:
+          type:
+            - integer
+            - string
+          title: to_unix
+          format: int64
+      title: DeletedVmAddress
+      additionalProperties: false
+    aes.compute.v1.DeletedVmDisk:
+      type: object
+      properties:
+        name:
+          type: string
+          title: name
+          description: Resource name of the disk.
+        displayName:
+          type: string
+          title: display_name
+        sizeGib:
+          type: integer
+          title: size_gib
+          format: int32
+        boot:
+          type: boolean
+          title: boot
+          description: True for the disk the VM started from.
+        deleted:
+          type: boolean
+          title: deleted
+          description: False while the disk still exists and can be used.
+      title: DeletedVmDisk
+      additionalProperties: false
+    aes.compute.v1.EjectInstallMediaRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          title: name
+      title: EjectInstallMediaRequest
+      additionalProperties: false
+    aes.compute.v1.EjectInstallMediaResponse:
+      type: object
+      properties:
+        operation:
+          title: operation
+          description: Poll until terminal. VirtualMachine.install_media.state is then EJECTED.
+          $ref: '#/components/schemas/aes.ops.v1.Operation'
+      title: EjectInstallMediaResponse
+      additionalProperties: false
     aes.compute.v1.GPUSpec:
       type: object
       properties:
@@ -17562,6 +18100,35 @@ components:
           title: snapshot
           $ref: '#/components/schemas/aes.compute.v1.VmSnapshot'
       title: GetVmSnapshotResponse
+      additionalProperties: false
+    aes.compute.v1.ListDeletedVirtualMachinesRequest:
+      type: object
+      properties:
+        projectName:
+          type: string
+          title: project_name
+        pageSize:
+          type: integer
+          title: page_size
+          format: int32
+          description: Default 25, at most 100.
+        pageToken:
+          type: string
+          title: page_token
+      title: ListDeletedVirtualMachinesRequest
+      additionalProperties: false
+    aes.compute.v1.ListDeletedVirtualMachinesResponse:
+      type: object
+      properties:
+        virtualMachines:
+          type: array
+          items:
+            $ref: '#/components/schemas/aes.compute.v1.DeletedVirtualMachine'
+          title: virtual_machines
+        nextPageToken:
+          type: string
+          title: next_page_token
+      title: ListDeletedVirtualMachinesResponse
       additionalProperties: false
     aes.compute.v1.ListSSHKeysRequest:
       type: object
@@ -17759,9 +18326,7 @@ components:
           type: integer
           title: vcpus
           format: int32
-          description: |-
-            Target shape, same semantics as ResizeVirtualMachineRequest. cpu_class cannot change
-             while a monthly term is active.
+          description: Target shape, same semantics as ResizeVirtualMachineRequest. The CPU class can't change.
         ramGib:
           type: integer
           title: ram_gib
@@ -17880,8 +18445,8 @@ components:
           type: string
           title: cpu_class
           description: |-
-            CPU class. Required — changing class is allowed but the datacenter must have capacity for
-             the new class or the VM won't restart.
+            CPU class of the VM. Required, and must be the class the VM has: another class is refused with
+             FAILED_PRECONDITION. CreateVirtualMachineFromBackup can place a copy on another class.
       title: ResizeVirtualMachineRequest
       additionalProperties: false
     aes.compute.v1.ResizeVirtualMachineResponse:
@@ -18188,13 +18753,25 @@ components:
           type: integer
           title: disk_gib
           format: int32
-          description: Boot disk size GiB (1..1024). Required when image/image_url is set.
+          description: Boot disk size GiB (1..1024). Required when image/image_url/install_iso is set.
         diskName:
           type: string
           title: disk_name
           description: |-
             Bind a pre-existing Disk as boot instead of importing an image (`projects/{p}/disks/{id}`).
              The disk must be AVAILABLE, same project+DC, unattached. Mutually exclusive with image/image_url.
+             A disk that a VM already used, or that was restored from a snapshot, keeps its logins: users,
+             passwords and sshd's password setting stay as they are. spec.users adds keys and users to it,
+             and sets a password only where it names one.
+        installIso:
+          type: string
+          title: install_iso
+          description: |-
+            Install the OS from an ISO in the organization's library: the object_key ListBareMetalISOs
+             returns. The VM gets a blank boot disk of disk_gib and the ISO in its CD-ROM drive, and the
+             OS is installed from the console. Mutually exclusive with image/image_url/disk_name. Refused
+             with FAILED_PRECONDITION in a datacenter that cannot serve ISOs. spec.users and
+             spec.cloud_init apply only if the installed OS runs cloud-init.
       title: VMBootSpec
       additionalProperties: false
     aes.compute.v1.VMComputeSpec:
@@ -18220,6 +18797,35 @@ components:
           $ref: '#/components/schemas/aes.compute.v1.GPUSpec'
       title: VMComputeSpec
       additionalProperties: false
+    aes.compute.v1.VMInstallMedia:
+      type: object
+      properties:
+        objectKey:
+          type: string
+          title: object_key
+          description: |-
+            The library ISO the disc was made from. The disc is the VM's own copy: deleting the ISO from
+             the library afterwards does not change it.
+        filename:
+          type: string
+          title: filename
+        sizeBytes:
+          type:
+            - integer
+            - string
+          title: size_bytes
+          format: int64
+          description: 0 until the disc is made.
+        state:
+          type: string
+          title: state
+          description: |-
+            PREPARING (waiting for the VM's boot disk, or being copied for the VM) / INSERTED (in the VM's
+             CD-ROM drive) / EJECTING (being taken out; also after an EjectInstallMedia that failed, which
+             can be repeated) / EJECTED (the drive is empty) / FAILED (the disc could not be made).
+      title: VMInstallMedia
+      additionalProperties: false
+      description: VMInstallMedia is the disc of a VM created with VMBootSpec.install_iso.
     aes.compute.v1.VMNetworkSpec:
       type: object
       properties:
@@ -18444,7 +19050,8 @@ components:
           type: string
           title: public_ipv6
           description: |-
-            The VM's IPv6 address, statically configured and pinned for the VM's lifetime. On a
+            The VM's IPv6 address, pinned for the VM's lifetime. cloud-init configures it in the guest,
+             except in a system installed from an ISO: enter it there by hand (VmGuestNetworkConfig). On a
              PRIVATE_NAT VM it is on the same interface as private_ipv4; every such VM has one, at
              no extra charge and with no request flag, and whether it can reach or be reached from
              the internet is the VM's internet policy (see VMNetworkSpec.private_only) and its
@@ -18454,8 +19061,8 @@ components:
           title: public_ipv6_prefix
           description: |-
             Routed IPv6 /64 (CIDR form) dedicated to this VM at no extra charge. The whole prefix
-             routes to the VM: the first address (<prefix>::1) is preconfigured in the guest; bind
-             any others directly. Pinned for the VM's lifetime. Empty when the datacenter doesn't
+             routes to the VM: the first address (<prefix>::1) is preconfigured in the guest, except in
+             a system installed from an ISO; bind any others directly. Pinned for the VM's lifetime. Empty when the datacenter doesn't
              offer routed prefixes.
         bootDisk:
           type: string
@@ -18515,7 +19122,9 @@ components:
           description: |-
             Linux login user cloud-init created for SSH access (`ssh <linux_username>@<public_ipv4>`).
              Set from CreateVirtualMachineRequest.linux_username. Empty on VMs created with a raw
-             user_data cloud-config (the customer's YAML owns user creation) or on pre-feature rows.
+             user_data cloud-config (the customer's YAML owns user creation), on VMs whose system was
+             installed from an ISO, also when they got it with their disk (the installer creates the
+             users), or on pre-feature rows.
         securityGroups:
           type: array
           items:
@@ -18563,6 +19172,10 @@ components:
              PRIVATE_NAT uses private interfaces and separately managed public address mappings.
              An empty or unrecognized value means unknown; clients must not infer the model
              from address presence or use it to select a mutating network workflow.
+        installMedia:
+          title: install_media
+          description: The ISO this VM was created to install from. Unset on every other VM.
+          $ref: '#/components/schemas/aes.compute.v1.VMInstallMedia'
       title: VirtualMachine
       additionalProperties: false
     aes.compute.v1.VirtualMachine.AnnotationsEntry:
@@ -18675,7 +19288,7 @@ components:
           $ref: '#/components/schemas/aes.compute.v1.VMComputeSpec'
         boot:
           title: boot
-          description: Boot source. Required (one of image / image_url / disk_name).
+          description: Boot source. Required (one of image / image_url / disk_name / install_iso).
           $ref: '#/components/schemas/aes.compute.v1.VMBootSpec'
         network:
           title: network
@@ -18905,6 +19518,7 @@ components:
         - ERROR_REASON_AGREEMENT_NOT_READY
         - ERROR_REASON_PAYMENT_METHOD_REQUIRED
         - ERROR_REASON_PLATFORM_TERMS_REQUIRED
+        - ERROR_REASON_SOLE_ADMINISTRATOR
       description: |-
         ErrorReason is the `reason` of the `google.rpc.ErrorInfo` detail on every
          API error (domain `metalhost.net`). ErrorInfo carries the name without the
@@ -19207,6 +19821,23 @@ components:
           type: boolean
           title: allowed
       title: CheckPermissionResponse
+      additionalProperties: false
+    aes.iam.v1.CloseMyAccountRequest:
+      type: object
+      properties:
+        confirmEmail:
+          type: string
+          title: confirm_email
+          description: The account's own email address, typed again to confirm.
+        leavingReason:
+          title: leaving_reason
+          description: Optional. Why the person leaves. Only Metalhost's staff read it.
+          $ref: '#/components/schemas/aes.iam.v1.LeavingReason'
+      title: CloseMyAccountRequest
+      additionalProperties: false
+    aes.iam.v1.CloseMyAccountResponse:
+      type: object
+      title: CloseMyAccountResponse
       additionalProperties: false
     aes.iam.v1.CompleteOidcLoginRequest:
       type: object
@@ -19654,6 +20285,13 @@ components:
       additionalProperties: false
     aes.iam.v1.GetPlatformTermsRequest:
       type: object
+      properties:
+        version:
+          type: string
+          title: version
+          description: |-
+            A published version to read, such as the upcoming_version of GetPlatformTermsStatus. Empty
+             returns the version a new customer accepts at signup.
       title: GetPlatformTermsRequest
       additionalProperties: false
     aes.iam.v1.GetPlatformTermsResponse:
@@ -19677,6 +20315,20 @@ components:
         requiredVersion:
           type: string
           title: required_version
+          description: The version this user must accept before the portal continues. Empty when there is none.
+        upcomingVersion:
+          type: string
+          title: upcoming_version
+          description: |-
+            The next published version that will apply to this user and that they have not accepted. Empty
+             when there is none, or while required_version is set.
+        upcomingFromUnix:
+          type:
+            - integer
+            - string
+          title: upcoming_from_unix
+          format: int64
+          description: When upcoming_version becomes required for this user. 0 when upcoming_version is empty.
       title: GetPlatformTermsStatusResponse
       additionalProperties: false
     aes.iam.v1.GetServiceAccountRequest:
@@ -19913,6 +20565,20 @@ components:
           format: int64
       title: InviteOrgMemberResponse
       additionalProperties: false
+    aes.iam.v1.LeavingReason:
+      type: string
+      title: LeavingReason
+      enum:
+        - LEAVING_REASON_UNSPECIFIED
+        - LEAVING_REASON_FINISHED
+        - LEAVING_REASON_TOO_EXPENSIVE
+        - LEAVING_REASON_SOMETHING_MISSING
+        - LEAVING_REASON_DID_NOT_WORK_WELL
+        - LEAVING_REASON_MOVING_ELSEWHERE
+        - LEAVING_REASON_OTHER
+      description: |-
+        Why a customer closes their account or deletes their organization. No answer is needed, and
+         one the server does not know counts as none: leaving never fails for it.
     aes.iam.v1.LinkOidcProviderRequest:
       type: object
       properties:
@@ -20378,6 +21044,9 @@ components:
         actor:
           type: string
           title: actor
+          description: |-
+            Who did it. "Metalhost" for a message (kind is set): which worker or member of staff wrote it is
+             not returned.
         summary:
           type: string
           title: summary
@@ -20388,7 +21057,9 @@ components:
         outcome:
           type: string
           title: outcome
-          description: SUCCESS / FAILURE / WARNING.
+          description: |-
+            SUCCESS / FAILURE / WARNING. A message reports no result: INFO, or WARNING when something is held
+             up, unpaid or about to stop until the customer acts.
         read:
           type: boolean
           title: read
@@ -21781,11 +22452,15 @@ components:
         paymentInstructions:
           type: string
           title: payment_instructions
-          description: Bank transfer details when bank transfer is a collection option.
+          description: |-
+            Bank details for a transfer the customer sends on their own. Empty when this installation gives
+             none because invoices are paid in the billing portal.
         creditedToWallet:
           type: boolean
           title: credited_to_wallet
-          description: 'For a credit note: the amount was added to the wallet.'
+          description: |-
+            For a credit note: the whole amount was added to the wallet. False when some or all of it was
+             taken off the invoice it credits (credit_applied_minor).
         version:
           type:
             - integer
@@ -21817,8 +22492,8 @@ components:
           format: int64
           description: |-
             The most that can be applied to this invoice from the wallet now, in minor units: the lesser of
-             the amount due and the wallet balance, 0 when the balance is zero or below. Present when
-             wallet_balance_minor is.
+             the amount due and the wallet balance less wallet_promotional_minor, 0 when nothing can.
+             Present when wallet_balance_minor is.
         walletFundsRunningUsage:
           type:
             - boolean
@@ -21863,6 +22538,46 @@ components:
           items:
             $ref: '#/components/schemas/aes.invoicing.v1.InvoicePaymentMethod'
           title: available_payment_methods
+        creditAppliedMinor:
+          type:
+            - integer
+            - string
+          title: credit_applied_minor
+          format: int64
+          description: |-
+            For a credit note: the part taken off the unpaid invoice it credits, a positive amount. The rest
+             of the credit note was added to the wallet.
+        paymentLimits:
+          type: array
+          items:
+            $ref: '#/components/schemas/aes.invoicing.v1.InvoicePaymentLimit'
+          title: payment_limits
+          description: |-
+            On invoice details, for a caller who can pay: every online method this invoice's kind takes and
+             the most one payment by that method can be, whether or not a saved method exists or the amount
+             due fits. An amount due above every maximum cannot be paid online.
+        otherOpenWire:
+          title: other_open_wire
+          description: |-
+            On invoice details, when a bank transfer would be offered but the billing account already has one
+             open for another invoice: that invoice. wire_available is false until it is finished or ended.
+          $ref: '#/components/schemas/aes.invoicing.v1.InvoiceOtherWire'
+        paymentBlock:
+          title: payment_block
+          description: |-
+            On invoice details of an open invoice with an amount due: why the caller cannot pay it now. A
+             reason that keeps everyone from paying is given to every reader, also to one who may not pay.
+          $ref: '#/components/schemas/aes.invoicing.v1.InvoicePaymentBlock'
+        walletPromotionalMinor:
+          type:
+            - integer
+            - string
+            - "null"
+          title: wallet_promotional_minor
+          format: int64
+          description: |-
+            The part of wallet_balance_minor that is promotional credit, which can't pay for servers.
+             Present when wallet_balance_minor is.
       title: Invoice
       additionalProperties: false
       description: A numbered invoice or credit note.
@@ -21914,7 +22629,9 @@ components:
         failureMessage:
           type: string
           title: failure_message
-          description: Why a failed or returned payment did not complete, in words safe to show the customer.
+          description: |-
+            Why a payment that failed, was returned or was cancelled did not complete, and for a cancelled bank
+             transfer what of its money had arrived. Written for the customer; empty when the reason is unknown.
         cancelable:
           type: boolean
           title: cancelable
@@ -21955,7 +22672,16 @@ components:
             - string
           title: amount_minor
           format: int64
-          description: Positive amount credited to the wallet, including tax.
+          description: Positive amount credited, including tax.
+        appliedToInvoiceMinor:
+          type:
+            - integer
+            - string
+          title: applied_to_invoice_minor
+          format: int64
+          description: |-
+            The part of amount_minor that was taken off this invoice while it was unpaid. The rest was added
+             to the wallet.
       title: InvoiceCreditNote
       additionalProperties: false
     aes.invoicing.v1.InvoiceKind:
@@ -21997,6 +22723,23 @@ components:
           format: int64
       title: InvoiceLine
       additionalProperties: false
+    aes.invoicing.v1.InvoiceOtherWire:
+      type: object
+      properties:
+        invoiceName:
+          type: string
+          title: invoice_name
+          description: invoices/{id}
+        invoiceNumber:
+          type: string
+          title: invoice_number
+        underReview:
+          type: boolean
+          title: under_review
+          description: 'Metalhost staff are reconciling the transfer: the customer cannot finish or cancel it.'
+      title: InvoiceOtherWire
+      additionalProperties: false
+      description: The invoice that holds the billing account's one open bank transfer.
     aes.invoicing.v1.InvoicePayment:
       type: object
       properties:
@@ -22017,6 +22760,38 @@ components:
           title: reference
       title: InvoicePayment
       additionalProperties: false
+    aes.invoicing.v1.InvoicePaymentBlock:
+      type: string
+      title: InvoicePaymentBlock
+      enum:
+        - INVOICE_PAYMENT_BLOCK_UNSPECIFIED
+        - INVOICE_PAYMENT_BLOCK_NOT_ALLOWED
+        - INVOICE_PAYMENT_BLOCK_ACCOUNT_SUSPENDED
+        - INVOICE_PAYMENT_BLOCK_ORDER_ENDED
+        - INVOICE_PAYMENT_BLOCK_UNAVAILABLE
+      description: Why an open invoice cannot be paid by the caller.
+    aes.invoicing.v1.InvoicePaymentLimit:
+      type: object
+      properties:
+        method:
+          title: method
+          $ref: '#/components/schemas/aes.invoicing.v1.InvoicePaymentMethod'
+        maximumMinor:
+          type:
+            - integer
+            - string
+          title: maximum_minor
+          format: int64
+        minimumMinor:
+          type:
+            - integer
+            - string
+          title: minimum_minor
+          format: int64
+          description: An amount due below it can be paid from the wallet only.
+      title: InvoicePaymentLimit
+      additionalProperties: false
+      description: The least and the most one online payment by a method can be.
     aes.invoicing.v1.InvoicePaymentMethod:
       type: string
       title: InvoicePaymentMethod
@@ -22026,6 +22801,7 @@ components:
         - INVOICE_PAYMENT_METHOD_WIRE
         - INVOICE_PAYMENT_METHOD_ACH
         - INVOICE_PAYMENT_METHOD_CARD
+        - INVOICE_PAYMENT_METHOD_CREDIT_NOTE
     aes.invoicing.v1.InvoicePaymentPreferences:
       type: object
       properties:
@@ -22069,6 +22845,18 @@ components:
           type: boolean
           title: bank_account_setup_available
           description: Whether a US bank account can be added and used for invoice payments.
+        paymentLimits:
+          type: array
+          items:
+            $ref: '#/components/schemas/aes.invoicing.v1.InvoicePaymentLimit'
+          title: payment_limits
+          description: The most one automatic payment by each available method can be.
+        nextDraftOverLimit:
+          type: boolean
+          title: next_draft_over_limit
+          description: |-
+            next_draft_amount_minor is above the chosen method's limit, so it will not be charged by itself.
+             With apply_wallet_first only what the wallet leaves unpaid on the day has to fit.
       title: InvoicePaymentPreferences
       additionalProperties: false
     aes.invoicing.v1.InvoiceStatus:
@@ -22362,6 +23150,10 @@ components:
             - string
           title: transition_time_unix
           format: int64
+        loadBalancerName:
+          type: string
+          title: load_balancer_name
+          description: Set instead of vm_name when the rule is about load balancers.
       title: AlertInstance
       additionalProperties: false
     aes.monitoring.v1.AlertPreviewResource:
@@ -22398,6 +23190,10 @@ components:
           type: integer
           title: historical_expected_samples
           format: int32
+        loadBalancerName:
+          type: string
+          title: load_balancer_name
+          description: Set instead of vm_name when the rule is about load balancers.
       title: AlertPreviewResource
       additionalProperties: false
     aes.monitoring.v1.AlertRule:
@@ -22503,7 +23299,21 @@ components:
           additionalProperties:
             type: string
             title: value
-          description: Optional exact observed dimensions; never arbitrary PromQL or regex.
+          description: |-
+            Optional exact observed dimensions; never arbitrary PromQL or regex. A rule
+             for load balancers accepts listener_port.
+        allLoadBalancers:
+          type: boolean
+          title: all_load_balancers
+          description: |-
+            A rule is about VMs or about load balancers, by its metric. One for load
+             balancers sets all_load_balancers or load_balancer_names (1 to 200 names in
+             the project), and neither all_vms nor vm_names.
+        loadBalancerNames:
+          type: array
+          items:
+            type: string
+          title: load_balancer_names
       title: AlertRuleSpec
       additionalProperties: false
     aes.monitoring.v1.AlertRuleSpec.DimensionsEntry:
@@ -22892,6 +23702,15 @@ components:
           type: string
           title: vm_display_name
           description: Current hostname only when the immutable resource still matches this incident.
+        loadBalancerName:
+          type: string
+          title: load_balancer_name
+          description: |-
+            Set instead of vm_name and vm_display_name when the incident is about a load
+             balancer. The display name is the current one, or the ID when it has none.
+        loadBalancerDisplayName:
+          type: string
+          title: load_balancer_display_name
       title: Incident
       additionalProperties: false
     aes.monitoring.v1.IncidentDelivery:
@@ -22968,6 +23787,10 @@ components:
             - string
           title: observed_at_unix
           format: int64
+        listenerPort:
+          type: string
+          title: listener_port
+          description: The one listener that a rule for load balancers watches; empty for all.
       title: IncidentSnapshot
       additionalProperties: false
     aes.monitoring.v1.IncidentTransition:
@@ -23160,6 +23983,10 @@ components:
         pageToken:
           type: string
           title: page_token
+        loadBalancerName:
+          type: string
+          title: load_balancer_name
+          description: Empty for all. At most one of vm_name and load_balancer_name.
       title: ListIncidentsRequest
       additionalProperties: false
     aes.monitoring.v1.ListIncidentsResponse:
@@ -23191,6 +24018,7 @@ components:
           items:
             $ref: '#/components/schemas/aes.monitoring.v1.MetricDescriptor'
           title: metrics
+          description: The metrics of VMs that QueryVMMonitoring and alert rules take, by id.
         retentionDays:
           type: integer
           title: retention_days
@@ -23199,6 +24027,15 @@ components:
           type: integer
           title: sample_interval_seconds
           format: int32
+        loadBalancerMetrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/aes.monitoring.v1.MetricDescriptor'
+          title: load_balancer_metrics
+          description: |-
+            The series this server publishes for the project's load balancers: id is the metric's name in the
+             scrape export and in Grafana. QueryVMMonitoring does not take them. Empty from a server that
+             publishes none.
       title: ListMetricDescriptorsResponse
       additionalProperties: false
     aes.monitoring.v1.ListVMMonitoringRequest:
@@ -26155,6 +26992,55 @@ components:
           title: operation_name
       title: UpdateVpcSubnetResponse
       additionalProperties: false
+    aes.network.v1.VmGuestNetworkConfig:
+      type: object
+      properties:
+        ipv4Address:
+          type: string
+          title: ipv4_address
+          description: DHCP gives the guest this address, the gateway and the DNS servers. It gives nothing else below.
+        ipv4PrefixLength:
+          type: integer
+          title: ipv4_prefix_length
+          format: int32
+        ipv4Gateway:
+          type: string
+          title: ipv4_gateway
+        dnsServers:
+          type: array
+          items:
+            type: string
+          title: dns_servers
+        mtu:
+          type: integer
+          title: mtu
+          format: int32
+        ipv6Address:
+          type: string
+          title: ipv6_address
+          description: Empty when the VM has no IPv6 address. Router advertisements and DHCPv6 are off.
+        ipv6PrefixLength:
+          type: integer
+          title: ipv6_prefix_length
+          format: int32
+        ipv6Gateway:
+          type: string
+          title: ipv6_gateway
+        ipv6GatewayOnLink:
+          type: boolean
+          title: ipv6_gateway_on_link
+          description: 'The gateway is outside the VM''s prefix: its route has to be marked on-link.'
+        ipv4AliasAddresses:
+          type: array
+          items:
+            type: string
+          title: ipv4_alias_addresses
+          description: |-
+            Further private IPv4 addresses of the interface, each to be set as a /32. A dedicated public
+             IPv4 maps to one of them; a shared public IPv4 needs no guest setting.
+      title: VmGuestNetworkConfig
+      additionalProperties: false
+      description: VmGuestNetworkConfig is how the guest configures one network interface by hand.
     aes.network.v1.VmInternetPolicy:
       type: object
       properties:
@@ -26260,6 +27146,12 @@ components:
             Last report for this interface's VPC in this datacenter. This does not
              replace the separate interface and guest observation generations above.
           $ref: '#/components/schemas/aes.network.v1.VpcNetworkReconciliationStatus'
+        guestConfig:
+          title: guest_config
+          description: |-
+            The settings to enter in an operating system that does not take them from cloud-init. From the
+             VM's stored address plan, not read from the guest. Unset until the VM has a plan.
+          $ref: '#/components/schemas/aes.network.v1.VmGuestNetworkConfig'
       title: VmNetworkInterface
       additionalProperties: false
     aes.network.v1.VmPublicIpv4:
@@ -26300,8 +27192,10 @@ components:
           description: |-
             For a dedicated address not yet configured at boot: Linux commands for the
              guest. APPLIES_AT_NEXT_RESTART: adds it to the running guest until the
-             restart applies it. NEEDS_GUEST_CONFIGURATION: also makes later restarts
-             apply the VM's network changes.
+             restart applies it. NEEDS_GUEST_CONFIGURATION: adds it to the running guest,
+             and also makes later restarts apply the VM's network changes, except in a
+             system installed from an ISO: enter private_ipv4 in that system's own network
+             settings to keep it.
       title: VmPublicIpv4
       additionalProperties: false
     aes.network.v1.VmPublicIpv4GuestStatus:
@@ -26767,11 +27661,11 @@ components:
           type: string
           title: fleet_proposal_name
           description: |-
-            Fleet orchestrator kinds. All carry fleet_proposal_name so the operation's
-             terminal stages can stamp the proposal's outcome (empty when an admin runs
-             the same operation directly).
+            Host conversion, bench and defrag kinds. fleet_proposal_name names the AI
+             proposal a recorded operation came from; nothing files one any more, a retry
+             copies it.
                host_role_convert:      host_name + datacenter_name + convert_target_role
-                                       ('baremetal_pool' | 'hypervisor').
+                                       ('baremetal_pool'; 'hypervisor' is refused).
                host_drain_maintenance: host_name + datacenter_name + host_node_name +
                                        drain_reason — cordon + full live-migration drain,
                                        then park the host in role 'bench' with the
@@ -26780,9 +27674,8 @@ components:
                                        ('down' = graceful off into bench, 'up' = power on
                                        + rejoin from bench).
                defrag_pass:            datacenter_name + defrag_plan_json — the literal
-                                       migration set from the approved proposal (execution
-                                       is never re-planned at run time), bounded by
-                                       defrag_budget.
+                                       migration set (execution is never re-planned at run
+                                       time), bounded by defrag_budget.
         convertTargetRole:
           type: string
           title: convert_target_role
@@ -26839,6 +27732,12 @@ components:
         vmExpectedPublicIpv4Etag:
           type: string
           title: vm_expected_public_ipv4_etag
+        vmInstallIso:
+          type: string
+          title: vm_install_iso
+          description: |-
+            vm_provision: library object key of the ISO to install from. Admitted by ComputeService, which
+             checks that the ISO is the organization's own.
       title: CreateOperationRequest
       additionalProperties: false
     aes.ops.v1.CreateOperationRequest.VmAnnotationsEntry:
@@ -27005,7 +27904,9 @@ components:
         principal:
           type: string
           title: principal
-          description: Caller principal that started the operation ('' for platform-started ops).
+          description: |-
+            Who started the operation; '' when the platform did. Customers read their own members and service
+             accounts, "Metalhost" for a member of staff, and '' for anybody without access to the project.
         failureReason:
           type: string
           title: failure_reason
@@ -27094,7 +27995,7 @@ components:
         actor:
           type: string
           title: actor
-          description: Actor principal (users/alice, serviceAccounts/bot, etc.).
+          description: Actor principal (users/alice, serviceAccounts/bot, etc.). "Metalhost" for a message it sent.
         summary:
           type: string
           title: summary
@@ -27106,7 +28007,7 @@ components:
         outcome:
           type: string
           title: outcome
-          description: SUCCESS / FAILURE / WARNING.
+          description: SUCCESS / FAILURE / WARNING, and INFO for a message that asks nothing of the customer.
         notifyInApp:
           type: boolean
           title: notify_in_app
@@ -27200,6 +28101,10 @@ components:
         name:
           type: string
           title: name
+        leavingReason:
+          title: leaving_reason
+          description: Optional. Why the customer leaves. Only Metalhost's staff read it, not the other members.
+          $ref: '#/components/schemas/aes.iam.v1.LeavingReason'
       title: DeleteOrganizationRequest
       additionalProperties: false
     aes.project.v1.DeleteOrganizationResponse:
@@ -28026,7 +28931,7 @@ components:
         state:
           type: string
           title: state
-          description: '[OUTPUT_ONLY] PROVISIONING / AVAILABLE / ATTACHED / DELETING / DELETED.'
+          description: '[OUTPUT_ONLY] PROVISIONING / AVAILABLE / ATTACHED / DELETING / DELETED / ERROR.'
         attachedVm:
           type: string
           title: attached_vm
@@ -28065,6 +28970,10 @@ components:
           description: |-
             [IMMUTABLE] Tenant Network the disk lives in (`projects/{p}/networks/{id}`). Set at create
              time; immutable. Disks can only attach to VMs on the same Network.
+        stateMessage:
+          type: string
+          title: state_message
+          description: '[OUTPUT_ONLY] Why the disk is in ERROR, in a sentence for the customer. Empty otherwise.'
       title: Disk
       additionalProperties: false
       description: |-
@@ -29343,6 +30252,10 @@ components:
         idempotencyKey:
           type: string
           title: idempotency_key
+          description: |-
+            Required with payment_method_name, whose card is charged by this request: repeating a
+             request with the same key returns the top-up it started and does not charge the card again.
+             Use a new key for another top-up, and after a declined card.
       title: CreateStripeTopUpIntentRequest
       additionalProperties: false
     aes.wallet.v1.CreateStripeTopUpIntentResponse:

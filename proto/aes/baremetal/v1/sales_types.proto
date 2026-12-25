@@ -166,6 +166,15 @@ enum RenewalPolicy {
   RENEWAL_POLICY_RENEW_12_MONTHS = 2;
 }
 
+// Where a contract's monthly periods start.
+enum BillingPeriodBasis {
+  BILLING_PERIOD_BASIS_UNSPECIFIED = 0;
+  // The 1st of each month; the first and last months are charged by the day.
+  BILLING_PERIOD_BASIS_CALENDAR = 1;
+  // The commencement date's day of each month; every month costs the same.
+  BILLING_PERIOD_BASIS_ANNIVERSARY = 2;
+}
+
 // How a contract ends.
 enum EndKind {
   END_KIND_UNSPECIFIED = 0;
@@ -192,7 +201,8 @@ enum ScheduleLineKind {
   SCHEDULE_LINE_KIND_EARLY_TERMINATION = 4;
   // Prepayment returned to the wallet.
   SCHEDULE_LINE_KIND_PREPAYMENT_REFUND = 5;
-  // A credit for a problem with the server, returned to the wallet.
+  // A credit for a problem with the server or a wrong charge: taken off the contract's unpaid
+  // invoice first, the rest returned to the wallet.
   SCHEDULE_LINE_KIND_SERVICE_CREDIT = 6;
   // Prepayment not yet applied, set against what an early end leaves owed.
   SCHEDULE_LINE_KIND_PREPAYMENT_RELEASE = 7;
@@ -407,7 +417,8 @@ message BareMetalBuildQuote {
   BareMetalPriceBreakdown price = 9;
   int64 created_at_unix = 10;
   int64 valid_until_unix = 11;
-  // The order placed with this quote, once there is one.
+  // The order placed with this quote. Empty again when that order expired, was declined or was
+  // cancelled before it was confirmed: the quote can then be ordered again until valid_until_unix.
   string order_name = 12;
   string created_by = 13;
   // Display reference, for example QUO-2026-000123. Use name to address the saved quote.
@@ -448,6 +459,16 @@ message BareMetalDepositRule {
   int32 percent_basis_points = 3;
 }
 
+// Whether Metalhost can open a remote console (screen and keyboard) on a server's hardware.
+enum RemoteConsole {
+  // Not said. Show nothing about it.
+  REMOTE_CONSOLE_UNSPECIFIED = 0;
+  REMOTE_CONSOLE_AVAILABLE = 1;
+  // The hardware has none Metalhost can open. A customer who locks themselves out can only
+  // reinstall the server, which erases it: say so before it is ordered.
+  REMOTE_CONSOLE_NONE = 2;
+}
+
 // A server configuration for sale in one datacenter.
 message BareMetalSku {
   // bare-metal-skus/{slug}
@@ -471,12 +492,16 @@ message BareMetalSku {
   // The server is built to order from parts the customer chooses: read its choices and prices with
   // GetBareMetalConfigurator. The summary fields above then describe the default build.
   bool configurable = 16;
+  RemoteConsole remote_console = 17;
 }
 
 // How one ordered server is set up, as sent when ordering or accepting a quote.
 message BareMetalServerConfig {
   // bare-metal-instances/{slug}. Must not have been used before.
   string name = 1;
+  // The id of an image from CatalogService.ListImages, or "none" for a server without an operating
+  // system. Empty: the first image, unless custom_image_url is set. An id the catalog does not have
+  // is refused.
   string os_image = 2;
   string custom_image_url = 3;
   string hostname = 4;
@@ -551,8 +576,9 @@ message BareMetalOrderLine {
   // The estimated delivery date. 0 until the order is confirmed; Metalhost may update it.
   int64 estimate_due_unix = 23;
   // The date from which the customer may cancel this server with a full refund because delivery is
-  // late: 10 business days after the first estimate, never moved by later estimate updates. 0 when
-  // not applicable, and always 0 for a server built to order from chosen parts.
+  // late: 10 business days after the first estimate, never moved by later estimate updates. 0 until
+  // the order is confirmed, for a server the customer already has, and for a server built to order
+  // from chosen parts on an older order whose order form says it cannot be cancelled for lateness.
   int64 cancel_allowed_from_unix = 24;
   int64 version = 25;
   // What this server's first term commits to, and when it ends, if billing starts on the day it is
@@ -569,6 +595,8 @@ message BareMetalOrderLine {
   // The server is installed and its delivery waits for a check of its network. Its state is still
   // INSTALLING, but from cancel_allowed_from_unix it can be cancelled like one that is not installed.
   bool awaiting_network_check = 30;
+  // The remote console of the line's configuration. Unset for a server the customer already has.
+  RemoteConsole remote_console = 31;
 }
 
 // An order for one or more servers.
@@ -632,7 +660,8 @@ message BareMetalQuoteLine {
   DepositKind prepayment_kind = 11;
   // Per server.
   int64 prepayment_minor = 12;
-  // Availability now. A quote does not reserve servers.
+  // Availability now of the line's first server, counting the servers of the lines before it. It is
+  // what expected_stock_states repeats when the quote is accepted. A quote does not reserve servers.
   BareMetalStockInfo stock = 13;
   // What happens at the end of the term, and how many days of notice end it then.
   RenewalPolicy renewal_policy = 14;
@@ -649,6 +678,16 @@ message BareMetalQuoteLine {
   // The parts of a server built to order. Unset for a fixed configuration.
   BareMetalBuild build = 17;
   BareMetalNetworkAttachment network_attachment = 18;
+  // How many of the line's servers are in stock now. 0 for a server the customer already has.
+  int32 in_stock_quantity = 19;
+  // Estimated business days to the delivery of the servers that can be ordered but are not in stock.
+  // 0 when there are none.
+  int32 later_eta_business_days = 20;
+  // How many of the line's servers cannot be ordered now. While any line has some, the quote cannot
+  // be accepted.
+  int32 unavailable_quantity = 21;
+  // The remote console of the line's configuration. Unset for a server the customer already has.
+  RemoteConsole remote_console = 22;
 }
 
 // An offer Metalhost prepared for a customer.
@@ -717,16 +756,26 @@ message BareMetalCommitment {
   int64 prepayment_remaining_minor = 19;
   string end_effective_date = 20;
   EndKind end_kind = 21;
-  // What ending today would still owe (after any prepayment), before tax.
+  // What ending today would still owe (after any prepayment), before tax. When an end is already
+  // scheduled, it includes what that end charges for the months after its date.
   int64 remaining_commitment_minor = 22;
   bool payment_hold = 23;
   string agreement_name = 24;
   int64 version = 25;
   // What is overdue for this server now: wallet charges of this contract that could not be paid,
-  // plus the amount still due on invoices past their due date that include its charges.
+  // plus the amount still due on invoices past their due date that include its charges. A wallet charge
+  // counts before tax and less the prepayment applied to it, so this is 0 while only the tax on a
+  // month that the prepayment covers could not be paid.
   int64 overdue_minor = 26;
   // Those overdue invoices.
   repeated string overdue_invoice_names = 27;
+  BillingPeriodBasis billing_period_basis = 28;
+  // Metalhost keeps the hardware controls of the contract's server. It is not powered off for an
+  // overdue payment, and the customer cannot end its service at once.
+  bool provider_managed = 29;
+  // From when Metalhost may end the contract because a payment it told the customer is overdue is still
+  // missing. 0 while no such payment is missing, and while one is being processed.
+  int64 termination_allowed_from_unix = 30;
 }
 
 // One entry of a contract's payment schedule.

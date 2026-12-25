@@ -7,6 +7,7 @@
 package projectv1
 
 import (
+	v1 "github.com/AES-Services/metalhost-sdk/gen/go/aes/iam/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -1078,8 +1079,10 @@ func (x *UpdateOrganizationResponse) GetOrganization() *Organization {
 }
 
 type DeleteOrganizationRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Optional. Why the customer leaves. Only Metalhost's staff read it, not the other members.
+	LeavingReason v1.LeavingReason `protobuf:"varint,2,opt,name=leaving_reason,json=leavingReason,proto3,enum=aes.iam.v1.LeavingReason" json:"leaving_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1119,6 +1122,13 @@ func (x *DeleteOrganizationRequest) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *DeleteOrganizationRequest) GetLeavingReason() v1.LeavingReason {
+	if x != nil {
+		return x.LeavingReason
+	}
+	return v1.LeavingReason(0)
 }
 
 type DeleteOrganizationResponse struct {
@@ -1679,13 +1689,13 @@ type ActivityEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	TimestampUnix int64                  `protobuf:"varint,2,opt,name=timestamp_unix,json=timestampUnix,proto3" json:"timestamp_unix,omitempty"`
-	// Actor principal (users/alice, serviceAccounts/bot, etc.).
+	// Actor principal (users/alice, serviceAccounts/bot, etc.). "Metalhost" for a message it sent.
 	Actor string `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
 	// Humanized action label, e.g. "Created VM web-01" or "Refunded $10.00 top-up".
 	Summary string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
 	// Resource the action touched (e.g. virtual-machines/...).
 	ResourceName string `protobuf:"bytes,5,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
-	// SUCCESS / FAILURE / WARNING.
+	// SUCCESS / FAILURE / WARNING, and INFO for a message that asks nothing of the customer.
 	Outcome string `protobuf:"bytes,6,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	// When true, this event is customer-notable and should appear in the portal's bell-icon
 	// notification feed (top-up succeeded, VM operation completed, spending alert triggered,
@@ -1780,7 +1790,7 @@ var File_aes_project_v1_project_proto protoreflect.FileDescriptor
 
 const file_aes_project_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1caes/project/v1/project.proto\x12\x0eaes.project.v1\"|\n" +
+	"\x1caes/project/v1/project.proto\x12\x0eaes.project.v1\x1a\x14aes/iam/v1/iam.proto\"|\n" +
 	"\fOrganization\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1f\n" +
@@ -1841,9 +1851,10 @@ const file_aes_project_v1_project_proto_rawDesc = "" +
 	"\r_display_nameB\x0e\n" +
 	"\f_require_mfa\"^\n" +
 	"\x1aUpdateOrganizationResponse\x12@\n" +
-	"\forganization\x18\x01 \x01(\v2\x1c.aes.project.v1.OrganizationR\forganization\"/\n" +
+	"\forganization\x18\x01 \x01(\v2\x1c.aes.project.v1.OrganizationR\forganization\"q\n" +
 	"\x19DeleteOrganizationRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x1c\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12@\n" +
+	"\x0eleaving_reason\x18\x02 \x01(\x0e2\x19.aes.iam.v1.LeavingReasonR\rleavingReason\"\x1c\n" +
 	"\x1aDeleteOrganizationResponse\"e\n" +
 	"\x14CreateProjectRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
@@ -1956,6 +1967,7 @@ var file_aes_project_v1_project_proto_goTypes = []any{
 	(*CheckSlugAvailableRequest)(nil),   // 30: aes.project.v1.CheckSlugAvailableRequest
 	(*CheckSlugAvailableResponse)(nil),  // 31: aes.project.v1.CheckSlugAvailableResponse
 	(*ActivityEvent)(nil),               // 32: aes.project.v1.ActivityEvent
+	(v1.LeavingReason)(0),               // 33: aes.iam.v1.LeavingReason
 }
 var file_aes_project_v1_project_proto_depIdxs = []int32{
 	1,  // 0: aes.project.v1.GetOrganizationResponse.organization:type_name -> aes.project.v1.Organization
@@ -1965,43 +1977,44 @@ var file_aes_project_v1_project_proto_depIdxs = []int32{
 	9,  // 4: aes.project.v1.SetProjectMemberResponse.member:type_name -> aes.project.v1.ProjectMember
 	1,  // 5: aes.project.v1.CreateOrganizationResponse.organization:type_name -> aes.project.v1.Organization
 	1,  // 6: aes.project.v1.UpdateOrganizationResponse.organization:type_name -> aes.project.v1.Organization
-	4,  // 7: aes.project.v1.CreateProjectResponse.project:type_name -> aes.project.v1.Project
-	4,  // 8: aes.project.v1.UpdateProjectResponse.project:type_name -> aes.project.v1.Project
-	32, // 9: aes.project.v1.ListOrgActivityResponse.events:type_name -> aes.project.v1.ActivityEvent
-	0,  // 10: aes.project.v1.CheckSlugAvailableRequest.kind:type_name -> aes.project.v1.SlugKind
-	2,  // 11: aes.project.v1.ProjectService.GetOrganization:input_type -> aes.project.v1.GetOrganizationRequest
-	16, // 12: aes.project.v1.ProjectService.CreateOrganization:input_type -> aes.project.v1.CreateOrganizationRequest
-	18, // 13: aes.project.v1.ProjectService.UpdateOrganization:input_type -> aes.project.v1.UpdateOrganizationRequest
-	20, // 14: aes.project.v1.ProjectService.DeleteOrganization:input_type -> aes.project.v1.DeleteOrganizationRequest
-	5,  // 15: aes.project.v1.ProjectService.ListProjects:input_type -> aes.project.v1.ListProjectsRequest
-	7,  // 16: aes.project.v1.ProjectService.GetProject:input_type -> aes.project.v1.GetProjectRequest
-	22, // 17: aes.project.v1.ProjectService.CreateProject:input_type -> aes.project.v1.CreateProjectRequest
-	24, // 18: aes.project.v1.ProjectService.UpdateProject:input_type -> aes.project.v1.UpdateProjectRequest
-	26, // 19: aes.project.v1.ProjectService.DeleteProject:input_type -> aes.project.v1.DeleteProjectRequest
-	28, // 20: aes.project.v1.ProjectService.ListOrgActivity:input_type -> aes.project.v1.ListOrgActivityRequest
-	30, // 21: aes.project.v1.ProjectService.CheckSlugAvailable:input_type -> aes.project.v1.CheckSlugAvailableRequest
-	10, // 22: aes.project.v1.ProjectService.ListProjectMembers:input_type -> aes.project.v1.ListProjectMembersRequest
-	12, // 23: aes.project.v1.ProjectService.SetProjectMember:input_type -> aes.project.v1.SetProjectMemberRequest
-	14, // 24: aes.project.v1.ProjectService.RemoveProjectMember:input_type -> aes.project.v1.RemoveProjectMemberRequest
-	3,  // 25: aes.project.v1.ProjectService.GetOrganization:output_type -> aes.project.v1.GetOrganizationResponse
-	17, // 26: aes.project.v1.ProjectService.CreateOrganization:output_type -> aes.project.v1.CreateOrganizationResponse
-	19, // 27: aes.project.v1.ProjectService.UpdateOrganization:output_type -> aes.project.v1.UpdateOrganizationResponse
-	21, // 28: aes.project.v1.ProjectService.DeleteOrganization:output_type -> aes.project.v1.DeleteOrganizationResponse
-	6,  // 29: aes.project.v1.ProjectService.ListProjects:output_type -> aes.project.v1.ListProjectsResponse
-	8,  // 30: aes.project.v1.ProjectService.GetProject:output_type -> aes.project.v1.GetProjectResponse
-	23, // 31: aes.project.v1.ProjectService.CreateProject:output_type -> aes.project.v1.CreateProjectResponse
-	25, // 32: aes.project.v1.ProjectService.UpdateProject:output_type -> aes.project.v1.UpdateProjectResponse
-	27, // 33: aes.project.v1.ProjectService.DeleteProject:output_type -> aes.project.v1.DeleteProjectResponse
-	29, // 34: aes.project.v1.ProjectService.ListOrgActivity:output_type -> aes.project.v1.ListOrgActivityResponse
-	31, // 35: aes.project.v1.ProjectService.CheckSlugAvailable:output_type -> aes.project.v1.CheckSlugAvailableResponse
-	11, // 36: aes.project.v1.ProjectService.ListProjectMembers:output_type -> aes.project.v1.ListProjectMembersResponse
-	13, // 37: aes.project.v1.ProjectService.SetProjectMember:output_type -> aes.project.v1.SetProjectMemberResponse
-	15, // 38: aes.project.v1.ProjectService.RemoveProjectMember:output_type -> aes.project.v1.RemoveProjectMemberResponse
-	25, // [25:39] is the sub-list for method output_type
-	11, // [11:25] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	33, // 7: aes.project.v1.DeleteOrganizationRequest.leaving_reason:type_name -> aes.iam.v1.LeavingReason
+	4,  // 8: aes.project.v1.CreateProjectResponse.project:type_name -> aes.project.v1.Project
+	4,  // 9: aes.project.v1.UpdateProjectResponse.project:type_name -> aes.project.v1.Project
+	32, // 10: aes.project.v1.ListOrgActivityResponse.events:type_name -> aes.project.v1.ActivityEvent
+	0,  // 11: aes.project.v1.CheckSlugAvailableRequest.kind:type_name -> aes.project.v1.SlugKind
+	2,  // 12: aes.project.v1.ProjectService.GetOrganization:input_type -> aes.project.v1.GetOrganizationRequest
+	16, // 13: aes.project.v1.ProjectService.CreateOrganization:input_type -> aes.project.v1.CreateOrganizationRequest
+	18, // 14: aes.project.v1.ProjectService.UpdateOrganization:input_type -> aes.project.v1.UpdateOrganizationRequest
+	20, // 15: aes.project.v1.ProjectService.DeleteOrganization:input_type -> aes.project.v1.DeleteOrganizationRequest
+	5,  // 16: aes.project.v1.ProjectService.ListProjects:input_type -> aes.project.v1.ListProjectsRequest
+	7,  // 17: aes.project.v1.ProjectService.GetProject:input_type -> aes.project.v1.GetProjectRequest
+	22, // 18: aes.project.v1.ProjectService.CreateProject:input_type -> aes.project.v1.CreateProjectRequest
+	24, // 19: aes.project.v1.ProjectService.UpdateProject:input_type -> aes.project.v1.UpdateProjectRequest
+	26, // 20: aes.project.v1.ProjectService.DeleteProject:input_type -> aes.project.v1.DeleteProjectRequest
+	28, // 21: aes.project.v1.ProjectService.ListOrgActivity:input_type -> aes.project.v1.ListOrgActivityRequest
+	30, // 22: aes.project.v1.ProjectService.CheckSlugAvailable:input_type -> aes.project.v1.CheckSlugAvailableRequest
+	10, // 23: aes.project.v1.ProjectService.ListProjectMembers:input_type -> aes.project.v1.ListProjectMembersRequest
+	12, // 24: aes.project.v1.ProjectService.SetProjectMember:input_type -> aes.project.v1.SetProjectMemberRequest
+	14, // 25: aes.project.v1.ProjectService.RemoveProjectMember:input_type -> aes.project.v1.RemoveProjectMemberRequest
+	3,  // 26: aes.project.v1.ProjectService.GetOrganization:output_type -> aes.project.v1.GetOrganizationResponse
+	17, // 27: aes.project.v1.ProjectService.CreateOrganization:output_type -> aes.project.v1.CreateOrganizationResponse
+	19, // 28: aes.project.v1.ProjectService.UpdateOrganization:output_type -> aes.project.v1.UpdateOrganizationResponse
+	21, // 29: aes.project.v1.ProjectService.DeleteOrganization:output_type -> aes.project.v1.DeleteOrganizationResponse
+	6,  // 30: aes.project.v1.ProjectService.ListProjects:output_type -> aes.project.v1.ListProjectsResponse
+	8,  // 31: aes.project.v1.ProjectService.GetProject:output_type -> aes.project.v1.GetProjectResponse
+	23, // 32: aes.project.v1.ProjectService.CreateProject:output_type -> aes.project.v1.CreateProjectResponse
+	25, // 33: aes.project.v1.ProjectService.UpdateProject:output_type -> aes.project.v1.UpdateProjectResponse
+	27, // 34: aes.project.v1.ProjectService.DeleteProject:output_type -> aes.project.v1.DeleteProjectResponse
+	29, // 35: aes.project.v1.ProjectService.ListOrgActivity:output_type -> aes.project.v1.ListOrgActivityResponse
+	31, // 36: aes.project.v1.ProjectService.CheckSlugAvailable:output_type -> aes.project.v1.CheckSlugAvailableResponse
+	11, // 37: aes.project.v1.ProjectService.ListProjectMembers:output_type -> aes.project.v1.ListProjectMembersResponse
+	13, // 38: aes.project.v1.ProjectService.SetProjectMember:output_type -> aes.project.v1.SetProjectMemberResponse
+	15, // 39: aes.project.v1.ProjectService.RemoveProjectMember:output_type -> aes.project.v1.RemoveProjectMemberResponse
+	26, // [26:40] is the sub-list for method output_type
+	12, // [12:26] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_aes_project_v1_project_proto_init() }

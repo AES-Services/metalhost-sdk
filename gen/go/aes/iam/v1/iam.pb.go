@@ -85,6 +85,75 @@ func (SignupIntent) EnumDescriptor() ([]byte, []int) {
 	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{0}
 }
 
+// Why a customer closes their account or deletes their organization. No answer is needed, and
+// one the server does not know counts as none: leaving never fails for it.
+type LeavingReason int32
+
+const (
+	LeavingReason_LEAVING_REASON_UNSPECIFIED LeavingReason = 0
+	// Finished what Metalhost was needed for.
+	LeavingReason_LEAVING_REASON_FINISHED LeavingReason = 1
+	// Too expensive.
+	LeavingReason_LEAVING_REASON_TOO_EXPENSIVE LeavingReason = 2
+	// Something they need is missing.
+	LeavingReason_LEAVING_REASON_SOMETHING_MISSING LeavingReason = 3
+	// It did not work well.
+	LeavingReason_LEAVING_REASON_DID_NOT_WORK_WELL LeavingReason = 4
+	// Moving somewhere else.
+	LeavingReason_LEAVING_REASON_MOVING_ELSEWHERE LeavingReason = 5
+	// Another reason.
+	LeavingReason_LEAVING_REASON_OTHER LeavingReason = 6
+)
+
+// Enum value maps for LeavingReason.
+var (
+	LeavingReason_name = map[int32]string{
+		0: "LEAVING_REASON_UNSPECIFIED",
+		1: "LEAVING_REASON_FINISHED",
+		2: "LEAVING_REASON_TOO_EXPENSIVE",
+		3: "LEAVING_REASON_SOMETHING_MISSING",
+		4: "LEAVING_REASON_DID_NOT_WORK_WELL",
+		5: "LEAVING_REASON_MOVING_ELSEWHERE",
+		6: "LEAVING_REASON_OTHER",
+	}
+	LeavingReason_value = map[string]int32{
+		"LEAVING_REASON_UNSPECIFIED":       0,
+		"LEAVING_REASON_FINISHED":          1,
+		"LEAVING_REASON_TOO_EXPENSIVE":     2,
+		"LEAVING_REASON_SOMETHING_MISSING": 3,
+		"LEAVING_REASON_DID_NOT_WORK_WELL": 4,
+		"LEAVING_REASON_MOVING_ELSEWHERE":  5,
+		"LEAVING_REASON_OTHER":             6,
+	}
+)
+
+func (x LeavingReason) Enum() *LeavingReason {
+	p := new(LeavingReason)
+	*p = x
+	return p
+}
+
+func (x LeavingReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LeavingReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_aes_iam_v1_iam_proto_enumTypes[1].Descriptor()
+}
+
+func (LeavingReason) Type() protoreflect.EnumType {
+	return &file_aes_iam_v1_iam_proto_enumTypes[1]
+}
+
+func (x LeavingReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LeavingReason.Descriptor instead.
+func (LeavingReason) EnumDescriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{1}
+}
+
 type ValidateApiKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RawKey        string                 `protobuf:"bytes,1,opt,name=raw_key,json=rawKey,proto3" json:"raw_key,omitempty"`
@@ -5905,11 +5974,14 @@ type Notification struct {
 	// The underlying audit event id; reuse it as the key when calling MarkNotificationsRead.
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	TimestampUnix int64  `protobuf:"varint,2,opt,name=timestamp_unix,json=timestampUnix,proto3" json:"timestamp_unix,omitempty"`
-	Actor         string `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	// Who did it. "Metalhost" for a message (kind is set): which worker or member of staff wrote it is
+	// not returned.
+	Actor string `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
 	// Humanized summary, same string ListOrgActivity produces.
 	Summary      string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
 	ResourceName string `protobuf:"bytes,5,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
-	// SUCCESS / FAILURE / WARNING.
+	// SUCCESS / FAILURE / WARNING. A message reports no result: INFO, or WARNING when something is held
+	// up, unpaid or about to stop until the customer acts.
 	Outcome string `protobuf:"bytes,6,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	// Whether the calling user has marked this notification as read.
 	Read bool `protobuf:"varint,7,opt,name=read,proto3" json:"read,omitempty"`
@@ -6291,7 +6363,10 @@ func (x *RegenerateRecoveryCodesResponse) GetRecoveryCodes() []string {
 }
 
 type GetPlatformTermsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A published version to read, such as the upcoming_version of GetPlatformTermsStatus. Empty
+	// returns the version a new customer accepts at signup.
+	Version       string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6324,6 +6399,13 @@ func (x *GetPlatformTermsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetPlatformTermsRequest.ProtoReflect.Descriptor instead.
 func (*GetPlatformTermsRequest) Descriptor() ([]byte, []int) {
 	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *GetPlatformTermsRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
 }
 
 type GetPlatformTermsResponse struct {
@@ -6415,10 +6497,16 @@ func (*GetPlatformTermsStatusRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetPlatformTermsStatusResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	RequiredVersion string                 `protobuf:"bytes,1,opt,name=required_version,json=requiredVersion,proto3" json:"required_version,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The version this user must accept before the portal continues. Empty when there is none.
+	RequiredVersion string `protobuf:"bytes,1,opt,name=required_version,json=requiredVersion,proto3" json:"required_version,omitempty"`
+	// The next published version that will apply to this user and that they have not accepted. Empty
+	// when there is none, or while required_version is set.
+	UpcomingVersion string `protobuf:"bytes,2,opt,name=upcoming_version,json=upcomingVersion,proto3" json:"upcoming_version,omitempty"`
+	// When upcoming_version becomes required for this user. 0 when upcoming_version is empty.
+	UpcomingFromUnix int64 `protobuf:"varint,3,opt,name=upcoming_from_unix,json=upcomingFromUnix,proto3" json:"upcoming_from_unix,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetPlatformTermsStatusResponse) Reset() {
@@ -6456,6 +6544,20 @@ func (x *GetPlatformTermsStatusResponse) GetRequiredVersion() string {
 		return x.RequiredVersion
 	}
 	return ""
+}
+
+func (x *GetPlatformTermsStatusResponse) GetUpcomingVersion() string {
+	if x != nil {
+		return x.UpcomingVersion
+	}
+	return ""
+}
+
+func (x *GetPlatformTermsStatusResponse) GetUpcomingFromUnix() int64 {
+	if x != nil {
+		return x.UpcomingFromUnix
+	}
+	return 0
 }
 
 type AcceptPlatformTermsRequest struct {
@@ -6919,6 +7021,96 @@ func (x *GetSignupStatusResponse) GetEmailSignupEnabled() bool {
 	return false
 }
 
+type CloseMyAccountRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account's own email address, typed again to confirm.
+	ConfirmEmail string `protobuf:"bytes,1,opt,name=confirm_email,json=confirmEmail,proto3" json:"confirm_email,omitempty"`
+	// Optional. Why the person leaves. Only Metalhost's staff read it.
+	LeavingReason LeavingReason `protobuf:"varint,2,opt,name=leaving_reason,json=leavingReason,proto3,enum=aes.iam.v1.LeavingReason" json:"leaving_reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseMyAccountRequest) Reset() {
+	*x = CloseMyAccountRequest{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[122]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseMyAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseMyAccountRequest) ProtoMessage() {}
+
+func (x *CloseMyAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[122]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseMyAccountRequest.ProtoReflect.Descriptor instead.
+func (*CloseMyAccountRequest) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{122}
+}
+
+func (x *CloseMyAccountRequest) GetConfirmEmail() string {
+	if x != nil {
+		return x.ConfirmEmail
+	}
+	return ""
+}
+
+func (x *CloseMyAccountRequest) GetLeavingReason() LeavingReason {
+	if x != nil {
+		return x.LeavingReason
+	}
+	return LeavingReason_LEAVING_REASON_UNSPECIFIED
+}
+
+type CloseMyAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseMyAccountResponse) Reset() {
+	*x = CloseMyAccountResponse{}
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[123]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseMyAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseMyAccountResponse) ProtoMessage() {}
+
+func (x *CloseMyAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_iam_v1_iam_proto_msgTypes[123]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseMyAccountResponse.ProtoReflect.Descriptor instead.
+func (*CloseMyAccountResponse) Descriptor() ([]byte, []int) {
+	return file_aes_iam_v1_iam_proto_rawDescGZIP(), []int{123}
+}
+
 var File_aes_iam_v1_iam_proto protoreflect.FileDescriptor
 
 const file_aes_iam_v1_iam_proto_rawDesc = "" +
@@ -7317,14 +7509,17 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	"\x1eRegenerateRecoveryCodesRequest\x12\x1b\n" +
 	"\ttotp_code\x18\x01 \x01(\tR\btotpCode\"H\n" +
 	"\x1fRegenerateRecoveryCodesResponse\x12%\n" +
-	"\x0erecovery_codes\x18\x01 \x03(\tR\rrecoveryCodes\"\x19\n" +
-	"\x17GetPlatformTermsRequest\"Y\n" +
+	"\x0erecovery_codes\x18\x01 \x03(\tR\rrecoveryCodes\"3\n" +
+	"\x17GetPlatformTermsRequest\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\"Y\n" +
 	"\x18GetPlatformTermsResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12#\n" +
 	"\rdocument_text\x18\x02 \x01(\tR\fdocumentText\"\x1f\n" +
-	"\x1dGetPlatformTermsStatusRequest\"K\n" +
+	"\x1dGetPlatformTermsStatusRequest\"\xa4\x01\n" +
 	"\x1eGetPlatformTermsStatusResponse\x12)\n" +
-	"\x10required_version\x18\x01 \x01(\tR\x0frequiredVersion\"6\n" +
+	"\x10required_version\x18\x01 \x01(\tR\x0frequiredVersion\x12)\n" +
+	"\x10upcoming_version\x18\x02 \x01(\tR\x0fupcomingVersion\x12,\n" +
+	"\x12upcoming_from_unix\x18\x03 \x01(\x03R\x10upcomingFromUnix\"6\n" +
 	"\x1aAcceptPlatformTermsRequest\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\"\x1d\n" +
 	"\x1bAcceptPlatformTermsResponse\"D\n" +
@@ -7353,14 +7548,26 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	" AcceptOrganizationPolicyResponse\"\x18\n" +
 	"\x16GetSignupStatusRequest\"K\n" +
 	"\x17GetSignupStatusResponse\x120\n" +
-	"\x14email_signup_enabled\x18\x01 \x01(\bR\x12emailSignupEnabled*\xdc\x01\n" +
+	"\x14email_signup_enabled\x18\x01 \x01(\bR\x12emailSignupEnabled\"~\n" +
+	"\x15CloseMyAccountRequest\x12#\n" +
+	"\rconfirm_email\x18\x01 \x01(\tR\fconfirmEmail\x12@\n" +
+	"\x0eleaving_reason\x18\x02 \x01(\x0e2\x19.aes.iam.v1.LeavingReasonR\rleavingReason\"\x18\n" +
+	"\x16CloseMyAccountResponse*\xdc\x01\n" +
 	"\fSignupIntent\x12\x1d\n" +
 	"\x19SIGNUP_INTENT_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSIGNUP_INTENT_MOVING_WORKLOAD\x10\x01\x12\x1e\n" +
 	"\x1aSIGNUP_INTENT_STARTING_NEW\x10\x02\x12!\n" +
 	"\x1dSIGNUP_INTENT_ADDING_CAPACITY\x10\x03\x12%\n" +
 	"!SIGNUP_INTENT_COMPARING_PROVIDERS\x10\x04\x12 \n" +
-	"\x1cSIGNUP_INTENT_SOMETHING_ELSE\x10\x052\xba#\n" +
+	"\x1cSIGNUP_INTENT_SOMETHING_ELSE\x10\x05*\xf9\x01\n" +
+	"\rLeavingReason\x12\x1e\n" +
+	"\x1aLEAVING_REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17LEAVING_REASON_FINISHED\x10\x01\x12 \n" +
+	"\x1cLEAVING_REASON_TOO_EXPENSIVE\x10\x02\x12$\n" +
+	" LEAVING_REASON_SOMETHING_MISSING\x10\x03\x12$\n" +
+	" LEAVING_REASON_DID_NOT_WORK_WELL\x10\x04\x12#\n" +
+	"\x1fLEAVING_REASON_MOVING_ELSEWHERE\x10\x05\x12\x18\n" +
+	"\x14LEAVING_REASON_OTHER\x10\x062\x93$\n" +
 	"\n" +
 	"IamService\x12`\n" +
 	"\x11GetCallerIdentity\x12$.aes.iam.v1.GetCallerIdentityRequest\x1a%.aes.iam.v1.GetCallerIdentityResponse\x12Q\n" +
@@ -7401,7 +7608,8 @@ const file_aes_iam_v1_iam_proto_rawDesc = "" +
 	"\x17RegenerateRecoveryCodes\x12*.aes.iam.v1.RegenerateRecoveryCodesRequest\x1a+.aes.iam.v1.RegenerateRecoveryCodesResponse\x12Q\n" +
 	"\fListSessions\x12\x1f.aes.iam.v1.ListSessionsRequest\x1a .aes.iam.v1.ListSessionsResponse\x12T\n" +
 	"\rRevokeSession\x12 .aes.iam.v1.RevokeSessionRequest\x1a!.aes.iam.v1.RevokeSessionResponse\x12o\n" +
-	"\x16RevokeAllOtherSessions\x12).aes.iam.v1.RevokeAllOtherSessionsRequest\x1a*.aes.iam.v1.RevokeAllOtherSessionsResponse\x12?\n" +
+	"\x16RevokeAllOtherSessions\x12).aes.iam.v1.RevokeAllOtherSessionsRequest\x1a*.aes.iam.v1.RevokeAllOtherSessionsResponse\x12W\n" +
+	"\x0eCloseMyAccount\x12!.aes.iam.v1.CloseMyAccountRequest\x1a\".aes.iam.v1.CloseMyAccountResponse\x12?\n" +
 	"\x06Logout\x12\x19.aes.iam.v1.LogoutRequest\x1a\x1a.aes.iam.v1.LogoutResponse\x12i\n" +
 	"\x14RequestPasswordReset\x12'.aes.iam.v1.RequestPasswordResetRequest\x1a(.aes.iam.v1.RequestPasswordResetResponse\x12T\n" +
 	"\rResetPassword\x12 .aes.iam.v1.ResetPasswordRequest\x1a!.aes.iam.v1.ResetPasswordResponse\x12B\n" +
@@ -7429,267 +7637,273 @@ func file_aes_iam_v1_iam_proto_rawDescGZIP() []byte {
 	return file_aes_iam_v1_iam_proto_rawDescData
 }
 
-var file_aes_iam_v1_iam_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_aes_iam_v1_iam_proto_msgTypes = make([]protoimpl.MessageInfo, 123)
+var file_aes_iam_v1_iam_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_aes_iam_v1_iam_proto_msgTypes = make([]protoimpl.MessageInfo, 125)
 var file_aes_iam_v1_iam_proto_goTypes = []any{
 	(SignupIntent)(0),                        // 0: aes.iam.v1.SignupIntent
-	(*ValidateApiKeyRequest)(nil),            // 1: aes.iam.v1.ValidateApiKeyRequest
-	(*ValidateApiKeyResponse)(nil),           // 2: aes.iam.v1.ValidateApiKeyResponse
-	(*GetAuthMetadataRequest)(nil),           // 3: aes.iam.v1.GetAuthMetadataRequest
-	(*GetAuthMetadataResponse)(nil),          // 4: aes.iam.v1.GetAuthMetadataResponse
-	(*GetCallerIdentityRequest)(nil),         // 5: aes.iam.v1.GetCallerIdentityRequest
-	(*GetCallerIdentityResponse)(nil),        // 6: aes.iam.v1.GetCallerIdentityResponse
-	(*CheckPermissionRequest)(nil),           // 7: aes.iam.v1.CheckPermissionRequest
-	(*CheckPermissionResponse)(nil),          // 8: aes.iam.v1.CheckPermissionResponse
-	(*ValidateOidcTokenRequest)(nil),         // 9: aes.iam.v1.ValidateOidcTokenRequest
-	(*ValidateOidcTokenResponse)(nil),        // 10: aes.iam.v1.ValidateOidcTokenResponse
-	(*ApiKey)(nil),                           // 11: aes.iam.v1.ApiKey
-	(*CreateApiKeyRequest)(nil),              // 12: aes.iam.v1.CreateApiKeyRequest
-	(*CreateApiKeyResponse)(nil),             // 13: aes.iam.v1.CreateApiKeyResponse
-	(*ListApiKeysRequest)(nil),               // 14: aes.iam.v1.ListApiKeysRequest
-	(*ListApiKeysResponse)(nil),              // 15: aes.iam.v1.ListApiKeysResponse
-	(*RevokeApiKeyRequest)(nil),              // 16: aes.iam.v1.RevokeApiKeyRequest
-	(*RevokeApiKeyResponse)(nil),             // 17: aes.iam.v1.RevokeApiKeyResponse
-	(*SignUpRequest)(nil),                    // 18: aes.iam.v1.SignUpRequest
-	(*SignupSurvey)(nil),                     // 19: aes.iam.v1.SignupSurvey
-	(*SignupAttribution)(nil),                // 20: aes.iam.v1.SignupAttribution
-	(*SignUpResponse)(nil),                   // 21: aes.iam.v1.SignUpResponse
-	(*VerifyEmailRequest)(nil),               // 22: aes.iam.v1.VerifyEmailRequest
-	(*VerifyEmailResponse)(nil),              // 23: aes.iam.v1.VerifyEmailResponse
-	(*LoginRequest)(nil),                     // 24: aes.iam.v1.LoginRequest
-	(*LoginResponse)(nil),                    // 25: aes.iam.v1.LoginResponse
-	(*SubmitMFAChallengeRequest)(nil),        // 26: aes.iam.v1.SubmitMFAChallengeRequest
-	(*SubmitMFAChallengeResponse)(nil),       // 27: aes.iam.v1.SubmitMFAChallengeResponse
-	(*LinkOidcProviderRequest)(nil),          // 28: aes.iam.v1.LinkOidcProviderRequest
-	(*LinkOidcProviderResponse)(nil),         // 29: aes.iam.v1.LinkOidcProviderResponse
-	(*InviteOrgMemberRequest)(nil),           // 30: aes.iam.v1.InviteOrgMemberRequest
-	(*InviteOrgMemberResponse)(nil),          // 31: aes.iam.v1.InviteOrgMemberResponse
-	(*AcceptInviteRequest)(nil),              // 32: aes.iam.v1.AcceptInviteRequest
-	(*SetInitialPasswordRequest)(nil),        // 33: aes.iam.v1.SetInitialPasswordRequest
-	(*SetInitialPasswordResponse)(nil),       // 34: aes.iam.v1.SetInitialPasswordResponse
-	(*AcceptInviteResponse)(nil),             // 35: aes.iam.v1.AcceptInviteResponse
-	(*ListOrgMembersRequest)(nil),            // 36: aes.iam.v1.ListOrgMembersRequest
-	(*OrgMember)(nil),                        // 37: aes.iam.v1.OrgMember
-	(*ListOrgMembersResponse)(nil),           // 38: aes.iam.v1.ListOrgMembersResponse
-	(*RemoveOrgMemberRequest)(nil),           // 39: aes.iam.v1.RemoveOrgMemberRequest
-	(*RemoveOrgMemberResponse)(nil),          // 40: aes.iam.v1.RemoveOrgMemberResponse
-	(*UpdateOrgMemberRoleRequest)(nil),       // 41: aes.iam.v1.UpdateOrgMemberRoleRequest
-	(*UpdateOrgMemberRoleResponse)(nil),      // 42: aes.iam.v1.UpdateOrgMemberRoleResponse
-	(*PendingInvite)(nil),                    // 43: aes.iam.v1.PendingInvite
-	(*ListPendingInvitesRequest)(nil),        // 44: aes.iam.v1.ListPendingInvitesRequest
-	(*ListPendingInvitesResponse)(nil),       // 45: aes.iam.v1.ListPendingInvitesResponse
-	(*ListMyOrganizationsRequest)(nil),       // 46: aes.iam.v1.ListMyOrganizationsRequest
-	(*OrgMembership)(nil),                    // 47: aes.iam.v1.OrgMembership
-	(*ListMyOrganizationsResponse)(nil),      // 48: aes.iam.v1.ListMyOrganizationsResponse
-	(*ListMyInvitesRequest)(nil),             // 49: aes.iam.v1.ListMyInvitesRequest
-	(*MyInvite)(nil),                         // 50: aes.iam.v1.MyInvite
-	(*ListMyInvitesResponse)(nil),            // 51: aes.iam.v1.ListMyInvitesResponse
-	(*AcceptMyInviteRequest)(nil),            // 52: aes.iam.v1.AcceptMyInviteRequest
-	(*AcceptMyInviteResponse)(nil),           // 53: aes.iam.v1.AcceptMyInviteResponse
-	(*DeclineMyInviteRequest)(nil),           // 54: aes.iam.v1.DeclineMyInviteRequest
-	(*DeclineMyInviteResponse)(nil),          // 55: aes.iam.v1.DeclineMyInviteResponse
-	(*RevokeInviteRequest)(nil),              // 56: aes.iam.v1.RevokeInviteRequest
-	(*RevokeInviteResponse)(nil),             // 57: aes.iam.v1.RevokeInviteResponse
-	(*RotateApiKeyRequest)(nil),              // 58: aes.iam.v1.RotateApiKeyRequest
-	(*RotateApiKeyResponse)(nil),             // 59: aes.iam.v1.RotateApiKeyResponse
-	(*StartOidcLoginRequest)(nil),            // 60: aes.iam.v1.StartOidcLoginRequest
-	(*StartOidcLoginResponse)(nil),           // 61: aes.iam.v1.StartOidcLoginResponse
-	(*CompleteOidcLoginRequest)(nil),         // 62: aes.iam.v1.CompleteOidcLoginRequest
-	(*CompleteOidcLoginResponse)(nil),        // 63: aes.iam.v1.CompleteOidcLoginResponse
-	(*CreateWorkspaceRequest)(nil),           // 64: aes.iam.v1.CreateWorkspaceRequest
-	(*CreateWorkspaceResponse)(nil),          // 65: aes.iam.v1.CreateWorkspaceResponse
-	(*MFADevice)(nil),                        // 66: aes.iam.v1.MFADevice
-	(*EnrollMFARequest)(nil),                 // 67: aes.iam.v1.EnrollMFARequest
-	(*EnrollMFAResponse)(nil),                // 68: aes.iam.v1.EnrollMFAResponse
-	(*VerifyMFAEnrollmentRequest)(nil),       // 69: aes.iam.v1.VerifyMFAEnrollmentRequest
-	(*VerifyMFAEnrollmentResponse)(nil),      // 70: aes.iam.v1.VerifyMFAEnrollmentResponse
-	(*ListMFADevicesRequest)(nil),            // 71: aes.iam.v1.ListMFADevicesRequest
-	(*ListMFADevicesResponse)(nil),           // 72: aes.iam.v1.ListMFADevicesResponse
-	(*RevokeMFADeviceRequest)(nil),           // 73: aes.iam.v1.RevokeMFADeviceRequest
-	(*RevokeMFADeviceResponse)(nil),          // 74: aes.iam.v1.RevokeMFADeviceResponse
-	(*Session)(nil),                          // 75: aes.iam.v1.Session
-	(*ListSessionsRequest)(nil),              // 76: aes.iam.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),             // 77: aes.iam.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),             // 78: aes.iam.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),            // 79: aes.iam.v1.RevokeSessionResponse
-	(*RevokeAllOtherSessionsRequest)(nil),    // 80: aes.iam.v1.RevokeAllOtherSessionsRequest
-	(*RevokeAllOtherSessionsResponse)(nil),   // 81: aes.iam.v1.RevokeAllOtherSessionsResponse
-	(*User)(nil),                             // 82: aes.iam.v1.User
-	(*RequestPasswordResetRequest)(nil),      // 83: aes.iam.v1.RequestPasswordResetRequest
-	(*RequestPasswordResetResponse)(nil),     // 84: aes.iam.v1.RequestPasswordResetResponse
-	(*ResetPasswordRequest)(nil),             // 85: aes.iam.v1.ResetPasswordRequest
-	(*ResetPasswordResponse)(nil),            // 86: aes.iam.v1.ResetPasswordResponse
-	(*GetUserRequest)(nil),                   // 87: aes.iam.v1.GetUserRequest
-	(*GetUserResponse)(nil),                  // 88: aes.iam.v1.GetUserResponse
-	(*UpdateUserRequest)(nil),                // 89: aes.iam.v1.UpdateUserRequest
-	(*UpdateUserResponse)(nil),               // 90: aes.iam.v1.UpdateUserResponse
-	(*ChangePasswordRequest)(nil),            // 91: aes.iam.v1.ChangePasswordRequest
-	(*ChangePasswordResponse)(nil),           // 92: aes.iam.v1.ChangePasswordResponse
-	(*RequestEmailChangeRequest)(nil),        // 93: aes.iam.v1.RequestEmailChangeRequest
-	(*RequestEmailChangeResponse)(nil),       // 94: aes.iam.v1.RequestEmailChangeResponse
-	(*LogoutRequest)(nil),                    // 95: aes.iam.v1.LogoutRequest
-	(*LogoutResponse)(nil),                   // 96: aes.iam.v1.LogoutResponse
-	(*GetOrgMemberRequest)(nil),              // 97: aes.iam.v1.GetOrgMemberRequest
-	(*GetOrgMemberResponse)(nil),             // 98: aes.iam.v1.GetOrgMemberResponse
-	(*ImportGitHubSshKeysRequest)(nil),       // 99: aes.iam.v1.ImportGitHubSshKeysRequest
-	(*ImportGitHubSshKeysResponse)(nil),      // 100: aes.iam.v1.ImportGitHubSshKeysResponse
-	(*SetSessionDefaultProjectRequest)(nil),  // 101: aes.iam.v1.SetSessionDefaultProjectRequest
-	(*SetSessionDefaultProjectResponse)(nil), // 102: aes.iam.v1.SetSessionDefaultProjectResponse
-	(*ListNotificationsRequest)(nil),         // 103: aes.iam.v1.ListNotificationsRequest
-	(*Notification)(nil),                     // 104: aes.iam.v1.Notification
-	(*ListNotificationsResponse)(nil),        // 105: aes.iam.v1.ListNotificationsResponse
-	(*MarkNotificationsReadRequest)(nil),     // 106: aes.iam.v1.MarkNotificationsReadRequest
-	(*MarkNotificationsReadResponse)(nil),    // 107: aes.iam.v1.MarkNotificationsReadResponse
-	(*RegenerateRecoveryCodesRequest)(nil),   // 108: aes.iam.v1.RegenerateRecoveryCodesRequest
-	(*RegenerateRecoveryCodesResponse)(nil),  // 109: aes.iam.v1.RegenerateRecoveryCodesResponse
-	(*GetPlatformTermsRequest)(nil),          // 110: aes.iam.v1.GetPlatformTermsRequest
-	(*GetPlatformTermsResponse)(nil),         // 111: aes.iam.v1.GetPlatformTermsResponse
-	(*GetPlatformTermsStatusRequest)(nil),    // 112: aes.iam.v1.GetPlatformTermsStatusRequest
-	(*GetPlatformTermsStatusResponse)(nil),   // 113: aes.iam.v1.GetPlatformTermsStatusResponse
-	(*AcceptPlatformTermsRequest)(nil),       // 114: aes.iam.v1.AcceptPlatformTermsRequest
-	(*AcceptPlatformTermsResponse)(nil),      // 115: aes.iam.v1.AcceptPlatformTermsResponse
-	(*GetOrganizationPoliciesRequest)(nil),   // 116: aes.iam.v1.GetOrganizationPoliciesRequest
-	(*GetOrganizationPoliciesResponse)(nil),  // 117: aes.iam.v1.GetOrganizationPoliciesResponse
-	(*OrganizationPolicy)(nil),               // 118: aes.iam.v1.OrganizationPolicy
-	(*AcceptOrganizationPolicyRequest)(nil),  // 119: aes.iam.v1.AcceptOrganizationPolicyRequest
-	(*AcceptOrganizationPolicyResponse)(nil), // 120: aes.iam.v1.AcceptOrganizationPolicyResponse
-	(*GetSignupStatusRequest)(nil),           // 121: aes.iam.v1.GetSignupStatusRequest
-	(*GetSignupStatusResponse)(nil),          // 122: aes.iam.v1.GetSignupStatusResponse
-	nil,                                      // 123: aes.iam.v1.ValidateOidcTokenResponse.ClaimsEntry
+	(LeavingReason)(0),                       // 1: aes.iam.v1.LeavingReason
+	(*ValidateApiKeyRequest)(nil),            // 2: aes.iam.v1.ValidateApiKeyRequest
+	(*ValidateApiKeyResponse)(nil),           // 3: aes.iam.v1.ValidateApiKeyResponse
+	(*GetAuthMetadataRequest)(nil),           // 4: aes.iam.v1.GetAuthMetadataRequest
+	(*GetAuthMetadataResponse)(nil),          // 5: aes.iam.v1.GetAuthMetadataResponse
+	(*GetCallerIdentityRequest)(nil),         // 6: aes.iam.v1.GetCallerIdentityRequest
+	(*GetCallerIdentityResponse)(nil),        // 7: aes.iam.v1.GetCallerIdentityResponse
+	(*CheckPermissionRequest)(nil),           // 8: aes.iam.v1.CheckPermissionRequest
+	(*CheckPermissionResponse)(nil),          // 9: aes.iam.v1.CheckPermissionResponse
+	(*ValidateOidcTokenRequest)(nil),         // 10: aes.iam.v1.ValidateOidcTokenRequest
+	(*ValidateOidcTokenResponse)(nil),        // 11: aes.iam.v1.ValidateOidcTokenResponse
+	(*ApiKey)(nil),                           // 12: aes.iam.v1.ApiKey
+	(*CreateApiKeyRequest)(nil),              // 13: aes.iam.v1.CreateApiKeyRequest
+	(*CreateApiKeyResponse)(nil),             // 14: aes.iam.v1.CreateApiKeyResponse
+	(*ListApiKeysRequest)(nil),               // 15: aes.iam.v1.ListApiKeysRequest
+	(*ListApiKeysResponse)(nil),              // 16: aes.iam.v1.ListApiKeysResponse
+	(*RevokeApiKeyRequest)(nil),              // 17: aes.iam.v1.RevokeApiKeyRequest
+	(*RevokeApiKeyResponse)(nil),             // 18: aes.iam.v1.RevokeApiKeyResponse
+	(*SignUpRequest)(nil),                    // 19: aes.iam.v1.SignUpRequest
+	(*SignupSurvey)(nil),                     // 20: aes.iam.v1.SignupSurvey
+	(*SignupAttribution)(nil),                // 21: aes.iam.v1.SignupAttribution
+	(*SignUpResponse)(nil),                   // 22: aes.iam.v1.SignUpResponse
+	(*VerifyEmailRequest)(nil),               // 23: aes.iam.v1.VerifyEmailRequest
+	(*VerifyEmailResponse)(nil),              // 24: aes.iam.v1.VerifyEmailResponse
+	(*LoginRequest)(nil),                     // 25: aes.iam.v1.LoginRequest
+	(*LoginResponse)(nil),                    // 26: aes.iam.v1.LoginResponse
+	(*SubmitMFAChallengeRequest)(nil),        // 27: aes.iam.v1.SubmitMFAChallengeRequest
+	(*SubmitMFAChallengeResponse)(nil),       // 28: aes.iam.v1.SubmitMFAChallengeResponse
+	(*LinkOidcProviderRequest)(nil),          // 29: aes.iam.v1.LinkOidcProviderRequest
+	(*LinkOidcProviderResponse)(nil),         // 30: aes.iam.v1.LinkOidcProviderResponse
+	(*InviteOrgMemberRequest)(nil),           // 31: aes.iam.v1.InviteOrgMemberRequest
+	(*InviteOrgMemberResponse)(nil),          // 32: aes.iam.v1.InviteOrgMemberResponse
+	(*AcceptInviteRequest)(nil),              // 33: aes.iam.v1.AcceptInviteRequest
+	(*SetInitialPasswordRequest)(nil),        // 34: aes.iam.v1.SetInitialPasswordRequest
+	(*SetInitialPasswordResponse)(nil),       // 35: aes.iam.v1.SetInitialPasswordResponse
+	(*AcceptInviteResponse)(nil),             // 36: aes.iam.v1.AcceptInviteResponse
+	(*ListOrgMembersRequest)(nil),            // 37: aes.iam.v1.ListOrgMembersRequest
+	(*OrgMember)(nil),                        // 38: aes.iam.v1.OrgMember
+	(*ListOrgMembersResponse)(nil),           // 39: aes.iam.v1.ListOrgMembersResponse
+	(*RemoveOrgMemberRequest)(nil),           // 40: aes.iam.v1.RemoveOrgMemberRequest
+	(*RemoveOrgMemberResponse)(nil),          // 41: aes.iam.v1.RemoveOrgMemberResponse
+	(*UpdateOrgMemberRoleRequest)(nil),       // 42: aes.iam.v1.UpdateOrgMemberRoleRequest
+	(*UpdateOrgMemberRoleResponse)(nil),      // 43: aes.iam.v1.UpdateOrgMemberRoleResponse
+	(*PendingInvite)(nil),                    // 44: aes.iam.v1.PendingInvite
+	(*ListPendingInvitesRequest)(nil),        // 45: aes.iam.v1.ListPendingInvitesRequest
+	(*ListPendingInvitesResponse)(nil),       // 46: aes.iam.v1.ListPendingInvitesResponse
+	(*ListMyOrganizationsRequest)(nil),       // 47: aes.iam.v1.ListMyOrganizationsRequest
+	(*OrgMembership)(nil),                    // 48: aes.iam.v1.OrgMembership
+	(*ListMyOrganizationsResponse)(nil),      // 49: aes.iam.v1.ListMyOrganizationsResponse
+	(*ListMyInvitesRequest)(nil),             // 50: aes.iam.v1.ListMyInvitesRequest
+	(*MyInvite)(nil),                         // 51: aes.iam.v1.MyInvite
+	(*ListMyInvitesResponse)(nil),            // 52: aes.iam.v1.ListMyInvitesResponse
+	(*AcceptMyInviteRequest)(nil),            // 53: aes.iam.v1.AcceptMyInviteRequest
+	(*AcceptMyInviteResponse)(nil),           // 54: aes.iam.v1.AcceptMyInviteResponse
+	(*DeclineMyInviteRequest)(nil),           // 55: aes.iam.v1.DeclineMyInviteRequest
+	(*DeclineMyInviteResponse)(nil),          // 56: aes.iam.v1.DeclineMyInviteResponse
+	(*RevokeInviteRequest)(nil),              // 57: aes.iam.v1.RevokeInviteRequest
+	(*RevokeInviteResponse)(nil),             // 58: aes.iam.v1.RevokeInviteResponse
+	(*RotateApiKeyRequest)(nil),              // 59: aes.iam.v1.RotateApiKeyRequest
+	(*RotateApiKeyResponse)(nil),             // 60: aes.iam.v1.RotateApiKeyResponse
+	(*StartOidcLoginRequest)(nil),            // 61: aes.iam.v1.StartOidcLoginRequest
+	(*StartOidcLoginResponse)(nil),           // 62: aes.iam.v1.StartOidcLoginResponse
+	(*CompleteOidcLoginRequest)(nil),         // 63: aes.iam.v1.CompleteOidcLoginRequest
+	(*CompleteOidcLoginResponse)(nil),        // 64: aes.iam.v1.CompleteOidcLoginResponse
+	(*CreateWorkspaceRequest)(nil),           // 65: aes.iam.v1.CreateWorkspaceRequest
+	(*CreateWorkspaceResponse)(nil),          // 66: aes.iam.v1.CreateWorkspaceResponse
+	(*MFADevice)(nil),                        // 67: aes.iam.v1.MFADevice
+	(*EnrollMFARequest)(nil),                 // 68: aes.iam.v1.EnrollMFARequest
+	(*EnrollMFAResponse)(nil),                // 69: aes.iam.v1.EnrollMFAResponse
+	(*VerifyMFAEnrollmentRequest)(nil),       // 70: aes.iam.v1.VerifyMFAEnrollmentRequest
+	(*VerifyMFAEnrollmentResponse)(nil),      // 71: aes.iam.v1.VerifyMFAEnrollmentResponse
+	(*ListMFADevicesRequest)(nil),            // 72: aes.iam.v1.ListMFADevicesRequest
+	(*ListMFADevicesResponse)(nil),           // 73: aes.iam.v1.ListMFADevicesResponse
+	(*RevokeMFADeviceRequest)(nil),           // 74: aes.iam.v1.RevokeMFADeviceRequest
+	(*RevokeMFADeviceResponse)(nil),          // 75: aes.iam.v1.RevokeMFADeviceResponse
+	(*Session)(nil),                          // 76: aes.iam.v1.Session
+	(*ListSessionsRequest)(nil),              // 77: aes.iam.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),             // 78: aes.iam.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),             // 79: aes.iam.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),            // 80: aes.iam.v1.RevokeSessionResponse
+	(*RevokeAllOtherSessionsRequest)(nil),    // 81: aes.iam.v1.RevokeAllOtherSessionsRequest
+	(*RevokeAllOtherSessionsResponse)(nil),   // 82: aes.iam.v1.RevokeAllOtherSessionsResponse
+	(*User)(nil),                             // 83: aes.iam.v1.User
+	(*RequestPasswordResetRequest)(nil),      // 84: aes.iam.v1.RequestPasswordResetRequest
+	(*RequestPasswordResetResponse)(nil),     // 85: aes.iam.v1.RequestPasswordResetResponse
+	(*ResetPasswordRequest)(nil),             // 86: aes.iam.v1.ResetPasswordRequest
+	(*ResetPasswordResponse)(nil),            // 87: aes.iam.v1.ResetPasswordResponse
+	(*GetUserRequest)(nil),                   // 88: aes.iam.v1.GetUserRequest
+	(*GetUserResponse)(nil),                  // 89: aes.iam.v1.GetUserResponse
+	(*UpdateUserRequest)(nil),                // 90: aes.iam.v1.UpdateUserRequest
+	(*UpdateUserResponse)(nil),               // 91: aes.iam.v1.UpdateUserResponse
+	(*ChangePasswordRequest)(nil),            // 92: aes.iam.v1.ChangePasswordRequest
+	(*ChangePasswordResponse)(nil),           // 93: aes.iam.v1.ChangePasswordResponse
+	(*RequestEmailChangeRequest)(nil),        // 94: aes.iam.v1.RequestEmailChangeRequest
+	(*RequestEmailChangeResponse)(nil),       // 95: aes.iam.v1.RequestEmailChangeResponse
+	(*LogoutRequest)(nil),                    // 96: aes.iam.v1.LogoutRequest
+	(*LogoutResponse)(nil),                   // 97: aes.iam.v1.LogoutResponse
+	(*GetOrgMemberRequest)(nil),              // 98: aes.iam.v1.GetOrgMemberRequest
+	(*GetOrgMemberResponse)(nil),             // 99: aes.iam.v1.GetOrgMemberResponse
+	(*ImportGitHubSshKeysRequest)(nil),       // 100: aes.iam.v1.ImportGitHubSshKeysRequest
+	(*ImportGitHubSshKeysResponse)(nil),      // 101: aes.iam.v1.ImportGitHubSshKeysResponse
+	(*SetSessionDefaultProjectRequest)(nil),  // 102: aes.iam.v1.SetSessionDefaultProjectRequest
+	(*SetSessionDefaultProjectResponse)(nil), // 103: aes.iam.v1.SetSessionDefaultProjectResponse
+	(*ListNotificationsRequest)(nil),         // 104: aes.iam.v1.ListNotificationsRequest
+	(*Notification)(nil),                     // 105: aes.iam.v1.Notification
+	(*ListNotificationsResponse)(nil),        // 106: aes.iam.v1.ListNotificationsResponse
+	(*MarkNotificationsReadRequest)(nil),     // 107: aes.iam.v1.MarkNotificationsReadRequest
+	(*MarkNotificationsReadResponse)(nil),    // 108: aes.iam.v1.MarkNotificationsReadResponse
+	(*RegenerateRecoveryCodesRequest)(nil),   // 109: aes.iam.v1.RegenerateRecoveryCodesRequest
+	(*RegenerateRecoveryCodesResponse)(nil),  // 110: aes.iam.v1.RegenerateRecoveryCodesResponse
+	(*GetPlatformTermsRequest)(nil),          // 111: aes.iam.v1.GetPlatformTermsRequest
+	(*GetPlatformTermsResponse)(nil),         // 112: aes.iam.v1.GetPlatformTermsResponse
+	(*GetPlatformTermsStatusRequest)(nil),    // 113: aes.iam.v1.GetPlatformTermsStatusRequest
+	(*GetPlatformTermsStatusResponse)(nil),   // 114: aes.iam.v1.GetPlatformTermsStatusResponse
+	(*AcceptPlatformTermsRequest)(nil),       // 115: aes.iam.v1.AcceptPlatformTermsRequest
+	(*AcceptPlatformTermsResponse)(nil),      // 116: aes.iam.v1.AcceptPlatformTermsResponse
+	(*GetOrganizationPoliciesRequest)(nil),   // 117: aes.iam.v1.GetOrganizationPoliciesRequest
+	(*GetOrganizationPoliciesResponse)(nil),  // 118: aes.iam.v1.GetOrganizationPoliciesResponse
+	(*OrganizationPolicy)(nil),               // 119: aes.iam.v1.OrganizationPolicy
+	(*AcceptOrganizationPolicyRequest)(nil),  // 120: aes.iam.v1.AcceptOrganizationPolicyRequest
+	(*AcceptOrganizationPolicyResponse)(nil), // 121: aes.iam.v1.AcceptOrganizationPolicyResponse
+	(*GetSignupStatusRequest)(nil),           // 122: aes.iam.v1.GetSignupStatusRequest
+	(*GetSignupStatusResponse)(nil),          // 123: aes.iam.v1.GetSignupStatusResponse
+	(*CloseMyAccountRequest)(nil),            // 124: aes.iam.v1.CloseMyAccountRequest
+	(*CloseMyAccountResponse)(nil),           // 125: aes.iam.v1.CloseMyAccountResponse
+	nil,                                      // 126: aes.iam.v1.ValidateOidcTokenResponse.ClaimsEntry
 }
 var file_aes_iam_v1_iam_proto_depIdxs = []int32{
-	123, // 0: aes.iam.v1.ValidateOidcTokenResponse.claims:type_name -> aes.iam.v1.ValidateOidcTokenResponse.ClaimsEntry
-	11,  // 1: aes.iam.v1.CreateApiKeyResponse.api_key:type_name -> aes.iam.v1.ApiKey
-	11,  // 2: aes.iam.v1.ListApiKeysResponse.api_keys:type_name -> aes.iam.v1.ApiKey
-	20,  // 3: aes.iam.v1.SignUpRequest.attribution:type_name -> aes.iam.v1.SignupAttribution
-	19,  // 4: aes.iam.v1.SignUpRequest.survey:type_name -> aes.iam.v1.SignupSurvey
+	126, // 0: aes.iam.v1.ValidateOidcTokenResponse.claims:type_name -> aes.iam.v1.ValidateOidcTokenResponse.ClaimsEntry
+	12,  // 1: aes.iam.v1.CreateApiKeyResponse.api_key:type_name -> aes.iam.v1.ApiKey
+	12,  // 2: aes.iam.v1.ListApiKeysResponse.api_keys:type_name -> aes.iam.v1.ApiKey
+	21,  // 3: aes.iam.v1.SignUpRequest.attribution:type_name -> aes.iam.v1.SignupAttribution
+	20,  // 4: aes.iam.v1.SignUpRequest.survey:type_name -> aes.iam.v1.SignupSurvey
 	0,   // 5: aes.iam.v1.SignupSurvey.intent:type_name -> aes.iam.v1.SignupIntent
-	11,  // 6: aes.iam.v1.SignUpResponse.api_key:type_name -> aes.iam.v1.ApiKey
-	11,  // 7: aes.iam.v1.VerifyEmailResponse.api_key:type_name -> aes.iam.v1.ApiKey
-	11,  // 8: aes.iam.v1.LoginResponse.api_key:type_name -> aes.iam.v1.ApiKey
-	11,  // 9: aes.iam.v1.SubmitMFAChallengeResponse.api_key:type_name -> aes.iam.v1.ApiKey
-	11,  // 10: aes.iam.v1.AcceptInviteResponse.api_key:type_name -> aes.iam.v1.ApiKey
-	37,  // 11: aes.iam.v1.ListOrgMembersResponse.org_members:type_name -> aes.iam.v1.OrgMember
-	37,  // 12: aes.iam.v1.UpdateOrgMemberRoleResponse.member:type_name -> aes.iam.v1.OrgMember
-	43,  // 13: aes.iam.v1.ListPendingInvitesResponse.invites:type_name -> aes.iam.v1.PendingInvite
-	47,  // 14: aes.iam.v1.ListMyOrganizationsResponse.organizations:type_name -> aes.iam.v1.OrgMembership
-	50,  // 15: aes.iam.v1.ListMyInvitesResponse.invites:type_name -> aes.iam.v1.MyInvite
-	11,  // 16: aes.iam.v1.RotateApiKeyResponse.new_api_key:type_name -> aes.iam.v1.ApiKey
-	20,  // 17: aes.iam.v1.StartOidcLoginRequest.attribution:type_name -> aes.iam.v1.SignupAttribution
-	19,  // 18: aes.iam.v1.StartOidcLoginRequest.survey:type_name -> aes.iam.v1.SignupSurvey
-	11,  // 19: aes.iam.v1.CompleteOidcLoginResponse.api_key:type_name -> aes.iam.v1.ApiKey
-	66,  // 20: aes.iam.v1.EnrollMFAResponse.device:type_name -> aes.iam.v1.MFADevice
-	66,  // 21: aes.iam.v1.VerifyMFAEnrollmentResponse.device:type_name -> aes.iam.v1.MFADevice
-	66,  // 22: aes.iam.v1.ListMFADevicesResponse.mfa_devices:type_name -> aes.iam.v1.MFADevice
-	75,  // 23: aes.iam.v1.ListSessionsResponse.sessions:type_name -> aes.iam.v1.Session
-	82,  // 24: aes.iam.v1.GetUserResponse.user:type_name -> aes.iam.v1.User
-	82,  // 25: aes.iam.v1.UpdateUserResponse.user:type_name -> aes.iam.v1.User
-	37,  // 26: aes.iam.v1.GetOrgMemberResponse.member:type_name -> aes.iam.v1.OrgMember
-	104, // 27: aes.iam.v1.ListNotificationsResponse.notifications:type_name -> aes.iam.v1.Notification
-	118, // 28: aes.iam.v1.GetOrganizationPoliciesResponse.policies:type_name -> aes.iam.v1.OrganizationPolicy
-	5,   // 29: aes.iam.v1.IamService.GetCallerIdentity:input_type -> aes.iam.v1.GetCallerIdentityRequest
-	12,  // 30: aes.iam.v1.IamService.CreateApiKey:input_type -> aes.iam.v1.CreateApiKeyRequest
-	14,  // 31: aes.iam.v1.IamService.ListApiKeys:input_type -> aes.iam.v1.ListApiKeysRequest
-	16,  // 32: aes.iam.v1.IamService.RevokeApiKey:input_type -> aes.iam.v1.RevokeApiKeyRequest
-	18,  // 33: aes.iam.v1.IamService.SignUp:input_type -> aes.iam.v1.SignUpRequest
-	121, // 34: aes.iam.v1.IamService.GetSignupStatus:input_type -> aes.iam.v1.GetSignupStatusRequest
-	110, // 35: aes.iam.v1.IamService.GetPlatformTerms:input_type -> aes.iam.v1.GetPlatformTermsRequest
-	112, // 36: aes.iam.v1.IamService.GetPlatformTermsStatus:input_type -> aes.iam.v1.GetPlatformTermsStatusRequest
-	114, // 37: aes.iam.v1.IamService.AcceptPlatformTerms:input_type -> aes.iam.v1.AcceptPlatformTermsRequest
-	116, // 38: aes.iam.v1.IamService.GetOrganizationPolicies:input_type -> aes.iam.v1.GetOrganizationPoliciesRequest
-	119, // 39: aes.iam.v1.IamService.AcceptOrganizationPolicy:input_type -> aes.iam.v1.AcceptOrganizationPolicyRequest
-	22,  // 40: aes.iam.v1.IamService.VerifyEmail:input_type -> aes.iam.v1.VerifyEmailRequest
-	24,  // 41: aes.iam.v1.IamService.Login:input_type -> aes.iam.v1.LoginRequest
-	26,  // 42: aes.iam.v1.IamService.SubmitMFAChallenge:input_type -> aes.iam.v1.SubmitMFAChallengeRequest
-	28,  // 43: aes.iam.v1.IamService.LinkOidcProvider:input_type -> aes.iam.v1.LinkOidcProviderRequest
-	30,  // 44: aes.iam.v1.IamService.InviteOrgMember:input_type -> aes.iam.v1.InviteOrgMemberRequest
-	32,  // 45: aes.iam.v1.IamService.AcceptInvite:input_type -> aes.iam.v1.AcceptInviteRequest
-	33,  // 46: aes.iam.v1.IamService.SetInitialPassword:input_type -> aes.iam.v1.SetInitialPasswordRequest
-	36,  // 47: aes.iam.v1.IamService.ListOrgMembers:input_type -> aes.iam.v1.ListOrgMembersRequest
-	39,  // 48: aes.iam.v1.IamService.RemoveOrgMember:input_type -> aes.iam.v1.RemoveOrgMemberRequest
-	41,  // 49: aes.iam.v1.IamService.UpdateOrgMemberRole:input_type -> aes.iam.v1.UpdateOrgMemberRoleRequest
-	44,  // 50: aes.iam.v1.IamService.ListPendingInvites:input_type -> aes.iam.v1.ListPendingInvitesRequest
-	56,  // 51: aes.iam.v1.IamService.RevokeInvite:input_type -> aes.iam.v1.RevokeInviteRequest
-	46,  // 52: aes.iam.v1.IamService.ListMyOrganizations:input_type -> aes.iam.v1.ListMyOrganizationsRequest
-	49,  // 53: aes.iam.v1.IamService.ListMyInvites:input_type -> aes.iam.v1.ListMyInvitesRequest
-	52,  // 54: aes.iam.v1.IamService.AcceptMyInvite:input_type -> aes.iam.v1.AcceptMyInviteRequest
-	54,  // 55: aes.iam.v1.IamService.DeclineMyInvite:input_type -> aes.iam.v1.DeclineMyInviteRequest
-	58,  // 56: aes.iam.v1.IamService.RotateApiKey:input_type -> aes.iam.v1.RotateApiKeyRequest
-	60,  // 57: aes.iam.v1.IamService.StartOidcLogin:input_type -> aes.iam.v1.StartOidcLoginRequest
-	62,  // 58: aes.iam.v1.IamService.CompleteOidcLogin:input_type -> aes.iam.v1.CompleteOidcLoginRequest
-	64,  // 59: aes.iam.v1.IamService.CreateWorkspace:input_type -> aes.iam.v1.CreateWorkspaceRequest
-	67,  // 60: aes.iam.v1.IamService.EnrollMFA:input_type -> aes.iam.v1.EnrollMFARequest
-	69,  // 61: aes.iam.v1.IamService.VerifyMFAEnrollment:input_type -> aes.iam.v1.VerifyMFAEnrollmentRequest
-	71,  // 62: aes.iam.v1.IamService.ListMFADevices:input_type -> aes.iam.v1.ListMFADevicesRequest
-	73,  // 63: aes.iam.v1.IamService.RevokeMFADevice:input_type -> aes.iam.v1.RevokeMFADeviceRequest
-	108, // 64: aes.iam.v1.IamService.RegenerateRecoveryCodes:input_type -> aes.iam.v1.RegenerateRecoveryCodesRequest
-	76,  // 65: aes.iam.v1.IamService.ListSessions:input_type -> aes.iam.v1.ListSessionsRequest
-	78,  // 66: aes.iam.v1.IamService.RevokeSession:input_type -> aes.iam.v1.RevokeSessionRequest
-	80,  // 67: aes.iam.v1.IamService.RevokeAllOtherSessions:input_type -> aes.iam.v1.RevokeAllOtherSessionsRequest
-	95,  // 68: aes.iam.v1.IamService.Logout:input_type -> aes.iam.v1.LogoutRequest
-	83,  // 69: aes.iam.v1.IamService.RequestPasswordReset:input_type -> aes.iam.v1.RequestPasswordResetRequest
-	85,  // 70: aes.iam.v1.IamService.ResetPassword:input_type -> aes.iam.v1.ResetPasswordRequest
-	87,  // 71: aes.iam.v1.IamService.GetUser:input_type -> aes.iam.v1.GetUserRequest
-	89,  // 72: aes.iam.v1.IamService.UpdateUser:input_type -> aes.iam.v1.UpdateUserRequest
-	91,  // 73: aes.iam.v1.IamService.ChangePassword:input_type -> aes.iam.v1.ChangePasswordRequest
-	93,  // 74: aes.iam.v1.IamService.RequestEmailChange:input_type -> aes.iam.v1.RequestEmailChangeRequest
-	99,  // 75: aes.iam.v1.IamService.ImportGitHubSshKeys:input_type -> aes.iam.v1.ImportGitHubSshKeysRequest
-	103, // 76: aes.iam.v1.IamService.ListNotifications:input_type -> aes.iam.v1.ListNotificationsRequest
-	106, // 77: aes.iam.v1.IamService.MarkNotificationsRead:input_type -> aes.iam.v1.MarkNotificationsReadRequest
-	6,   // 78: aes.iam.v1.IamService.GetCallerIdentity:output_type -> aes.iam.v1.GetCallerIdentityResponse
-	13,  // 79: aes.iam.v1.IamService.CreateApiKey:output_type -> aes.iam.v1.CreateApiKeyResponse
-	15,  // 80: aes.iam.v1.IamService.ListApiKeys:output_type -> aes.iam.v1.ListApiKeysResponse
-	17,  // 81: aes.iam.v1.IamService.RevokeApiKey:output_type -> aes.iam.v1.RevokeApiKeyResponse
-	21,  // 82: aes.iam.v1.IamService.SignUp:output_type -> aes.iam.v1.SignUpResponse
-	122, // 83: aes.iam.v1.IamService.GetSignupStatus:output_type -> aes.iam.v1.GetSignupStatusResponse
-	111, // 84: aes.iam.v1.IamService.GetPlatformTerms:output_type -> aes.iam.v1.GetPlatformTermsResponse
-	113, // 85: aes.iam.v1.IamService.GetPlatformTermsStatus:output_type -> aes.iam.v1.GetPlatformTermsStatusResponse
-	115, // 86: aes.iam.v1.IamService.AcceptPlatformTerms:output_type -> aes.iam.v1.AcceptPlatformTermsResponse
-	117, // 87: aes.iam.v1.IamService.GetOrganizationPolicies:output_type -> aes.iam.v1.GetOrganizationPoliciesResponse
-	120, // 88: aes.iam.v1.IamService.AcceptOrganizationPolicy:output_type -> aes.iam.v1.AcceptOrganizationPolicyResponse
-	23,  // 89: aes.iam.v1.IamService.VerifyEmail:output_type -> aes.iam.v1.VerifyEmailResponse
-	25,  // 90: aes.iam.v1.IamService.Login:output_type -> aes.iam.v1.LoginResponse
-	27,  // 91: aes.iam.v1.IamService.SubmitMFAChallenge:output_type -> aes.iam.v1.SubmitMFAChallengeResponse
-	29,  // 92: aes.iam.v1.IamService.LinkOidcProvider:output_type -> aes.iam.v1.LinkOidcProviderResponse
-	31,  // 93: aes.iam.v1.IamService.InviteOrgMember:output_type -> aes.iam.v1.InviteOrgMemberResponse
-	35,  // 94: aes.iam.v1.IamService.AcceptInvite:output_type -> aes.iam.v1.AcceptInviteResponse
-	34,  // 95: aes.iam.v1.IamService.SetInitialPassword:output_type -> aes.iam.v1.SetInitialPasswordResponse
-	38,  // 96: aes.iam.v1.IamService.ListOrgMembers:output_type -> aes.iam.v1.ListOrgMembersResponse
-	40,  // 97: aes.iam.v1.IamService.RemoveOrgMember:output_type -> aes.iam.v1.RemoveOrgMemberResponse
-	42,  // 98: aes.iam.v1.IamService.UpdateOrgMemberRole:output_type -> aes.iam.v1.UpdateOrgMemberRoleResponse
-	45,  // 99: aes.iam.v1.IamService.ListPendingInvites:output_type -> aes.iam.v1.ListPendingInvitesResponse
-	57,  // 100: aes.iam.v1.IamService.RevokeInvite:output_type -> aes.iam.v1.RevokeInviteResponse
-	48,  // 101: aes.iam.v1.IamService.ListMyOrganizations:output_type -> aes.iam.v1.ListMyOrganizationsResponse
-	51,  // 102: aes.iam.v1.IamService.ListMyInvites:output_type -> aes.iam.v1.ListMyInvitesResponse
-	53,  // 103: aes.iam.v1.IamService.AcceptMyInvite:output_type -> aes.iam.v1.AcceptMyInviteResponse
-	55,  // 104: aes.iam.v1.IamService.DeclineMyInvite:output_type -> aes.iam.v1.DeclineMyInviteResponse
-	59,  // 105: aes.iam.v1.IamService.RotateApiKey:output_type -> aes.iam.v1.RotateApiKeyResponse
-	61,  // 106: aes.iam.v1.IamService.StartOidcLogin:output_type -> aes.iam.v1.StartOidcLoginResponse
-	63,  // 107: aes.iam.v1.IamService.CompleteOidcLogin:output_type -> aes.iam.v1.CompleteOidcLoginResponse
-	65,  // 108: aes.iam.v1.IamService.CreateWorkspace:output_type -> aes.iam.v1.CreateWorkspaceResponse
-	68,  // 109: aes.iam.v1.IamService.EnrollMFA:output_type -> aes.iam.v1.EnrollMFAResponse
-	70,  // 110: aes.iam.v1.IamService.VerifyMFAEnrollment:output_type -> aes.iam.v1.VerifyMFAEnrollmentResponse
-	72,  // 111: aes.iam.v1.IamService.ListMFADevices:output_type -> aes.iam.v1.ListMFADevicesResponse
-	74,  // 112: aes.iam.v1.IamService.RevokeMFADevice:output_type -> aes.iam.v1.RevokeMFADeviceResponse
-	109, // 113: aes.iam.v1.IamService.RegenerateRecoveryCodes:output_type -> aes.iam.v1.RegenerateRecoveryCodesResponse
-	77,  // 114: aes.iam.v1.IamService.ListSessions:output_type -> aes.iam.v1.ListSessionsResponse
-	79,  // 115: aes.iam.v1.IamService.RevokeSession:output_type -> aes.iam.v1.RevokeSessionResponse
-	81,  // 116: aes.iam.v1.IamService.RevokeAllOtherSessions:output_type -> aes.iam.v1.RevokeAllOtherSessionsResponse
-	96,  // 117: aes.iam.v1.IamService.Logout:output_type -> aes.iam.v1.LogoutResponse
-	84,  // 118: aes.iam.v1.IamService.RequestPasswordReset:output_type -> aes.iam.v1.RequestPasswordResetResponse
-	86,  // 119: aes.iam.v1.IamService.ResetPassword:output_type -> aes.iam.v1.ResetPasswordResponse
-	88,  // 120: aes.iam.v1.IamService.GetUser:output_type -> aes.iam.v1.GetUserResponse
-	90,  // 121: aes.iam.v1.IamService.UpdateUser:output_type -> aes.iam.v1.UpdateUserResponse
-	92,  // 122: aes.iam.v1.IamService.ChangePassword:output_type -> aes.iam.v1.ChangePasswordResponse
-	94,  // 123: aes.iam.v1.IamService.RequestEmailChange:output_type -> aes.iam.v1.RequestEmailChangeResponse
-	100, // 124: aes.iam.v1.IamService.ImportGitHubSshKeys:output_type -> aes.iam.v1.ImportGitHubSshKeysResponse
-	105, // 125: aes.iam.v1.IamService.ListNotifications:output_type -> aes.iam.v1.ListNotificationsResponse
-	107, // 126: aes.iam.v1.IamService.MarkNotificationsRead:output_type -> aes.iam.v1.MarkNotificationsReadResponse
-	78,  // [78:127] is the sub-list for method output_type
-	29,  // [29:78] is the sub-list for method input_type
-	29,  // [29:29] is the sub-list for extension type_name
-	29,  // [29:29] is the sub-list for extension extendee
-	0,   // [0:29] is the sub-list for field type_name
+	12,  // 6: aes.iam.v1.SignUpResponse.api_key:type_name -> aes.iam.v1.ApiKey
+	12,  // 7: aes.iam.v1.VerifyEmailResponse.api_key:type_name -> aes.iam.v1.ApiKey
+	12,  // 8: aes.iam.v1.LoginResponse.api_key:type_name -> aes.iam.v1.ApiKey
+	12,  // 9: aes.iam.v1.SubmitMFAChallengeResponse.api_key:type_name -> aes.iam.v1.ApiKey
+	12,  // 10: aes.iam.v1.AcceptInviteResponse.api_key:type_name -> aes.iam.v1.ApiKey
+	38,  // 11: aes.iam.v1.ListOrgMembersResponse.org_members:type_name -> aes.iam.v1.OrgMember
+	38,  // 12: aes.iam.v1.UpdateOrgMemberRoleResponse.member:type_name -> aes.iam.v1.OrgMember
+	44,  // 13: aes.iam.v1.ListPendingInvitesResponse.invites:type_name -> aes.iam.v1.PendingInvite
+	48,  // 14: aes.iam.v1.ListMyOrganizationsResponse.organizations:type_name -> aes.iam.v1.OrgMembership
+	51,  // 15: aes.iam.v1.ListMyInvitesResponse.invites:type_name -> aes.iam.v1.MyInvite
+	12,  // 16: aes.iam.v1.RotateApiKeyResponse.new_api_key:type_name -> aes.iam.v1.ApiKey
+	21,  // 17: aes.iam.v1.StartOidcLoginRequest.attribution:type_name -> aes.iam.v1.SignupAttribution
+	20,  // 18: aes.iam.v1.StartOidcLoginRequest.survey:type_name -> aes.iam.v1.SignupSurvey
+	12,  // 19: aes.iam.v1.CompleteOidcLoginResponse.api_key:type_name -> aes.iam.v1.ApiKey
+	67,  // 20: aes.iam.v1.EnrollMFAResponse.device:type_name -> aes.iam.v1.MFADevice
+	67,  // 21: aes.iam.v1.VerifyMFAEnrollmentResponse.device:type_name -> aes.iam.v1.MFADevice
+	67,  // 22: aes.iam.v1.ListMFADevicesResponse.mfa_devices:type_name -> aes.iam.v1.MFADevice
+	76,  // 23: aes.iam.v1.ListSessionsResponse.sessions:type_name -> aes.iam.v1.Session
+	83,  // 24: aes.iam.v1.GetUserResponse.user:type_name -> aes.iam.v1.User
+	83,  // 25: aes.iam.v1.UpdateUserResponse.user:type_name -> aes.iam.v1.User
+	38,  // 26: aes.iam.v1.GetOrgMemberResponse.member:type_name -> aes.iam.v1.OrgMember
+	105, // 27: aes.iam.v1.ListNotificationsResponse.notifications:type_name -> aes.iam.v1.Notification
+	119, // 28: aes.iam.v1.GetOrganizationPoliciesResponse.policies:type_name -> aes.iam.v1.OrganizationPolicy
+	1,   // 29: aes.iam.v1.CloseMyAccountRequest.leaving_reason:type_name -> aes.iam.v1.LeavingReason
+	6,   // 30: aes.iam.v1.IamService.GetCallerIdentity:input_type -> aes.iam.v1.GetCallerIdentityRequest
+	13,  // 31: aes.iam.v1.IamService.CreateApiKey:input_type -> aes.iam.v1.CreateApiKeyRequest
+	15,  // 32: aes.iam.v1.IamService.ListApiKeys:input_type -> aes.iam.v1.ListApiKeysRequest
+	17,  // 33: aes.iam.v1.IamService.RevokeApiKey:input_type -> aes.iam.v1.RevokeApiKeyRequest
+	19,  // 34: aes.iam.v1.IamService.SignUp:input_type -> aes.iam.v1.SignUpRequest
+	122, // 35: aes.iam.v1.IamService.GetSignupStatus:input_type -> aes.iam.v1.GetSignupStatusRequest
+	111, // 36: aes.iam.v1.IamService.GetPlatformTerms:input_type -> aes.iam.v1.GetPlatformTermsRequest
+	113, // 37: aes.iam.v1.IamService.GetPlatformTermsStatus:input_type -> aes.iam.v1.GetPlatformTermsStatusRequest
+	115, // 38: aes.iam.v1.IamService.AcceptPlatformTerms:input_type -> aes.iam.v1.AcceptPlatformTermsRequest
+	117, // 39: aes.iam.v1.IamService.GetOrganizationPolicies:input_type -> aes.iam.v1.GetOrganizationPoliciesRequest
+	120, // 40: aes.iam.v1.IamService.AcceptOrganizationPolicy:input_type -> aes.iam.v1.AcceptOrganizationPolicyRequest
+	23,  // 41: aes.iam.v1.IamService.VerifyEmail:input_type -> aes.iam.v1.VerifyEmailRequest
+	25,  // 42: aes.iam.v1.IamService.Login:input_type -> aes.iam.v1.LoginRequest
+	27,  // 43: aes.iam.v1.IamService.SubmitMFAChallenge:input_type -> aes.iam.v1.SubmitMFAChallengeRequest
+	29,  // 44: aes.iam.v1.IamService.LinkOidcProvider:input_type -> aes.iam.v1.LinkOidcProviderRequest
+	31,  // 45: aes.iam.v1.IamService.InviteOrgMember:input_type -> aes.iam.v1.InviteOrgMemberRequest
+	33,  // 46: aes.iam.v1.IamService.AcceptInvite:input_type -> aes.iam.v1.AcceptInviteRequest
+	34,  // 47: aes.iam.v1.IamService.SetInitialPassword:input_type -> aes.iam.v1.SetInitialPasswordRequest
+	37,  // 48: aes.iam.v1.IamService.ListOrgMembers:input_type -> aes.iam.v1.ListOrgMembersRequest
+	40,  // 49: aes.iam.v1.IamService.RemoveOrgMember:input_type -> aes.iam.v1.RemoveOrgMemberRequest
+	42,  // 50: aes.iam.v1.IamService.UpdateOrgMemberRole:input_type -> aes.iam.v1.UpdateOrgMemberRoleRequest
+	45,  // 51: aes.iam.v1.IamService.ListPendingInvites:input_type -> aes.iam.v1.ListPendingInvitesRequest
+	57,  // 52: aes.iam.v1.IamService.RevokeInvite:input_type -> aes.iam.v1.RevokeInviteRequest
+	47,  // 53: aes.iam.v1.IamService.ListMyOrganizations:input_type -> aes.iam.v1.ListMyOrganizationsRequest
+	50,  // 54: aes.iam.v1.IamService.ListMyInvites:input_type -> aes.iam.v1.ListMyInvitesRequest
+	53,  // 55: aes.iam.v1.IamService.AcceptMyInvite:input_type -> aes.iam.v1.AcceptMyInviteRequest
+	55,  // 56: aes.iam.v1.IamService.DeclineMyInvite:input_type -> aes.iam.v1.DeclineMyInviteRequest
+	59,  // 57: aes.iam.v1.IamService.RotateApiKey:input_type -> aes.iam.v1.RotateApiKeyRequest
+	61,  // 58: aes.iam.v1.IamService.StartOidcLogin:input_type -> aes.iam.v1.StartOidcLoginRequest
+	63,  // 59: aes.iam.v1.IamService.CompleteOidcLogin:input_type -> aes.iam.v1.CompleteOidcLoginRequest
+	65,  // 60: aes.iam.v1.IamService.CreateWorkspace:input_type -> aes.iam.v1.CreateWorkspaceRequest
+	68,  // 61: aes.iam.v1.IamService.EnrollMFA:input_type -> aes.iam.v1.EnrollMFARequest
+	70,  // 62: aes.iam.v1.IamService.VerifyMFAEnrollment:input_type -> aes.iam.v1.VerifyMFAEnrollmentRequest
+	72,  // 63: aes.iam.v1.IamService.ListMFADevices:input_type -> aes.iam.v1.ListMFADevicesRequest
+	74,  // 64: aes.iam.v1.IamService.RevokeMFADevice:input_type -> aes.iam.v1.RevokeMFADeviceRequest
+	109, // 65: aes.iam.v1.IamService.RegenerateRecoveryCodes:input_type -> aes.iam.v1.RegenerateRecoveryCodesRequest
+	77,  // 66: aes.iam.v1.IamService.ListSessions:input_type -> aes.iam.v1.ListSessionsRequest
+	79,  // 67: aes.iam.v1.IamService.RevokeSession:input_type -> aes.iam.v1.RevokeSessionRequest
+	81,  // 68: aes.iam.v1.IamService.RevokeAllOtherSessions:input_type -> aes.iam.v1.RevokeAllOtherSessionsRequest
+	124, // 69: aes.iam.v1.IamService.CloseMyAccount:input_type -> aes.iam.v1.CloseMyAccountRequest
+	96,  // 70: aes.iam.v1.IamService.Logout:input_type -> aes.iam.v1.LogoutRequest
+	84,  // 71: aes.iam.v1.IamService.RequestPasswordReset:input_type -> aes.iam.v1.RequestPasswordResetRequest
+	86,  // 72: aes.iam.v1.IamService.ResetPassword:input_type -> aes.iam.v1.ResetPasswordRequest
+	88,  // 73: aes.iam.v1.IamService.GetUser:input_type -> aes.iam.v1.GetUserRequest
+	90,  // 74: aes.iam.v1.IamService.UpdateUser:input_type -> aes.iam.v1.UpdateUserRequest
+	92,  // 75: aes.iam.v1.IamService.ChangePassword:input_type -> aes.iam.v1.ChangePasswordRequest
+	94,  // 76: aes.iam.v1.IamService.RequestEmailChange:input_type -> aes.iam.v1.RequestEmailChangeRequest
+	100, // 77: aes.iam.v1.IamService.ImportGitHubSshKeys:input_type -> aes.iam.v1.ImportGitHubSshKeysRequest
+	104, // 78: aes.iam.v1.IamService.ListNotifications:input_type -> aes.iam.v1.ListNotificationsRequest
+	107, // 79: aes.iam.v1.IamService.MarkNotificationsRead:input_type -> aes.iam.v1.MarkNotificationsReadRequest
+	7,   // 80: aes.iam.v1.IamService.GetCallerIdentity:output_type -> aes.iam.v1.GetCallerIdentityResponse
+	14,  // 81: aes.iam.v1.IamService.CreateApiKey:output_type -> aes.iam.v1.CreateApiKeyResponse
+	16,  // 82: aes.iam.v1.IamService.ListApiKeys:output_type -> aes.iam.v1.ListApiKeysResponse
+	18,  // 83: aes.iam.v1.IamService.RevokeApiKey:output_type -> aes.iam.v1.RevokeApiKeyResponse
+	22,  // 84: aes.iam.v1.IamService.SignUp:output_type -> aes.iam.v1.SignUpResponse
+	123, // 85: aes.iam.v1.IamService.GetSignupStatus:output_type -> aes.iam.v1.GetSignupStatusResponse
+	112, // 86: aes.iam.v1.IamService.GetPlatformTerms:output_type -> aes.iam.v1.GetPlatformTermsResponse
+	114, // 87: aes.iam.v1.IamService.GetPlatformTermsStatus:output_type -> aes.iam.v1.GetPlatformTermsStatusResponse
+	116, // 88: aes.iam.v1.IamService.AcceptPlatformTerms:output_type -> aes.iam.v1.AcceptPlatformTermsResponse
+	118, // 89: aes.iam.v1.IamService.GetOrganizationPolicies:output_type -> aes.iam.v1.GetOrganizationPoliciesResponse
+	121, // 90: aes.iam.v1.IamService.AcceptOrganizationPolicy:output_type -> aes.iam.v1.AcceptOrganizationPolicyResponse
+	24,  // 91: aes.iam.v1.IamService.VerifyEmail:output_type -> aes.iam.v1.VerifyEmailResponse
+	26,  // 92: aes.iam.v1.IamService.Login:output_type -> aes.iam.v1.LoginResponse
+	28,  // 93: aes.iam.v1.IamService.SubmitMFAChallenge:output_type -> aes.iam.v1.SubmitMFAChallengeResponse
+	30,  // 94: aes.iam.v1.IamService.LinkOidcProvider:output_type -> aes.iam.v1.LinkOidcProviderResponse
+	32,  // 95: aes.iam.v1.IamService.InviteOrgMember:output_type -> aes.iam.v1.InviteOrgMemberResponse
+	36,  // 96: aes.iam.v1.IamService.AcceptInvite:output_type -> aes.iam.v1.AcceptInviteResponse
+	35,  // 97: aes.iam.v1.IamService.SetInitialPassword:output_type -> aes.iam.v1.SetInitialPasswordResponse
+	39,  // 98: aes.iam.v1.IamService.ListOrgMembers:output_type -> aes.iam.v1.ListOrgMembersResponse
+	41,  // 99: aes.iam.v1.IamService.RemoveOrgMember:output_type -> aes.iam.v1.RemoveOrgMemberResponse
+	43,  // 100: aes.iam.v1.IamService.UpdateOrgMemberRole:output_type -> aes.iam.v1.UpdateOrgMemberRoleResponse
+	46,  // 101: aes.iam.v1.IamService.ListPendingInvites:output_type -> aes.iam.v1.ListPendingInvitesResponse
+	58,  // 102: aes.iam.v1.IamService.RevokeInvite:output_type -> aes.iam.v1.RevokeInviteResponse
+	49,  // 103: aes.iam.v1.IamService.ListMyOrganizations:output_type -> aes.iam.v1.ListMyOrganizationsResponse
+	52,  // 104: aes.iam.v1.IamService.ListMyInvites:output_type -> aes.iam.v1.ListMyInvitesResponse
+	54,  // 105: aes.iam.v1.IamService.AcceptMyInvite:output_type -> aes.iam.v1.AcceptMyInviteResponse
+	56,  // 106: aes.iam.v1.IamService.DeclineMyInvite:output_type -> aes.iam.v1.DeclineMyInviteResponse
+	60,  // 107: aes.iam.v1.IamService.RotateApiKey:output_type -> aes.iam.v1.RotateApiKeyResponse
+	62,  // 108: aes.iam.v1.IamService.StartOidcLogin:output_type -> aes.iam.v1.StartOidcLoginResponse
+	64,  // 109: aes.iam.v1.IamService.CompleteOidcLogin:output_type -> aes.iam.v1.CompleteOidcLoginResponse
+	66,  // 110: aes.iam.v1.IamService.CreateWorkspace:output_type -> aes.iam.v1.CreateWorkspaceResponse
+	69,  // 111: aes.iam.v1.IamService.EnrollMFA:output_type -> aes.iam.v1.EnrollMFAResponse
+	71,  // 112: aes.iam.v1.IamService.VerifyMFAEnrollment:output_type -> aes.iam.v1.VerifyMFAEnrollmentResponse
+	73,  // 113: aes.iam.v1.IamService.ListMFADevices:output_type -> aes.iam.v1.ListMFADevicesResponse
+	75,  // 114: aes.iam.v1.IamService.RevokeMFADevice:output_type -> aes.iam.v1.RevokeMFADeviceResponse
+	110, // 115: aes.iam.v1.IamService.RegenerateRecoveryCodes:output_type -> aes.iam.v1.RegenerateRecoveryCodesResponse
+	78,  // 116: aes.iam.v1.IamService.ListSessions:output_type -> aes.iam.v1.ListSessionsResponse
+	80,  // 117: aes.iam.v1.IamService.RevokeSession:output_type -> aes.iam.v1.RevokeSessionResponse
+	82,  // 118: aes.iam.v1.IamService.RevokeAllOtherSessions:output_type -> aes.iam.v1.RevokeAllOtherSessionsResponse
+	125, // 119: aes.iam.v1.IamService.CloseMyAccount:output_type -> aes.iam.v1.CloseMyAccountResponse
+	97,  // 120: aes.iam.v1.IamService.Logout:output_type -> aes.iam.v1.LogoutResponse
+	85,  // 121: aes.iam.v1.IamService.RequestPasswordReset:output_type -> aes.iam.v1.RequestPasswordResetResponse
+	87,  // 122: aes.iam.v1.IamService.ResetPassword:output_type -> aes.iam.v1.ResetPasswordResponse
+	89,  // 123: aes.iam.v1.IamService.GetUser:output_type -> aes.iam.v1.GetUserResponse
+	91,  // 124: aes.iam.v1.IamService.UpdateUser:output_type -> aes.iam.v1.UpdateUserResponse
+	93,  // 125: aes.iam.v1.IamService.ChangePassword:output_type -> aes.iam.v1.ChangePasswordResponse
+	95,  // 126: aes.iam.v1.IamService.RequestEmailChange:output_type -> aes.iam.v1.RequestEmailChangeResponse
+	101, // 127: aes.iam.v1.IamService.ImportGitHubSshKeys:output_type -> aes.iam.v1.ImportGitHubSshKeysResponse
+	106, // 128: aes.iam.v1.IamService.ListNotifications:output_type -> aes.iam.v1.ListNotificationsResponse
+	108, // 129: aes.iam.v1.IamService.MarkNotificationsRead:output_type -> aes.iam.v1.MarkNotificationsReadResponse
+	80,  // [80:130] is the sub-list for method output_type
+	30,  // [30:80] is the sub-list for method input_type
+	30,  // [30:30] is the sub-list for extension type_name
+	30,  // [30:30] is the sub-list for extension extendee
+	0,   // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_aes_iam_v1_iam_proto_init() }
@@ -7703,8 +7917,8 @@ func file_aes_iam_v1_iam_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_iam_v1_iam_proto_rawDesc), len(file_aes_iam_v1_iam_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   123,
+			NumEnums:      2,
+			NumMessages:   125,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

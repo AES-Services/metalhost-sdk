@@ -28,7 +28,7 @@ enum InvoiceKind {
   INVOICE_KIND_SERVICE = 2;
   // What remains owed when a contract ends.
   INVOICE_KIND_FINAL = 3;
-  // Money returned to the wallet.
+  // Money given back: taken off the unpaid invoice it credits, or returned to the wallet.
   INVOICE_KIND_CREDIT_NOTE = 4;
 }
 
@@ -47,6 +47,9 @@ enum InvoicePaymentMethod {
   INVOICE_PAYMENT_METHOD_WIRE = 2;
   INVOICE_PAYMENT_METHOD_ACH = 3;
   INVOICE_PAYMENT_METHOD_CARD = 4;
+  // Not money paid: the part of a credit note that was taken off this invoice. The reference names
+  // the credit note.
+  INVOICE_PAYMENT_METHOD_CREDIT_NOTE = 5;
 }
 
 message PostalAddress {
@@ -143,9 +146,11 @@ message Invoice {
   bool pdf_available = 25;
   // For a credit note: the invoice it credits.
   string credit_for_invoice_name = 26;
-  // Bank transfer details when bank transfer is a collection option.
+  // Bank details for a transfer the customer sends on their own. Empty when this installation gives
+  // none because invoices are paid in the billing portal.
   string payment_instructions = 27;
-  // For a credit note: the amount was added to the wallet.
+  // For a credit note: the whole amount was added to the wallet. False when some or all of it was
+  // taken off the invoice it credits (credit_applied_minor).
   bool credited_to_wallet = 28;
   int64 version = 29;
   // On invoice details, whether the caller can apply wallet funds to this open bank-transfer invoice.
@@ -155,8 +160,8 @@ message Invoice {
   // Bank transfer details are simulated and must not be used to send funds.
   bool test_invoice_mode = 32;
   // The most that can be applied to this invoice from the wallet now, in minor units: the lesser of
-  // the amount due and the wallet balance, 0 when the balance is zero or below. Present when
-  // wallet_balance_minor is.
+  // the amount due and the wallet balance less wallet_promotional_minor, 0 when nothing can.
+  // Present when wallet_balance_minor is.
   optional int64 wallet_payable_minor = 33;
   // True when the wallet currently pays for running usage (its burn clock, refreshed every minute,
   // has a rate above zero). A wallet that runs out while it funds running usage gets the billing
@@ -175,6 +180,56 @@ message Invoice {
   bool wire_available = 39;
   bool wire_recommended = 40;
   repeated InvoicePaymentMethod available_payment_methods = 41;
+  // For a credit note: the part taken off the unpaid invoice it credits, a positive amount. The rest
+  // of the credit note was added to the wallet.
+  int64 credit_applied_minor = 42;
+  // On invoice details, for a caller who can pay: every online method this invoice's kind takes and
+  // the most one payment by that method can be, whether or not a saved method exists or the amount
+  // due fits. An amount due above every maximum cannot be paid online.
+  repeated InvoicePaymentLimit payment_limits = 43;
+  // On invoice details, when a bank transfer would be offered but the billing account already has one
+  // open for another invoice: that invoice. wire_available is false until it is finished or ended.
+  InvoiceOtherWire other_open_wire = 44;
+  // On invoice details of an open invoice with an amount due: why the caller cannot pay it now. A
+  // reason that keeps everyone from paying is given to every reader, also to one who may not pay.
+  InvoicePaymentBlock payment_block = 45;
+  // The part of wallet_balance_minor that is promotional credit, which can't pay for servers.
+  // Present when wallet_balance_minor is.
+  optional int64 wallet_promotional_minor = 46;
+}
+
+// Why an open invoice cannot be paid by the caller.
+enum InvoicePaymentBlock {
+  // It can be paid, nothing is due on it, or active_payment holds it.
+  INVOICE_PAYMENT_BLOCK_UNSPECIFIED = 0;
+  // The caller may not pay for this organization, and nothing else is in the way: an administrator or a
+  // billing manager can pay it.
+  INVOICE_PAYMENT_BLOCK_NOT_ALLOWED = 1;
+  // The billing account is suspended for something a payment does not end. Support can help.
+  INVOICE_PAYMENT_BLOCK_ACCOUNT_SUSPENDED = 2;
+  // The order of this prepayment ended before it was paid. Nothing is owed: the invoice is about to be
+  // cancelled, and what was already paid on it goes to the wallet.
+  INVOICE_PAYMENT_BLOCK_ORDER_ENDED = 3;
+  // Nobody can pay it now for another reason, for example a refund that is about to cancel or lower
+  // it. Support can help.
+  INVOICE_PAYMENT_BLOCK_UNAVAILABLE = 4;
+}
+
+// The least and the most one online payment by a method can be.
+message InvoicePaymentLimit {
+  InvoicePaymentMethod method = 1;
+  int64 maximum_minor = 2;
+  // An amount due below it can be paid from the wallet only.
+  int64 minimum_minor = 3;
+}
+
+// The invoice that holds the billing account's one open bank transfer.
+message InvoiceOtherWire {
+  // invoices/{id}
+  string invoice_name = 1;
+  string invoice_number = 2;
+  // Metalhost staff are reconciling the transfer: the customer cannot finish or cancel it.
+  bool under_review = 3;
 }
 
 enum InvoiceAutopayMethod {
@@ -197,6 +252,11 @@ message InvoicePaymentPreferences {
   repeated InvoiceAutopayMethod available_autopay_methods = 9;
   // Whether a US bank account can be added and used for invoice payments.
   bool bank_account_setup_available = 10;
+  // The most one automatic payment by each available method can be.
+  repeated InvoicePaymentLimit payment_limits = 11;
+  // next_draft_amount_minor is above the chosen method's limit, so it will not be charged by itself.
+  // With apply_wallet_first only what the wallet leaves unpaid on the day has to fit.
+  bool next_draft_over_limit = 12;
 }
 
 message GetInvoicePaymentPreferencesRequest {
@@ -244,7 +304,8 @@ message InvoiceCollectionPayment {
   int64 wire_remaining_minor = 8;
   // Only returned to an authorized payer for a payment that needs card authentication.
   string client_secret = 9;
-  // Why a failed or returned payment did not complete, in words safe to show the customer.
+  // Why a payment that failed, was returned or was cancelled did not complete, and for a cancelled bank
+  // transfer what of its money had arrived. Written for the customer; empty when the reason is unknown.
   string failure_message = 10;
   // Whether CancelInvoicePayment can end this attempt now.
   bool cancelable = 11;
@@ -288,8 +349,11 @@ message BeginInvoiceWireResponse {
 message InvoiceCreditNote {
   string name = 1;
   string number = 2;
-  // Positive amount credited to the wallet, including tax.
+  // Positive amount credited, including tax.
   int64 amount_minor = 3;
+  // The part of amount_minor that was taken off this invoice while it was unpaid. The rest was added
+  // to the wallet.
+  int64 applied_to_invoice_minor = 4;
 }
 
 message ListInvoicesRequest {

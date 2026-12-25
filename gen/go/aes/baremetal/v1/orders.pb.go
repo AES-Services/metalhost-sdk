@@ -506,14 +506,16 @@ type BareMetalOrderWalletPreview struct {
 	AutoTopUpEnabled        bool                   `protobuf:"varint,5,opt,name=auto_top_up_enabled,json=autoTopUpEnabled,proto3" json:"auto_top_up_enabled,omitempty"`
 	AutoTopUpThresholdMinor int64                  `protobuf:"varint,6,opt,name=auto_top_up_threshold_minor,json=autoTopUpThresholdMinor,proto3" json:"auto_top_up_threshold_minor,omitempty"`
 	AutoTopUpAmountMinor    int64                  `protobuf:"varint,7,opt,name=auto_top_up_amount_minor,json=autoTopUpAmountMinor,proto3" json:"auto_top_up_amount_minor,omitempty"`
-	// Amount needed to leave a positive wallet balance after the prepayment and its estimated tax
-	// (the prepayment alone when no tax estimate is available). Zero if there is no prepayment or
-	// the wallet already covers it.
+	// Amount to add before the wallet can pay the prepayment and its estimated tax (the prepayment
+	// alone when no tax estimate is available) without promotional credit and stay above zero. Zero if
+	// there is no prepayment or the wallet already covers it.
 	PrepaymentShortfallMinor int64 `protobuf:"varint,8,opt,name=prepayment_shortfall_minor,json=prepaymentShortfallMinor,proto3" json:"prepayment_shortfall_minor,omitempty"`
 	// Estimated card charge for that shortfall, when automatic top-up is available and within its limit.
 	EstimatedAutoTopUpMinor int64 `protobuf:"varint,9,opt,name=estimated_auto_top_up_minor,json=estimatedAutoTopUpMinor,proto3" json:"estimated_auto_top_up_minor,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// The part of balance_minor that is promotional credit, which can't pay for servers.
+	PromotionalMinor int64 `protobuf:"varint,10,opt,name=promotional_minor,json=promotionalMinor,proto3" json:"promotional_minor,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *BareMetalOrderWalletPreview) Reset() {
@@ -605,6 +607,13 @@ func (x *BareMetalOrderWalletPreview) GetPrepaymentShortfallMinor() int64 {
 func (x *BareMetalOrderWalletPreview) GetEstimatedAutoTopUpMinor() int64 {
 	if x != nil {
 		return x.EstimatedAutoTopUpMinor
+	}
+	return 0
+}
+
+func (x *BareMetalOrderWalletPreview) GetPromotionalMinor() int64 {
+	if x != nil {
+		return x.PromotionalMinor
 	}
 	return 0
 }
@@ -2306,7 +2315,7 @@ const file_aes_baremetal_v1_orders_proto_rawDesc = "" +
 	"attachment\x18\x01 \x01(\v2,.aes.baremetal.v1.BareMetalNetworkAttachmentR\n" +
 	"attachment\x12(\n" +
 	"\x10vpc_display_name\x18\x02 \x01(\tR\x0evpcDisplayName\x12;\n" +
-	"\x1aphysical_pool_display_name\x18\x03 \x01(\tR\x17physicalPoolDisplayName\"\xd9\x03\n" +
+	"\x1aphysical_pool_display_name\x18\x03 \x01(\tR\x17physicalPoolDisplayName\"\x86\x04\n" +
 	"\x1bBareMetalOrderWalletPreview\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
 	"\rbalance_minor\x18\x02 \x01(\x03R\fbalanceMinor\x12/\n" +
@@ -2316,7 +2325,9 @@ const file_aes_baremetal_v1_orders_proto_rawDesc = "" +
 	"\x1bauto_top_up_threshold_minor\x18\x06 \x01(\x03R\x17autoTopUpThresholdMinor\x126\n" +
 	"\x18auto_top_up_amount_minor\x18\a \x01(\x03R\x14autoTopUpAmountMinor\x12<\n" +
 	"\x1aprepayment_shortfall_minor\x18\b \x01(\x03R\x18prepaymentShortfallMinor\x12<\n" +
-	"\x1bestimated_auto_top_up_minor\x18\t \x01(\x03R\x17estimatedAutoTopUpMinor\"\x87\b\n" +
+	"\x1bestimated_auto_top_up_minor\x18\t \x01(\x03R\x17estimatedAutoTopUpMinor\x12+\n" +
+	"\x11promotional_minor\x18\n" +
+	" \x01(\x03R\x10promotionalMinor\"\x87\b\n" +
 	"\x1aPlaceBareMetalOrderRequest\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12\x19\n" +
 	"\bsku_name\x18\x02 \x01(\tR\askuName\x12\x1f\n" +

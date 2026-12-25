@@ -88,13 +88,14 @@ type BareMetalOrderServiceClient interface {
 	PlaceBareMetalOrder(context.Context, *connect.Request[v1.PlaceBareMetalOrderRequest]) (*connect.Response[v1.PlaceBareMetalOrderResponse], error)
 	GetBareMetalOrder(context.Context, *connect.Request[v1.GetBareMetalOrderRequest]) (*connect.Response[v1.GetBareMetalOrderResponse], error)
 	ListBareMetalOrders(context.Context, *connect.Request[v1.ListBareMetalOrdersRequest]) (*connect.Response[v1.ListBareMetalOrdersResponse], error)
-	// Cancels an order before it is confirmed. Any prepayment already paid goes back to the wallet.
+	// Cancels an order before it is confirmed. Everything paid for it goes back to the wallet, and a
+	// prepayment that is still open is no longer owed.
 	// Once the order form is signed by both sides, the order can only be cancelled by contacting
 	// support.
 	CancelBareMetalOrder(context.Context, *connect.Request[v1.CancelBareMetalOrderRequest]) (*connect.Response[v1.CancelBareMetalOrderResponse], error)
 	// Cancels one server whose delivery is more than 10 business days later than estimated. Any
-	// prepayment for it is refunded in full. Not for a server built to order from chosen parts: its
-	// line's cancel_allowed_from_unix is always 0 and the call is refused, so do not offer it.
+	// prepayment for it is refunded in full. Offer it from the line's cancel_allowed_from_unix, for a
+	// server built to order from chosen parts too; while that is 0 the call is refused.
 	CancelDelayedBareMetalServer(context.Context, *connect.Request[v1.CancelDelayedBareMetalServerRequest]) (*connect.Response[v1.CancelDelayedBareMetalServerResponse], error)
 	// Tries the order's prepayment again now, after funds were added.
 	RetryBareMetalOrderPayment(context.Context, *connect.Request[v1.RetryBareMetalOrderPaymentRequest]) (*connect.Response[v1.RetryBareMetalOrderPaymentResponse], error)
@@ -323,13 +324,14 @@ type BareMetalOrderServiceHandler interface {
 	PlaceBareMetalOrder(context.Context, *connect.Request[v1.PlaceBareMetalOrderRequest]) (*connect.Response[v1.PlaceBareMetalOrderResponse], error)
 	GetBareMetalOrder(context.Context, *connect.Request[v1.GetBareMetalOrderRequest]) (*connect.Response[v1.GetBareMetalOrderResponse], error)
 	ListBareMetalOrders(context.Context, *connect.Request[v1.ListBareMetalOrdersRequest]) (*connect.Response[v1.ListBareMetalOrdersResponse], error)
-	// Cancels an order before it is confirmed. Any prepayment already paid goes back to the wallet.
+	// Cancels an order before it is confirmed. Everything paid for it goes back to the wallet, and a
+	// prepayment that is still open is no longer owed.
 	// Once the order form is signed by both sides, the order can only be cancelled by contacting
 	// support.
 	CancelBareMetalOrder(context.Context, *connect.Request[v1.CancelBareMetalOrderRequest]) (*connect.Response[v1.CancelBareMetalOrderResponse], error)
 	// Cancels one server whose delivery is more than 10 business days later than estimated. Any
-	// prepayment for it is refunded in full. Not for a server built to order from chosen parts: its
-	// line's cancel_allowed_from_unix is always 0 and the call is refused, so do not offer it.
+	// prepayment for it is refunded in full. Offer it from the line's cancel_allowed_from_unix, for a
+	// server built to order from chosen parts too; while that is 0 the call is refused.
 	CancelDelayedBareMetalServer(context.Context, *connect.Request[v1.CancelDelayedBareMetalServerRequest]) (*connect.Response[v1.CancelDelayedBareMetalServerResponse], error)
 	// Tries the order's prepayment again now, after funds were added.
 	RetryBareMetalOrderPayment(context.Context, *connect.Request[v1.RetryBareMetalOrderPaymentRequest]) (*connect.Response[v1.RetryBareMetalOrderPaymentResponse], error)

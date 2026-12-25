@@ -19,7 +19,7 @@ The checked-in proto files are the source contract for a release. `buf generate`
 
 ## Go client setup
 
-`metalhost.Config` contains the endpoint, API key, optional HTTP client, and user agent. `BaseURL` trims whitespace and a trailing slash. `Client` returns the supplied HTTP client or a new client with a 30-second timeout.
+`metalhost.Config` contains the endpoint, API key, optional HTTP client, and user agent. `BaseURL` trims whitespace and a trailing slash. `Client` returns the supplied HTTP client or a new client with a 100-second timeout.
 
 Authentication is installed explicitly as an HTTP transport:
 
