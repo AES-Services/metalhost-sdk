@@ -32,13 +32,14 @@ enum ErrorReason {
   ERROR_REASON_CANCELED = 11;
   // The request took too long. Try again.
   ERROR_REASON_DEADLINE_EXCEEDED = 12;
-  // Something went wrong on our side. Try again, or open a ticket and we'll look into it.
+  // Something went wrong, and a platform admin has been alerted.
   ERROR_REASON_INTERNAL = 13;
   // This resource is busy with another operation. Try again when it finishes.
   ERROR_REASON_RESOURCE_BUSY = 14;
   // Add funds to your wallet to continue. Resources are prepaid.
   ERROR_REASON_BILLING_INSUFFICIENT_BALANCE = 15;
-  // Your billing account is suspended. Add funds or contact support to restore it.
+  // Your billing account is suspended. Contact support to restore it. The message says to add funds
+  // instead when the suspension is for a low balance.
   ERROR_REASON_BILLING_SUSPENDED = 16;
   // Billing isn't set up for this project yet. Contact support.
   ERROR_REASON_BILLING_NOT_CONFIGURED = 17;
@@ -100,8 +101,8 @@ enum ErrorReason {
   ERROR_REASON_TICKET_CHANGED = 113;
   // This account signs in through an identity provider and has no password.
   ERROR_REASON_PASSWORD_LOGIN_NOT_AVAILABLE = 114;
-  // The AI fleet operator is paused for this datacenter. Resume it before filing new proposals.
-  ERROR_REASON_AGENT_PAUSED = 150;
+  // Never sent. It belonged to the removed AI fleet operator.
+  ERROR_REASON_AGENT_PAUSED = 150 [deprecated = true];
   // No known alert rule carries this alert name at the silence target. Confirm the name, or override explicitly.
   ERROR_REASON_UNKNOWN_ALERT_NAME = 151;
   // Confirm that the scheduler may choose the destination, or pick a target host.
@@ -136,4 +137,6 @@ enum ErrorReason {
   ERROR_REASON_PAYMENT_METHOD_REQUIRED = 172;
   // The signed-in customer must accept the effective platform Terms of Service.
   ERROR_REASON_PLATFORM_TERMS_REQUIRED = 173;
+  // This account is the only administrator of an organization, so it can't be closed.
+  ERROR_REASON_SOLE_ADMINISTRATOR = 174;
 }

@@ -37,6 +37,8 @@ message SSHKey {
 message CreateSSHKeyRequest {
   string project_name = 1;  // Full resource name `projects/{slug}`. Slug-only is also accepted.
   // DNS-safe slug. Resource name becomes `projects/{project_name}/ssh-keys/{ssh_key_id}`.
+  // The ID of a deleted key can be used again, for another public key only when no bare-metal server
+  // or order still uses the deleted one (FAILED_PRECONDITION).
   string ssh_key_id = 2;
   string display_name = 3;
   // OpenSSH single-line format. Trailing comment optional.

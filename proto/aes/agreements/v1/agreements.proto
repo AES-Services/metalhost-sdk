@@ -70,6 +70,8 @@ message Agreement {
   bool signed_document_available = 11;
   bool order_form_draft_available = 12;
   string decline_reason = 13;
+  // Both sides signed it outside Metalhost; the signed copy is kept here.
+  bool signed_outside = 14;
 }
 
 message GetServiceTermsRequest {}

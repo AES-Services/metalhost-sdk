@@ -82,8 +82,10 @@ type ProjectServiceClient interface {
 	GetOrganization(context.Context, *connect.Request[v1.GetOrganizationRequest]) (*connect.Response[v1.GetOrganizationResponse], error)
 	CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error)
 	UpdateOrganization(context.Context, *connect.Request[v1.UpdateOrganizationRequest]) (*connect.Response[v1.UpdateOrganizationResponse], error)
-	// DeleteOrganization soft-deletes the org. Fails when the org still has projects/billing
-	// accounts under it — clean those up first.
+	// DeleteOrganization soft-deletes the organization and closes its billing account.
+	// PRECONDITION_FAILED while it has projects, an open bare-metal order, contract or invoice, money
+	// in its wallet or owed by it, or a payment without an outcome. The message says what has to be
+	// settled first. Promotional credit alone is no reason: it ends with the organization.
 	DeleteOrganization(context.Context, *connect.Request[v1.DeleteOrganizationRequest]) (*connect.Response[v1.DeleteOrganizationResponse], error)
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
 	GetProject(context.Context, *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error)
@@ -92,6 +94,9 @@ type ProjectServiceClient interface {
 	// DeleteProject soft-deletes the project. Cascading FKs on compute_instances / tenant_networks /
 	// service_accounts wipe project resources via ON DELETE CASCADE; compact billing history keeps the project_name
 	// as history (FK is ON DELETE SET NULL).
+	// Refused with PRECONDITION_FAILED while something in the project is unfinished. The message says
+	// what; the error's metadata "blocked_by" lists the kinds, separated by commas: resources, orders,
+	// contracts, invoices, charges (of ended contracts, not on an invoice yet).
 	DeleteProject(context.Context, *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error)
 	// ListOrgActivity returns a humanized stream of recent events across the org — VM created,
 	// disk resized, payment processed, firewall rule added, etc. Backed by audit_events but
@@ -306,8 +311,10 @@ type ProjectServiceHandler interface {
 	GetOrganization(context.Context, *connect.Request[v1.GetOrganizationRequest]) (*connect.Response[v1.GetOrganizationResponse], error)
 	CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error)
 	UpdateOrganization(context.Context, *connect.Request[v1.UpdateOrganizationRequest]) (*connect.Response[v1.UpdateOrganizationResponse], error)
-	// DeleteOrganization soft-deletes the org. Fails when the org still has projects/billing
-	// accounts under it — clean those up first.
+	// DeleteOrganization soft-deletes the organization and closes its billing account.
+	// PRECONDITION_FAILED while it has projects, an open bare-metal order, contract or invoice, money
+	// in its wallet or owed by it, or a payment without an outcome. The message says what has to be
+	// settled first. Promotional credit alone is no reason: it ends with the organization.
 	DeleteOrganization(context.Context, *connect.Request[v1.DeleteOrganizationRequest]) (*connect.Response[v1.DeleteOrganizationResponse], error)
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
 	GetProject(context.Context, *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error)
@@ -316,6 +323,9 @@ type ProjectServiceHandler interface {
 	// DeleteProject soft-deletes the project. Cascading FKs on compute_instances / tenant_networks /
 	// service_accounts wipe project resources via ON DELETE CASCADE; compact billing history keeps the project_name
 	// as history (FK is ON DELETE SET NULL).
+	// Refused with PRECONDITION_FAILED while something in the project is unfinished. The message says
+	// what; the error's metadata "blocked_by" lists the kinds, separated by commas: resources, orders,
+	// contracts, invoices, charges (of ended contracts, not on an invoice yet).
 	DeleteProject(context.Context, *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error)
 	// ListOrgActivity returns a humanized stream of recent events across the org — VM created,
 	// disk resized, payment processed, firewall rule added, etc. Backed by audit_events but

@@ -146,6 +146,8 @@ type CreateSSHKeyRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	ProjectName string                 `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"` // Full resource name `projects/{slug}`. Slug-only is also accepted.
 	// DNS-safe slug. Resource name becomes `projects/{project_name}/ssh-keys/{ssh_key_id}`.
+	// The ID of a deleted key can be used again, for another public key only when no bare-metal server
+	// or order still uses the deleted one (FAILED_PRECONDITION).
 	SshKeyId    string `protobuf:"bytes,2,opt,name=ssh_key_id,json=sshKeyId,proto3" json:"ssh_key_id,omitempty"`
 	DisplayName string `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// OpenSSH single-line format. Trailing comment optional.

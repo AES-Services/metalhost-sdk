@@ -284,8 +284,10 @@ type Agreement struct {
 	SignedDocumentAvailable bool   `protobuf:"varint,11,opt,name=signed_document_available,json=signedDocumentAvailable,proto3" json:"signed_document_available,omitempty"`
 	OrderFormDraftAvailable bool   `protobuf:"varint,12,opt,name=order_form_draft_available,json=orderFormDraftAvailable,proto3" json:"order_form_draft_available,omitempty"`
 	DeclineReason           string `protobuf:"bytes,13,opt,name=decline_reason,json=declineReason,proto3" json:"decline_reason,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Both sides signed it outside Metalhost; the signed copy is kept here.
+	SignedOutside bool `protobuf:"varint,14,opt,name=signed_outside,json=signedOutside,proto3" json:"signed_outside,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Agreement) Reset() {
@@ -407,6 +409,13 @@ func (x *Agreement) GetDeclineReason() string {
 		return x.DeclineReason
 	}
 	return ""
+}
+
+func (x *Agreement) GetSignedOutside() bool {
+	if x != nil {
+		return x.SignedOutside
+	}
+	return false
 }
 
 type GetServiceTermsRequest struct {
@@ -908,7 +917,7 @@ const file_aes_agreements_v1_agreements_proto_rawDesc = "" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12!\n" +
 	"\fdocument_url\x18\x03 \x01(\tR\vdocumentUrl\x12%\n" +
 	"\x0econtent_sha256\x18\x04 \x01(\tR\rcontentSha256\x12*\n" +
-	"\x11published_at_unix\x18\x05 \x01(\x03R\x0fpublishedAtUnix\"\xc7\x04\n" +
+	"\x11published_at_unix\x18\x05 \x01(\x03R\x0fpublishedAtUnix\"\xee\x04\n" +
 	"\tAgreement\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x11organization_name\x18\x02 \x01(\tR\x10organizationName\x124\n" +
@@ -927,7 +936,8 @@ const file_aes_agreements_v1_agreements_proto_rawDesc = "" +
 	" \x01(\x03R\x0fcompletedAtUnix\x12:\n" +
 	"\x19signed_document_available\x18\v \x01(\bR\x17signedDocumentAvailable\x12;\n" +
 	"\x1aorder_form_draft_available\x18\f \x01(\bR\x17orderFormDraftAvailable\x12%\n" +
-	"\x0edecline_reason\x18\r \x01(\tR\rdeclineReason\"\x18\n" +
+	"\x0edecline_reason\x18\r \x01(\tR\rdeclineReason\x12%\n" +
+	"\x0esigned_outside\x18\x0e \x01(\bR\rsignedOutside\"\x18\n" +
 	"\x16GetServiceTermsRequest\"P\n" +
 	"\x17GetServiceTermsResponse\x125\n" +
 	"\x05terms\x18\x01 \x01(\v2\x1f.aes.agreements.v1.ServiceTermsR\x05terms\"\x80\x01\n" +

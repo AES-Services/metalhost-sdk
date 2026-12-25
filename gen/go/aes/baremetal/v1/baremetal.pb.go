@@ -23,13 +23,70 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Why a server is powered off, or will be.
+type PaymentHoldCause int32
+
+const (
+	PaymentHoldCause_PAYMENT_HOLD_CAUSE_UNSPECIFIED PaymentHoldCause = 0
+	// A payment is overdue. The server is turned back on once it is received.
+	PaymentHoldCause_PAYMENT_HOLD_CAUSE_PAYMENT PaymentHoldCause = 1
+	// The account is suspended and nothing is overdue for the server, so there is nothing to pay. The
+	// server is turned back on once the account is active again.
+	PaymentHoldCause_PAYMENT_HOLD_CAUSE_SUSPENSION PaymentHoldCause = 2
+	// Both, and both have to end.
+	PaymentHoldCause_PAYMENT_HOLD_CAUSE_PAYMENT_AND_SUSPENSION PaymentHoldCause = 3
+)
+
+// Enum value maps for PaymentHoldCause.
+var (
+	PaymentHoldCause_name = map[int32]string{
+		0: "PAYMENT_HOLD_CAUSE_UNSPECIFIED",
+		1: "PAYMENT_HOLD_CAUSE_PAYMENT",
+		2: "PAYMENT_HOLD_CAUSE_SUSPENSION",
+		3: "PAYMENT_HOLD_CAUSE_PAYMENT_AND_SUSPENSION",
+	}
+	PaymentHoldCause_value = map[string]int32{
+		"PAYMENT_HOLD_CAUSE_UNSPECIFIED":            0,
+		"PAYMENT_HOLD_CAUSE_PAYMENT":                1,
+		"PAYMENT_HOLD_CAUSE_SUSPENSION":             2,
+		"PAYMENT_HOLD_CAUSE_PAYMENT_AND_SUSPENSION": 3,
+	}
+)
+
+func (x PaymentHoldCause) Enum() *PaymentHoldCause {
+	p := new(PaymentHoldCause)
+	*p = x
+	return p
+}
+
+func (x PaymentHoldCause) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PaymentHoldCause) Descriptor() protoreflect.EnumDescriptor {
+	return file_aes_baremetal_v1_baremetal_proto_enumTypes[0].Descriptor()
+}
+
+func (PaymentHoldCause) Type() protoreflect.EnumType {
+	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[0]
+}
+
+func (x PaymentHoldCause) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PaymentHoldCause.Descriptor instead.
+func (PaymentHoldCause) EnumDescriptor() ([]byte, []int) {
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{0}
+}
+
 // BareMetalPowerAction selects the BMC power operation.
 type BareMetalPowerAction int32
 
 const (
 	BareMetalPowerAction_BARE_METAL_POWER_ACTION_UNSPECIFIED BareMetalPowerAction = 0
 	BareMetalPowerAction_BARE_METAL_POWER_ACTION_ON          BareMetalPowerAction = 1
-	BareMetalPowerAction_BARE_METAL_POWER_ACTION_OFF         BareMetalPowerAction = 2 // graceful shutdown, force-off fallback
+	BareMetalPowerAction_BARE_METAL_POWER_ACTION_OFF         BareMetalPowerAction = 2 // off at once; the operating system is not asked to shut down
 	BareMetalPowerAction_BARE_METAL_POWER_ACTION_REBOOT      BareMetalPowerAction = 3
 )
 
@@ -60,11 +117,11 @@ func (x BareMetalPowerAction) String() string {
 }
 
 func (BareMetalPowerAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_baremetal_proto_enumTypes[0].Descriptor()
+	return file_aes_baremetal_v1_baremetal_proto_enumTypes[1].Descriptor()
 }
 
 func (BareMetalPowerAction) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[0]
+	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[1]
 }
 
 func (x BareMetalPowerAction) Number() protoreflect.EnumNumber {
@@ -73,7 +130,7 @@ func (x BareMetalPowerAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BareMetalPowerAction.Descriptor instead.
 func (BareMetalPowerAction) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{0}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{1}
 }
 
 // How quickly a listed server can be handed over after an order.
@@ -112,11 +169,11 @@ func (x BareMetalFulfillment) String() string {
 }
 
 func (BareMetalFulfillment) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_baremetal_proto_enumTypes[1].Descriptor()
+	return file_aes_baremetal_v1_baremetal_proto_enumTypes[2].Descriptor()
 }
 
 func (BareMetalFulfillment) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[1]
+	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[2]
 }
 
 func (x BareMetalFulfillment) Number() protoreflect.EnumNumber {
@@ -125,7 +182,7 @@ func (x BareMetalFulfillment) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BareMetalFulfillment.Descriptor instead.
 func (BareMetalFulfillment) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{1}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{2}
 }
 
 // Availability of a published bare-metal host in the public inventory.
@@ -168,11 +225,11 @@ func (x BareMetalAvailability) String() string {
 }
 
 func (BareMetalAvailability) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_baremetal_proto_enumTypes[2].Descriptor()
+	return file_aes_baremetal_v1_baremetal_proto_enumTypes[3].Descriptor()
 }
 
 func (BareMetalAvailability) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[2]
+	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[3]
 }
 
 func (x BareMetalAvailability) Number() protoreflect.EnumNumber {
@@ -181,7 +238,7 @@ func (x BareMetalAvailability) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BareMetalAvailability.Descriptor instead.
 func (BareMetalAvailability) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{2}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{3}
 }
 
 // BareMetalBootDevice selects the one-time boot source for SetBareMetalBootDevice.
@@ -221,11 +278,11 @@ func (x BareMetalBootDevice) String() string {
 }
 
 func (BareMetalBootDevice) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_baremetal_proto_enumTypes[3].Descriptor()
+	return file_aes_baremetal_v1_baremetal_proto_enumTypes[4].Descriptor()
 }
 
 func (BareMetalBootDevice) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[3]
+	return &file_aes_baremetal_v1_baremetal_proto_enumTypes[4]
 }
 
 func (x BareMetalBootDevice) Number() protoreflect.EnumNumber {
@@ -234,7 +291,7 @@ func (x BareMetalBootDevice) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BareMetalBootDevice.Descriptor instead.
 func (BareMetalBootDevice) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{3}
+	return file_aes_baremetal_v1_baremetal_proto_rawDescGZIP(), []int{4}
 }
 
 type BareMetalInstance struct {
@@ -297,9 +354,10 @@ type BareMetalInstance struct {
 	// The order and catalog configuration this server came from. Empty for older servers.
 	OrderName string `protobuf:"bytes,30,opt,name=order_name,json=orderName,proto3" json:"order_name,omitempty"`
 	SkuName   string `protobuf:"bytes,31,opt,name=sku_name,json=skuName,proto3" json:"sku_name,omitempty"`
-	// True while the server is powered off because a payment is overdue.
+	// True while the server is powered off because a payment is overdue or the account is suspended
+	// (payment_hold_cause).
 	PaymentHold bool `protobuf:"varint,32,opt,name=payment_hold,json=paymentHold,proto3" json:"payment_hold,omitempty"`
-	// Set while a payment is overdue: the date the server will be powered off (YYYY-MM-DD, UTC).
+	// The date the server was powered off for that, or will be if nothing changes (YYYY-MM-DD, UTC).
 	PaymentHoldDate string `protobuf:"bytes,33,opt,name=payment_hold_date,json=paymentHoldDate,proto3" json:"payment_hold_date,omitempty"`
 	// True while the server is set to start the rescue system.
 	RescueActive      bool                        `protobuf:"varint,34,opt,name=rescue_active,json=rescueActive,proto3" json:"rescue_active,omitempty"`
@@ -329,8 +387,19 @@ type BareMetalInstance struct {
 	// A sentence to show the server's customer after a reinstall that did not start and changed
 	// nothing, until another one is asked for or a day has passed. Empty otherwise. Output only.
 	ReinstallNotice string `protobuf:"bytes,43,opt,name=reinstall_notice,json=reinstallNotice,proto3" json:"reinstall_notice,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Metalhost keeps the hardware controls of this server: the customer cannot change its boot
+	// settings, attach media, start the rescue system, reinstall it or return it, and has its power
+	// and console only where customer_power and customer_console leave them. controls says so in
+	// plain words.
+	ProviderManaged bool `protobuf:"varint,44,opt,name=provider_managed,json=providerManaged,proto3" json:"provider_managed,omitempty"`
+	// For a provider-managed server: its customer may still open the graphical console.
+	CustomerConsole bool `protobuf:"varint,45,opt,name=customer_console,json=customerConsole,proto3" json:"customer_console,omitempty"`
+	// For a provider-managed server: its customer may still switch it on and off and reboot it.
+	CustomerPower bool `protobuf:"varint,46,opt,name=customer_power,json=customerPower,proto3" json:"customer_power,omitempty"`
+	// Why payment_hold or payment_hold_date is set. Unspecified while neither is.
+	PaymentHoldCause PaymentHoldCause `protobuf:"varint,47,opt,name=payment_hold_cause,json=paymentHoldCause,proto3,enum=aes.baremetal.v1.PaymentHoldCause" json:"payment_hold_cause,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *BareMetalInstance) Reset() {
@@ -665,6 +734,34 @@ func (x *BareMetalInstance) GetReinstallNotice() string {
 	return ""
 }
 
+func (x *BareMetalInstance) GetProviderManaged() bool {
+	if x != nil {
+		return x.ProviderManaged
+	}
+	return false
+}
+
+func (x *BareMetalInstance) GetCustomerConsole() bool {
+	if x != nil {
+		return x.CustomerConsole
+	}
+	return false
+}
+
+func (x *BareMetalInstance) GetCustomerPower() bool {
+	if x != nil {
+		return x.CustomerPower
+	}
+	return false
+}
+
+func (x *BareMetalInstance) GetPaymentHoldCause() PaymentHoldCause {
+	if x != nil {
+		return x.PaymentHoldCause
+	}
+	return PaymentHoldCause_PAYMENT_HOLD_CAUSE_UNSPECIFIED
+}
+
 // What the customer can do with a server right now. The apps show only the controls set here.
 type BareMetalControls struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
@@ -689,8 +786,12 @@ type BareMetalControls struct {
 	// reinstall is on, and when limited_reason already explains that no control is available. It is
 	// never a reason for another control, or for a server that cannot be returned.
 	ReinstallUnavailableReason string `protobuf:"bytes,11,opt,name=reinstall_unavailable_reason,json=reinstallUnavailableReason,proto3" json:"reinstall_unavailable_reason,omitempty"`
-	unknownFields              protoimpl.UnknownFields
-	sizeCache                  protoimpl.SizeCache
+	// Plain sentence saying why the console is off when only the server's hardware is the reason: it
+	// never has one. Shown where a console is opened. Empty when the console is on, and when
+	// limited_reason explains the controls that are off.
+	ConsoleUnavailableReason string `protobuf:"bytes,12,opt,name=console_unavailable_reason,json=consoleUnavailableReason,proto3" json:"console_unavailable_reason,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *BareMetalControls) Reset() {
@@ -796,6 +897,13 @@ func (x *BareMetalControls) GetAutorenewToggle() bool {
 func (x *BareMetalControls) GetReinstallUnavailableReason() string {
 	if x != nil {
 		return x.ReinstallUnavailableReason
+	}
+	return ""
+}
+
+func (x *BareMetalControls) GetConsoleUnavailableReason() string {
+	if x != nil {
+		return x.ConsoleUnavailableReason
 	}
 	return ""
 }
@@ -1548,7 +1656,7 @@ type CreateBareMetalInstanceRequest struct {
 	BillingMode v1.BillingMode `protobuf:"varint,7,opt,name=billing_mode,json=billingMode,proto3,enum=aes.compute.v1.BillingMode" json:"billing_mode,omitempty"`
 	// For MONTHLY_*: enable auto-renewal at term end. Ignored when HOURLY.
 	Autorenew bool `protobuf:"varint,8,opt,name=autorenew,proto3" json:"autorenew,omitempty"`
-	// OS + cloud-init. os_image is a catalog id (e.g. "ubuntu-2404"); custom_image_url overrides it
+	// OS + cloud-init. os_image is a catalog id (e.g. "ubuntu-24-04"); custom_image_url overrides it
 	// with a direct image URL. hostname + linux_username + ssh_key_names + user_data seed cloud-init.
 	OsImage        string   `protobuf:"bytes,9,opt,name=os_image,json=osImage,proto3" json:"os_image,omitempty"`
 	CustomImageUrl string   `protobuf:"bytes,10,opt,name=custom_image_url,json=customImageUrl,proto3" json:"custom_image_url,omitempty"`
@@ -3825,7 +3933,7 @@ var File_aes_baremetal_v1_baremetal_proto protoreflect.FileDescriptor
 
 const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\n" +
-	" aes/baremetal/v1/baremetal.proto\x12\x10aes.baremetal.v1\x1a\"aes/baremetal/v1/sales_types.proto\x1a\x1caes/compute/v1/compute.proto\x1a\x1baes/ops/v1/operations.proto\"\xc2\x0f\n" +
+	" aes/baremetal/v1/baremetal.proto\x12\x10aes.baremetal.v1\x1a\"aes/baremetal/v1/sales_types.proto\x1a\x1caes/compute/v1/compute.proto\x1a\x1baes/ops/v1/operations.proto\"\x91\x11\n" +
 	"\x11BareMetalInstance\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fproject_name\x18\x02 \x01(\tR\vprojectName\x12'\n" +
@@ -3874,13 +3982,17 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\x0enetwork_notice\x18( \x01(\tR\rnetworkNotice\x12\"\n" +
 	"\rssh_key_names\x18) \x03(\tR\vsshKeyNames\x12\"\n" +
 	"\ruser_data_set\x18* \x01(\bR\vuserDataSet\x12)\n" +
-	"\x10reinstall_notice\x18+ \x01(\tR\x0freinstallNotice\x1a9\n" +
+	"\x10reinstall_notice\x18+ \x01(\tR\x0freinstallNotice\x12)\n" +
+	"\x10provider_managed\x18, \x01(\bR\x0fproviderManaged\x12)\n" +
+	"\x10customer_console\x18- \x01(\bR\x0fcustomerConsole\x12%\n" +
+	"\x0ecustomer_power\x18. \x01(\bR\rcustomerPower\x12P\n" +
+	"\x12payment_hold_cause\x18/ \x01(\x0e2\".aes.baremetal.v1.PaymentHoldCauseR\x10paymentHoldCause\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +
 	"\x10AnnotationsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8e\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xcc\x03\n" +
 	"\x11BareMetalControls\x12\x14\n" +
 	"\x05power\x18\x01 \x01(\bR\x05power\x12\x18\n" +
 	"\aconsole\x18\x02 \x01(\bR\aconsole\x12#\n" +
@@ -3895,7 +4007,8 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\x0elimited_reason\x18\t \x01(\tR\rlimitedReason\x12)\n" +
 	"\x10autorenew_toggle\x18\n" +
 	" \x01(\bR\x0fautorenewToggle\x12@\n" +
-	"\x1creinstall_unavailable_reason\x18\v \x01(\tR\x1areinstallUnavailableReason\"\xe8\x03\n" +
+	"\x1creinstall_unavailable_reason\x18\v \x01(\tR\x1areinstallUnavailableReason\x12<\n" +
+	"\x1aconsole_unavailable_reason\x18\f \x01(\tR\x18consoleUnavailableReason\"\xe8\x03\n" +
 	"\x12AvailableBareMetal\x12\x1b\n" +
 	"\thost_name\x18\x01 \x01(\tR\bhostName\x12'\n" +
 	"\x0fdatacenter_name\x18\x02 \x01(\tR\x0edatacenterName\x12\x1d\n" +
@@ -4128,7 +4241,12 @@ const file_aes_baremetal_v1_baremetal_proto_rawDesc = "" +
 	"\rverified_unix\x18\x04 \x01(\x03R\fverifiedUnix\x12'\n" +
 	"\x0fevidence_sha256\x18\x05 \x01(\tR\x0eevidenceSha256\x12\x1f\n" +
 	"\vdrive_count\x18\x06 \x01(\x05R\n" +
-	"driveCount*\xa4\x01\n" +
+	"driveCount*\xa8\x01\n" +
+	"\x10PaymentHoldCause\x12\"\n" +
+	"\x1ePAYMENT_HOLD_CAUSE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aPAYMENT_HOLD_CAUSE_PAYMENT\x10\x01\x12!\n" +
+	"\x1dPAYMENT_HOLD_CAUSE_SUSPENSION\x10\x02\x12-\n" +
+	")PAYMENT_HOLD_CAUSE_PAYMENT_AND_SUSPENSION\x10\x03*\xa4\x01\n" +
 	"\x14BareMetalPowerAction\x12'\n" +
 	"#BARE_METAL_POWER_ACTION_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aBARE_METAL_POWER_ACTION_ON\x10\x01\x12\x1f\n" +
@@ -4185,156 +4303,158 @@ func file_aes_baremetal_v1_baremetal_proto_rawDescGZIP() []byte {
 	return file_aes_baremetal_v1_baremetal_proto_rawDescData
 }
 
-var file_aes_baremetal_v1_baremetal_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_aes_baremetal_v1_baremetal_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_aes_baremetal_v1_baremetal_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_aes_baremetal_v1_baremetal_proto_goTypes = []any{
-	(BareMetalPowerAction)(0),                    // 0: aes.baremetal.v1.BareMetalPowerAction
-	(BareMetalFulfillment)(0),                    // 1: aes.baremetal.v1.BareMetalFulfillment
-	(BareMetalAvailability)(0),                   // 2: aes.baremetal.v1.BareMetalAvailability
-	(BareMetalBootDevice)(0),                     // 3: aes.baremetal.v1.BareMetalBootDevice
-	(*BareMetalInstance)(nil),                    // 4: aes.baremetal.v1.BareMetalInstance
-	(*BareMetalControls)(nil),                    // 5: aes.baremetal.v1.BareMetalControls
-	(*AvailableBareMetal)(nil),                   // 6: aes.baremetal.v1.AvailableBareMetal
-	(*ListAvailableBareMetalRequest)(nil),        // 7: aes.baremetal.v1.ListAvailableBareMetalRequest
-	(*ListAvailableBareMetalResponse)(nil),       // 8: aes.baremetal.v1.ListAvailableBareMetalResponse
-	(*BareMetalNode)(nil),                        // 9: aes.baremetal.v1.BareMetalNode
-	(*ListBareMetalInventoryRequest)(nil),        // 10: aes.baremetal.v1.ListBareMetalInventoryRequest
-	(*ListBareMetalInventoryResponse)(nil),       // 11: aes.baremetal.v1.ListBareMetalInventoryResponse
-	(*QuoteBareMetalRequest)(nil),                // 12: aes.baremetal.v1.QuoteBareMetalRequest
-	(*QuoteBareMetalResponse)(nil),               // 13: aes.baremetal.v1.QuoteBareMetalResponse
-	(*CreateBareMetalInstanceRequest)(nil),       // 14: aes.baremetal.v1.CreateBareMetalInstanceRequest
-	(*CreateBareMetalInstanceResponse)(nil),      // 15: aes.baremetal.v1.CreateBareMetalInstanceResponse
-	(*GetBareMetalInstanceRequest)(nil),          // 16: aes.baremetal.v1.GetBareMetalInstanceRequest
-	(*GetBareMetalInstanceResponse)(nil),         // 17: aes.baremetal.v1.GetBareMetalInstanceResponse
-	(*ListBareMetalInstancesRequest)(nil),        // 18: aes.baremetal.v1.ListBareMetalInstancesRequest
-	(*ListBareMetalInstancesResponse)(nil),       // 19: aes.baremetal.v1.ListBareMetalInstancesResponse
-	(*ReleaseBareMetalInstanceRequest)(nil),      // 20: aes.baremetal.v1.ReleaseBareMetalInstanceRequest
-	(*ReleaseBareMetalInstanceResponse)(nil),     // 21: aes.baremetal.v1.ReleaseBareMetalInstanceResponse
-	(*RenewBareMetalNowRequest)(nil),             // 22: aes.baremetal.v1.RenewBareMetalNowRequest
-	(*RenewBareMetalNowResponse)(nil),            // 23: aes.baremetal.v1.RenewBareMetalNowResponse
-	(*SetBareMetalPowerRequest)(nil),             // 24: aes.baremetal.v1.SetBareMetalPowerRequest
-	(*SetBareMetalPowerResponse)(nil),            // 25: aes.baremetal.v1.SetBareMetalPowerResponse
-	(*ReinstallBareMetalRequest)(nil),            // 26: aes.baremetal.v1.ReinstallBareMetalRequest
-	(*ReinstallBareMetalResponse)(nil),           // 27: aes.baremetal.v1.ReinstallBareMetalResponse
-	(*GetBareMetalConsoleURLRequest)(nil),        // 28: aes.baremetal.v1.GetBareMetalConsoleURLRequest
-	(*GetBareMetalConsoleURLResponse)(nil),       // 29: aes.baremetal.v1.GetBareMetalConsoleURLResponse
-	(*EnterBareMetalRescueModeRequest)(nil),      // 30: aes.baremetal.v1.EnterBareMetalRescueModeRequest
-	(*EnterBareMetalRescueModeResponse)(nil),     // 31: aes.baremetal.v1.EnterBareMetalRescueModeResponse
-	(*ExitBareMetalRescueModeRequest)(nil),       // 32: aes.baremetal.v1.ExitBareMetalRescueModeRequest
-	(*ExitBareMetalRescueModeResponse)(nil),      // 33: aes.baremetal.v1.ExitBareMetalRescueModeResponse
-	(*CreateBareMetalISOUploadURLRequest)(nil),   // 34: aes.baremetal.v1.CreateBareMetalISOUploadURLRequest
-	(*CreateBareMetalISOUploadURLResponse)(nil),  // 35: aes.baremetal.v1.CreateBareMetalISOUploadURLResponse
-	(*ISOFile)(nil),                              // 36: aes.baremetal.v1.ISOFile
-	(*ListBareMetalISOsRequest)(nil),             // 37: aes.baremetal.v1.ListBareMetalISOsRequest
-	(*CreateBareMetalISOFromURLRequest)(nil),     // 38: aes.baremetal.v1.CreateBareMetalISOFromURLRequest
-	(*CreateBareMetalISOFromURLResponse)(nil),    // 39: aes.baremetal.v1.CreateBareMetalISOFromURLResponse
-	(*ListBareMetalISOsResponse)(nil),            // 40: aes.baremetal.v1.ListBareMetalISOsResponse
-	(*DeleteBareMetalISORequest)(nil),            // 41: aes.baremetal.v1.DeleteBareMetalISORequest
-	(*DeleteBareMetalISOResponse)(nil),           // 42: aes.baremetal.v1.DeleteBareMetalISOResponse
-	(*GetBareMetalVirtualMediaRequest)(nil),      // 43: aes.baremetal.v1.GetBareMetalVirtualMediaRequest
-	(*GetBareMetalVirtualMediaResponse)(nil),     // 44: aes.baremetal.v1.GetBareMetalVirtualMediaResponse
-	(*AttachBareMetalISORequest)(nil),            // 45: aes.baremetal.v1.AttachBareMetalISORequest
-	(*AttachBareMetalISOResponse)(nil),           // 46: aes.baremetal.v1.AttachBareMetalISOResponse
-	(*DetachBareMetalISORequest)(nil),            // 47: aes.baremetal.v1.DetachBareMetalISORequest
-	(*DetachBareMetalISOResponse)(nil),           // 48: aes.baremetal.v1.DetachBareMetalISOResponse
-	(*SetBareMetalBootDeviceRequest)(nil),        // 49: aes.baremetal.v1.SetBareMetalBootDeviceRequest
-	(*SetBareMetalBootDeviceResponse)(nil),       // 50: aes.baremetal.v1.SetBareMetalBootDeviceResponse
-	(*ListSanitizationCertificatesRequest)(nil),  // 51: aes.baremetal.v1.ListSanitizationCertificatesRequest
-	(*ListSanitizationCertificatesResponse)(nil), // 52: aes.baremetal.v1.ListSanitizationCertificatesResponse
-	(*SanitizationCertificate)(nil),              // 53: aes.baremetal.v1.SanitizationCertificate
-	nil,                                          // 54: aes.baremetal.v1.BareMetalInstance.LabelsEntry
-	nil,                                          // 55: aes.baremetal.v1.BareMetalInstance.AnnotationsEntry
-	nil,                                          // 56: aes.baremetal.v1.CreateBareMetalInstanceRequest.LabelsEntry
-	nil,                                          // 57: aes.baremetal.v1.CreateBareMetalInstanceRequest.AnnotationsEntry
-	(v1.BillingMode)(0),                          // 58: aes.compute.v1.BillingMode
-	(*BareMetalCommitmentSummary)(nil),           // 59: aes.baremetal.v1.BareMetalCommitmentSummary
-	(*BareMetalNetworkAttachment)(nil),           // 60: aes.baremetal.v1.BareMetalNetworkAttachment
-	(*v11.Operation)(nil),                        // 61: aes.ops.v1.Operation
+	(PaymentHoldCause)(0),                        // 0: aes.baremetal.v1.PaymentHoldCause
+	(BareMetalPowerAction)(0),                    // 1: aes.baremetal.v1.BareMetalPowerAction
+	(BareMetalFulfillment)(0),                    // 2: aes.baremetal.v1.BareMetalFulfillment
+	(BareMetalAvailability)(0),                   // 3: aes.baremetal.v1.BareMetalAvailability
+	(BareMetalBootDevice)(0),                     // 4: aes.baremetal.v1.BareMetalBootDevice
+	(*BareMetalInstance)(nil),                    // 5: aes.baremetal.v1.BareMetalInstance
+	(*BareMetalControls)(nil),                    // 6: aes.baremetal.v1.BareMetalControls
+	(*AvailableBareMetal)(nil),                   // 7: aes.baremetal.v1.AvailableBareMetal
+	(*ListAvailableBareMetalRequest)(nil),        // 8: aes.baremetal.v1.ListAvailableBareMetalRequest
+	(*ListAvailableBareMetalResponse)(nil),       // 9: aes.baremetal.v1.ListAvailableBareMetalResponse
+	(*BareMetalNode)(nil),                        // 10: aes.baremetal.v1.BareMetalNode
+	(*ListBareMetalInventoryRequest)(nil),        // 11: aes.baremetal.v1.ListBareMetalInventoryRequest
+	(*ListBareMetalInventoryResponse)(nil),       // 12: aes.baremetal.v1.ListBareMetalInventoryResponse
+	(*QuoteBareMetalRequest)(nil),                // 13: aes.baremetal.v1.QuoteBareMetalRequest
+	(*QuoteBareMetalResponse)(nil),               // 14: aes.baremetal.v1.QuoteBareMetalResponse
+	(*CreateBareMetalInstanceRequest)(nil),       // 15: aes.baremetal.v1.CreateBareMetalInstanceRequest
+	(*CreateBareMetalInstanceResponse)(nil),      // 16: aes.baremetal.v1.CreateBareMetalInstanceResponse
+	(*GetBareMetalInstanceRequest)(nil),          // 17: aes.baremetal.v1.GetBareMetalInstanceRequest
+	(*GetBareMetalInstanceResponse)(nil),         // 18: aes.baremetal.v1.GetBareMetalInstanceResponse
+	(*ListBareMetalInstancesRequest)(nil),        // 19: aes.baremetal.v1.ListBareMetalInstancesRequest
+	(*ListBareMetalInstancesResponse)(nil),       // 20: aes.baremetal.v1.ListBareMetalInstancesResponse
+	(*ReleaseBareMetalInstanceRequest)(nil),      // 21: aes.baremetal.v1.ReleaseBareMetalInstanceRequest
+	(*ReleaseBareMetalInstanceResponse)(nil),     // 22: aes.baremetal.v1.ReleaseBareMetalInstanceResponse
+	(*RenewBareMetalNowRequest)(nil),             // 23: aes.baremetal.v1.RenewBareMetalNowRequest
+	(*RenewBareMetalNowResponse)(nil),            // 24: aes.baremetal.v1.RenewBareMetalNowResponse
+	(*SetBareMetalPowerRequest)(nil),             // 25: aes.baremetal.v1.SetBareMetalPowerRequest
+	(*SetBareMetalPowerResponse)(nil),            // 26: aes.baremetal.v1.SetBareMetalPowerResponse
+	(*ReinstallBareMetalRequest)(nil),            // 27: aes.baremetal.v1.ReinstallBareMetalRequest
+	(*ReinstallBareMetalResponse)(nil),           // 28: aes.baremetal.v1.ReinstallBareMetalResponse
+	(*GetBareMetalConsoleURLRequest)(nil),        // 29: aes.baremetal.v1.GetBareMetalConsoleURLRequest
+	(*GetBareMetalConsoleURLResponse)(nil),       // 30: aes.baremetal.v1.GetBareMetalConsoleURLResponse
+	(*EnterBareMetalRescueModeRequest)(nil),      // 31: aes.baremetal.v1.EnterBareMetalRescueModeRequest
+	(*EnterBareMetalRescueModeResponse)(nil),     // 32: aes.baremetal.v1.EnterBareMetalRescueModeResponse
+	(*ExitBareMetalRescueModeRequest)(nil),       // 33: aes.baremetal.v1.ExitBareMetalRescueModeRequest
+	(*ExitBareMetalRescueModeResponse)(nil),      // 34: aes.baremetal.v1.ExitBareMetalRescueModeResponse
+	(*CreateBareMetalISOUploadURLRequest)(nil),   // 35: aes.baremetal.v1.CreateBareMetalISOUploadURLRequest
+	(*CreateBareMetalISOUploadURLResponse)(nil),  // 36: aes.baremetal.v1.CreateBareMetalISOUploadURLResponse
+	(*ISOFile)(nil),                              // 37: aes.baremetal.v1.ISOFile
+	(*ListBareMetalISOsRequest)(nil),             // 38: aes.baremetal.v1.ListBareMetalISOsRequest
+	(*CreateBareMetalISOFromURLRequest)(nil),     // 39: aes.baremetal.v1.CreateBareMetalISOFromURLRequest
+	(*CreateBareMetalISOFromURLResponse)(nil),    // 40: aes.baremetal.v1.CreateBareMetalISOFromURLResponse
+	(*ListBareMetalISOsResponse)(nil),            // 41: aes.baremetal.v1.ListBareMetalISOsResponse
+	(*DeleteBareMetalISORequest)(nil),            // 42: aes.baremetal.v1.DeleteBareMetalISORequest
+	(*DeleteBareMetalISOResponse)(nil),           // 43: aes.baremetal.v1.DeleteBareMetalISOResponse
+	(*GetBareMetalVirtualMediaRequest)(nil),      // 44: aes.baremetal.v1.GetBareMetalVirtualMediaRequest
+	(*GetBareMetalVirtualMediaResponse)(nil),     // 45: aes.baremetal.v1.GetBareMetalVirtualMediaResponse
+	(*AttachBareMetalISORequest)(nil),            // 46: aes.baremetal.v1.AttachBareMetalISORequest
+	(*AttachBareMetalISOResponse)(nil),           // 47: aes.baremetal.v1.AttachBareMetalISOResponse
+	(*DetachBareMetalISORequest)(nil),            // 48: aes.baremetal.v1.DetachBareMetalISORequest
+	(*DetachBareMetalISOResponse)(nil),           // 49: aes.baremetal.v1.DetachBareMetalISOResponse
+	(*SetBareMetalBootDeviceRequest)(nil),        // 50: aes.baremetal.v1.SetBareMetalBootDeviceRequest
+	(*SetBareMetalBootDeviceResponse)(nil),       // 51: aes.baremetal.v1.SetBareMetalBootDeviceResponse
+	(*ListSanitizationCertificatesRequest)(nil),  // 52: aes.baremetal.v1.ListSanitizationCertificatesRequest
+	(*ListSanitizationCertificatesResponse)(nil), // 53: aes.baremetal.v1.ListSanitizationCertificatesResponse
+	(*SanitizationCertificate)(nil),              // 54: aes.baremetal.v1.SanitizationCertificate
+	nil,                                          // 55: aes.baremetal.v1.BareMetalInstance.LabelsEntry
+	nil,                                          // 56: aes.baremetal.v1.BareMetalInstance.AnnotationsEntry
+	nil,                                          // 57: aes.baremetal.v1.CreateBareMetalInstanceRequest.LabelsEntry
+	nil,                                          // 58: aes.baremetal.v1.CreateBareMetalInstanceRequest.AnnotationsEntry
+	(v1.BillingMode)(0),                          // 59: aes.compute.v1.BillingMode
+	(*BareMetalCommitmentSummary)(nil),           // 60: aes.baremetal.v1.BareMetalCommitmentSummary
+	(*BareMetalNetworkAttachment)(nil),           // 61: aes.baremetal.v1.BareMetalNetworkAttachment
+	(*v11.Operation)(nil),                        // 62: aes.ops.v1.Operation
 }
 var file_aes_baremetal_v1_baremetal_proto_depIdxs = []int32{
-	54, // 0: aes.baremetal.v1.BareMetalInstance.labels:type_name -> aes.baremetal.v1.BareMetalInstance.LabelsEntry
-	55, // 1: aes.baremetal.v1.BareMetalInstance.annotations:type_name -> aes.baremetal.v1.BareMetalInstance.AnnotationsEntry
-	58, // 2: aes.baremetal.v1.BareMetalInstance.billing_mode:type_name -> aes.compute.v1.BillingMode
-	5,  // 3: aes.baremetal.v1.BareMetalInstance.controls:type_name -> aes.baremetal.v1.BareMetalControls
-	59, // 4: aes.baremetal.v1.BareMetalInstance.commitment:type_name -> aes.baremetal.v1.BareMetalCommitmentSummary
-	60, // 5: aes.baremetal.v1.BareMetalInstance.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
-	1,  // 6: aes.baremetal.v1.AvailableBareMetal.fulfillment:type_name -> aes.baremetal.v1.BareMetalFulfillment
-	6,  // 7: aes.baremetal.v1.ListAvailableBareMetalResponse.hosts:type_name -> aes.baremetal.v1.AvailableBareMetal
-	2,  // 8: aes.baremetal.v1.BareMetalNode.availability:type_name -> aes.baremetal.v1.BareMetalAvailability
-	1,  // 9: aes.baremetal.v1.BareMetalNode.fulfillment:type_name -> aes.baremetal.v1.BareMetalFulfillment
-	9,  // 10: aes.baremetal.v1.ListBareMetalInventoryResponse.nodes:type_name -> aes.baremetal.v1.BareMetalNode
-	58, // 11: aes.baremetal.v1.QuoteBareMetalRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
-	60, // 12: aes.baremetal.v1.QuoteBareMetalRequest.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
-	60, // 13: aes.baremetal.v1.QuoteBareMetalResponse.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
-	56, // 14: aes.baremetal.v1.CreateBareMetalInstanceRequest.labels:type_name -> aes.baremetal.v1.CreateBareMetalInstanceRequest.LabelsEntry
-	57, // 15: aes.baremetal.v1.CreateBareMetalInstanceRequest.annotations:type_name -> aes.baremetal.v1.CreateBareMetalInstanceRequest.AnnotationsEntry
-	58, // 16: aes.baremetal.v1.CreateBareMetalInstanceRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
-	60, // 17: aes.baremetal.v1.CreateBareMetalInstanceRequest.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
-	4,  // 18: aes.baremetal.v1.CreateBareMetalInstanceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 19: aes.baremetal.v1.GetBareMetalInstanceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 20: aes.baremetal.v1.ListBareMetalInstancesResponse.bare_metal_instances:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 21: aes.baremetal.v1.RenewBareMetalNowResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	0,  // 22: aes.baremetal.v1.SetBareMetalPowerRequest.action:type_name -> aes.baremetal.v1.BareMetalPowerAction
-	4,  // 23: aes.baremetal.v1.SetBareMetalPowerResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 24: aes.baremetal.v1.ReinstallBareMetalResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 25: aes.baremetal.v1.EnterBareMetalRescueModeResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 26: aes.baremetal.v1.ExitBareMetalRescueModeResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	61, // 27: aes.baremetal.v1.CreateBareMetalISOFromURLResponse.operation:type_name -> aes.ops.v1.Operation
-	36, // 28: aes.baremetal.v1.ListBareMetalISOsResponse.isos:type_name -> aes.baremetal.v1.ISOFile
-	4,  // 29: aes.baremetal.v1.AttachBareMetalISOResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	4,  // 30: aes.baremetal.v1.DetachBareMetalISOResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	3,  // 31: aes.baremetal.v1.SetBareMetalBootDeviceRequest.device:type_name -> aes.baremetal.v1.BareMetalBootDevice
-	4,  // 32: aes.baremetal.v1.SetBareMetalBootDeviceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
-	53, // 33: aes.baremetal.v1.ListSanitizationCertificatesResponse.certificates:type_name -> aes.baremetal.v1.SanitizationCertificate
-	51, // 34: aes.baremetal.v1.BareMetalService.ListSanitizationCertificates:input_type -> aes.baremetal.v1.ListSanitizationCertificatesRequest
-	7,  // 35: aes.baremetal.v1.BareMetalService.ListAvailableBareMetal:input_type -> aes.baremetal.v1.ListAvailableBareMetalRequest
-	10, // 36: aes.baremetal.v1.BareMetalService.ListBareMetalInventory:input_type -> aes.baremetal.v1.ListBareMetalInventoryRequest
-	12, // 37: aes.baremetal.v1.BareMetalService.QuoteBareMetal:input_type -> aes.baremetal.v1.QuoteBareMetalRequest
-	14, // 38: aes.baremetal.v1.BareMetalService.CreateBareMetalInstance:input_type -> aes.baremetal.v1.CreateBareMetalInstanceRequest
-	16, // 39: aes.baremetal.v1.BareMetalService.GetBareMetalInstance:input_type -> aes.baremetal.v1.GetBareMetalInstanceRequest
-	18, // 40: aes.baremetal.v1.BareMetalService.ListBareMetalInstances:input_type -> aes.baremetal.v1.ListBareMetalInstancesRequest
-	20, // 41: aes.baremetal.v1.BareMetalService.ReleaseBareMetalInstance:input_type -> aes.baremetal.v1.ReleaseBareMetalInstanceRequest
-	22, // 42: aes.baremetal.v1.BareMetalService.RenewBareMetalNow:input_type -> aes.baremetal.v1.RenewBareMetalNowRequest
-	24, // 43: aes.baremetal.v1.BareMetalService.SetBareMetalPower:input_type -> aes.baremetal.v1.SetBareMetalPowerRequest
-	26, // 44: aes.baremetal.v1.BareMetalService.ReinstallBareMetal:input_type -> aes.baremetal.v1.ReinstallBareMetalRequest
-	28, // 45: aes.baremetal.v1.BareMetalService.GetBareMetalConsoleURL:input_type -> aes.baremetal.v1.GetBareMetalConsoleURLRequest
-	30, // 46: aes.baremetal.v1.BareMetalService.EnterBareMetalRescueMode:input_type -> aes.baremetal.v1.EnterBareMetalRescueModeRequest
-	32, // 47: aes.baremetal.v1.BareMetalService.ExitBareMetalRescueMode:input_type -> aes.baremetal.v1.ExitBareMetalRescueModeRequest
-	34, // 48: aes.baremetal.v1.BareMetalService.CreateBareMetalISOUploadURL:input_type -> aes.baremetal.v1.CreateBareMetalISOUploadURLRequest
-	37, // 49: aes.baremetal.v1.BareMetalService.ListBareMetalISOs:input_type -> aes.baremetal.v1.ListBareMetalISOsRequest
-	38, // 50: aes.baremetal.v1.BareMetalService.CreateBareMetalISOFromURL:input_type -> aes.baremetal.v1.CreateBareMetalISOFromURLRequest
-	41, // 51: aes.baremetal.v1.BareMetalService.DeleteBareMetalISO:input_type -> aes.baremetal.v1.DeleteBareMetalISORequest
-	45, // 52: aes.baremetal.v1.BareMetalService.AttachBareMetalISO:input_type -> aes.baremetal.v1.AttachBareMetalISORequest
-	43, // 53: aes.baremetal.v1.BareMetalService.GetBareMetalVirtualMedia:input_type -> aes.baremetal.v1.GetBareMetalVirtualMediaRequest
-	47, // 54: aes.baremetal.v1.BareMetalService.DetachBareMetalISO:input_type -> aes.baremetal.v1.DetachBareMetalISORequest
-	49, // 55: aes.baremetal.v1.BareMetalService.SetBareMetalBootDevice:input_type -> aes.baremetal.v1.SetBareMetalBootDeviceRequest
-	52, // 56: aes.baremetal.v1.BareMetalService.ListSanitizationCertificates:output_type -> aes.baremetal.v1.ListSanitizationCertificatesResponse
-	8,  // 57: aes.baremetal.v1.BareMetalService.ListAvailableBareMetal:output_type -> aes.baremetal.v1.ListAvailableBareMetalResponse
-	11, // 58: aes.baremetal.v1.BareMetalService.ListBareMetalInventory:output_type -> aes.baremetal.v1.ListBareMetalInventoryResponse
-	13, // 59: aes.baremetal.v1.BareMetalService.QuoteBareMetal:output_type -> aes.baremetal.v1.QuoteBareMetalResponse
-	15, // 60: aes.baremetal.v1.BareMetalService.CreateBareMetalInstance:output_type -> aes.baremetal.v1.CreateBareMetalInstanceResponse
-	17, // 61: aes.baremetal.v1.BareMetalService.GetBareMetalInstance:output_type -> aes.baremetal.v1.GetBareMetalInstanceResponse
-	19, // 62: aes.baremetal.v1.BareMetalService.ListBareMetalInstances:output_type -> aes.baremetal.v1.ListBareMetalInstancesResponse
-	21, // 63: aes.baremetal.v1.BareMetalService.ReleaseBareMetalInstance:output_type -> aes.baremetal.v1.ReleaseBareMetalInstanceResponse
-	23, // 64: aes.baremetal.v1.BareMetalService.RenewBareMetalNow:output_type -> aes.baremetal.v1.RenewBareMetalNowResponse
-	25, // 65: aes.baremetal.v1.BareMetalService.SetBareMetalPower:output_type -> aes.baremetal.v1.SetBareMetalPowerResponse
-	27, // 66: aes.baremetal.v1.BareMetalService.ReinstallBareMetal:output_type -> aes.baremetal.v1.ReinstallBareMetalResponse
-	29, // 67: aes.baremetal.v1.BareMetalService.GetBareMetalConsoleURL:output_type -> aes.baremetal.v1.GetBareMetalConsoleURLResponse
-	31, // 68: aes.baremetal.v1.BareMetalService.EnterBareMetalRescueMode:output_type -> aes.baremetal.v1.EnterBareMetalRescueModeResponse
-	33, // 69: aes.baremetal.v1.BareMetalService.ExitBareMetalRescueMode:output_type -> aes.baremetal.v1.ExitBareMetalRescueModeResponse
-	35, // 70: aes.baremetal.v1.BareMetalService.CreateBareMetalISOUploadURL:output_type -> aes.baremetal.v1.CreateBareMetalISOUploadURLResponse
-	40, // 71: aes.baremetal.v1.BareMetalService.ListBareMetalISOs:output_type -> aes.baremetal.v1.ListBareMetalISOsResponse
-	39, // 72: aes.baremetal.v1.BareMetalService.CreateBareMetalISOFromURL:output_type -> aes.baremetal.v1.CreateBareMetalISOFromURLResponse
-	42, // 73: aes.baremetal.v1.BareMetalService.DeleteBareMetalISO:output_type -> aes.baremetal.v1.DeleteBareMetalISOResponse
-	46, // 74: aes.baremetal.v1.BareMetalService.AttachBareMetalISO:output_type -> aes.baremetal.v1.AttachBareMetalISOResponse
-	44, // 75: aes.baremetal.v1.BareMetalService.GetBareMetalVirtualMedia:output_type -> aes.baremetal.v1.GetBareMetalVirtualMediaResponse
-	48, // 76: aes.baremetal.v1.BareMetalService.DetachBareMetalISO:output_type -> aes.baremetal.v1.DetachBareMetalISOResponse
-	50, // 77: aes.baremetal.v1.BareMetalService.SetBareMetalBootDevice:output_type -> aes.baremetal.v1.SetBareMetalBootDeviceResponse
-	56, // [56:78] is the sub-list for method output_type
-	34, // [34:56] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	55, // 0: aes.baremetal.v1.BareMetalInstance.labels:type_name -> aes.baremetal.v1.BareMetalInstance.LabelsEntry
+	56, // 1: aes.baremetal.v1.BareMetalInstance.annotations:type_name -> aes.baremetal.v1.BareMetalInstance.AnnotationsEntry
+	59, // 2: aes.baremetal.v1.BareMetalInstance.billing_mode:type_name -> aes.compute.v1.BillingMode
+	6,  // 3: aes.baremetal.v1.BareMetalInstance.controls:type_name -> aes.baremetal.v1.BareMetalControls
+	60, // 4: aes.baremetal.v1.BareMetalInstance.commitment:type_name -> aes.baremetal.v1.BareMetalCommitmentSummary
+	61, // 5: aes.baremetal.v1.BareMetalInstance.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	0,  // 6: aes.baremetal.v1.BareMetalInstance.payment_hold_cause:type_name -> aes.baremetal.v1.PaymentHoldCause
+	2,  // 7: aes.baremetal.v1.AvailableBareMetal.fulfillment:type_name -> aes.baremetal.v1.BareMetalFulfillment
+	7,  // 8: aes.baremetal.v1.ListAvailableBareMetalResponse.hosts:type_name -> aes.baremetal.v1.AvailableBareMetal
+	3,  // 9: aes.baremetal.v1.BareMetalNode.availability:type_name -> aes.baremetal.v1.BareMetalAvailability
+	2,  // 10: aes.baremetal.v1.BareMetalNode.fulfillment:type_name -> aes.baremetal.v1.BareMetalFulfillment
+	10, // 11: aes.baremetal.v1.ListBareMetalInventoryResponse.nodes:type_name -> aes.baremetal.v1.BareMetalNode
+	59, // 12: aes.baremetal.v1.QuoteBareMetalRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
+	61, // 13: aes.baremetal.v1.QuoteBareMetalRequest.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	61, // 14: aes.baremetal.v1.QuoteBareMetalResponse.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	57, // 15: aes.baremetal.v1.CreateBareMetalInstanceRequest.labels:type_name -> aes.baremetal.v1.CreateBareMetalInstanceRequest.LabelsEntry
+	58, // 16: aes.baremetal.v1.CreateBareMetalInstanceRequest.annotations:type_name -> aes.baremetal.v1.CreateBareMetalInstanceRequest.AnnotationsEntry
+	59, // 17: aes.baremetal.v1.CreateBareMetalInstanceRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
+	61, // 18: aes.baremetal.v1.CreateBareMetalInstanceRequest.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	5,  // 19: aes.baremetal.v1.CreateBareMetalInstanceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	5,  // 20: aes.baremetal.v1.GetBareMetalInstanceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	5,  // 21: aes.baremetal.v1.ListBareMetalInstancesResponse.bare_metal_instances:type_name -> aes.baremetal.v1.BareMetalInstance
+	5,  // 22: aes.baremetal.v1.RenewBareMetalNowResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	1,  // 23: aes.baremetal.v1.SetBareMetalPowerRequest.action:type_name -> aes.baremetal.v1.BareMetalPowerAction
+	5,  // 24: aes.baremetal.v1.SetBareMetalPowerResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	5,  // 25: aes.baremetal.v1.ReinstallBareMetalResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	5,  // 26: aes.baremetal.v1.EnterBareMetalRescueModeResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	5,  // 27: aes.baremetal.v1.ExitBareMetalRescueModeResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	62, // 28: aes.baremetal.v1.CreateBareMetalISOFromURLResponse.operation:type_name -> aes.ops.v1.Operation
+	37, // 29: aes.baremetal.v1.ListBareMetalISOsResponse.isos:type_name -> aes.baremetal.v1.ISOFile
+	5,  // 30: aes.baremetal.v1.AttachBareMetalISOResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	5,  // 31: aes.baremetal.v1.DetachBareMetalISOResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	4,  // 32: aes.baremetal.v1.SetBareMetalBootDeviceRequest.device:type_name -> aes.baremetal.v1.BareMetalBootDevice
+	5,  // 33: aes.baremetal.v1.SetBareMetalBootDeviceResponse.instance:type_name -> aes.baremetal.v1.BareMetalInstance
+	54, // 34: aes.baremetal.v1.ListSanitizationCertificatesResponse.certificates:type_name -> aes.baremetal.v1.SanitizationCertificate
+	52, // 35: aes.baremetal.v1.BareMetalService.ListSanitizationCertificates:input_type -> aes.baremetal.v1.ListSanitizationCertificatesRequest
+	8,  // 36: aes.baremetal.v1.BareMetalService.ListAvailableBareMetal:input_type -> aes.baremetal.v1.ListAvailableBareMetalRequest
+	11, // 37: aes.baremetal.v1.BareMetalService.ListBareMetalInventory:input_type -> aes.baremetal.v1.ListBareMetalInventoryRequest
+	13, // 38: aes.baremetal.v1.BareMetalService.QuoteBareMetal:input_type -> aes.baremetal.v1.QuoteBareMetalRequest
+	15, // 39: aes.baremetal.v1.BareMetalService.CreateBareMetalInstance:input_type -> aes.baremetal.v1.CreateBareMetalInstanceRequest
+	17, // 40: aes.baremetal.v1.BareMetalService.GetBareMetalInstance:input_type -> aes.baremetal.v1.GetBareMetalInstanceRequest
+	19, // 41: aes.baremetal.v1.BareMetalService.ListBareMetalInstances:input_type -> aes.baremetal.v1.ListBareMetalInstancesRequest
+	21, // 42: aes.baremetal.v1.BareMetalService.ReleaseBareMetalInstance:input_type -> aes.baremetal.v1.ReleaseBareMetalInstanceRequest
+	23, // 43: aes.baremetal.v1.BareMetalService.RenewBareMetalNow:input_type -> aes.baremetal.v1.RenewBareMetalNowRequest
+	25, // 44: aes.baremetal.v1.BareMetalService.SetBareMetalPower:input_type -> aes.baremetal.v1.SetBareMetalPowerRequest
+	27, // 45: aes.baremetal.v1.BareMetalService.ReinstallBareMetal:input_type -> aes.baremetal.v1.ReinstallBareMetalRequest
+	29, // 46: aes.baremetal.v1.BareMetalService.GetBareMetalConsoleURL:input_type -> aes.baremetal.v1.GetBareMetalConsoleURLRequest
+	31, // 47: aes.baremetal.v1.BareMetalService.EnterBareMetalRescueMode:input_type -> aes.baremetal.v1.EnterBareMetalRescueModeRequest
+	33, // 48: aes.baremetal.v1.BareMetalService.ExitBareMetalRescueMode:input_type -> aes.baremetal.v1.ExitBareMetalRescueModeRequest
+	35, // 49: aes.baremetal.v1.BareMetalService.CreateBareMetalISOUploadURL:input_type -> aes.baremetal.v1.CreateBareMetalISOUploadURLRequest
+	38, // 50: aes.baremetal.v1.BareMetalService.ListBareMetalISOs:input_type -> aes.baremetal.v1.ListBareMetalISOsRequest
+	39, // 51: aes.baremetal.v1.BareMetalService.CreateBareMetalISOFromURL:input_type -> aes.baremetal.v1.CreateBareMetalISOFromURLRequest
+	42, // 52: aes.baremetal.v1.BareMetalService.DeleteBareMetalISO:input_type -> aes.baremetal.v1.DeleteBareMetalISORequest
+	46, // 53: aes.baremetal.v1.BareMetalService.AttachBareMetalISO:input_type -> aes.baremetal.v1.AttachBareMetalISORequest
+	44, // 54: aes.baremetal.v1.BareMetalService.GetBareMetalVirtualMedia:input_type -> aes.baremetal.v1.GetBareMetalVirtualMediaRequest
+	48, // 55: aes.baremetal.v1.BareMetalService.DetachBareMetalISO:input_type -> aes.baremetal.v1.DetachBareMetalISORequest
+	50, // 56: aes.baremetal.v1.BareMetalService.SetBareMetalBootDevice:input_type -> aes.baremetal.v1.SetBareMetalBootDeviceRequest
+	53, // 57: aes.baremetal.v1.BareMetalService.ListSanitizationCertificates:output_type -> aes.baremetal.v1.ListSanitizationCertificatesResponse
+	9,  // 58: aes.baremetal.v1.BareMetalService.ListAvailableBareMetal:output_type -> aes.baremetal.v1.ListAvailableBareMetalResponse
+	12, // 59: aes.baremetal.v1.BareMetalService.ListBareMetalInventory:output_type -> aes.baremetal.v1.ListBareMetalInventoryResponse
+	14, // 60: aes.baremetal.v1.BareMetalService.QuoteBareMetal:output_type -> aes.baremetal.v1.QuoteBareMetalResponse
+	16, // 61: aes.baremetal.v1.BareMetalService.CreateBareMetalInstance:output_type -> aes.baremetal.v1.CreateBareMetalInstanceResponse
+	18, // 62: aes.baremetal.v1.BareMetalService.GetBareMetalInstance:output_type -> aes.baremetal.v1.GetBareMetalInstanceResponse
+	20, // 63: aes.baremetal.v1.BareMetalService.ListBareMetalInstances:output_type -> aes.baremetal.v1.ListBareMetalInstancesResponse
+	22, // 64: aes.baremetal.v1.BareMetalService.ReleaseBareMetalInstance:output_type -> aes.baremetal.v1.ReleaseBareMetalInstanceResponse
+	24, // 65: aes.baremetal.v1.BareMetalService.RenewBareMetalNow:output_type -> aes.baremetal.v1.RenewBareMetalNowResponse
+	26, // 66: aes.baremetal.v1.BareMetalService.SetBareMetalPower:output_type -> aes.baremetal.v1.SetBareMetalPowerResponse
+	28, // 67: aes.baremetal.v1.BareMetalService.ReinstallBareMetal:output_type -> aes.baremetal.v1.ReinstallBareMetalResponse
+	30, // 68: aes.baremetal.v1.BareMetalService.GetBareMetalConsoleURL:output_type -> aes.baremetal.v1.GetBareMetalConsoleURLResponse
+	32, // 69: aes.baremetal.v1.BareMetalService.EnterBareMetalRescueMode:output_type -> aes.baremetal.v1.EnterBareMetalRescueModeResponse
+	34, // 70: aes.baremetal.v1.BareMetalService.ExitBareMetalRescueMode:output_type -> aes.baremetal.v1.ExitBareMetalRescueModeResponse
+	36, // 71: aes.baremetal.v1.BareMetalService.CreateBareMetalISOUploadURL:output_type -> aes.baremetal.v1.CreateBareMetalISOUploadURLResponse
+	41, // 72: aes.baremetal.v1.BareMetalService.ListBareMetalISOs:output_type -> aes.baremetal.v1.ListBareMetalISOsResponse
+	40, // 73: aes.baremetal.v1.BareMetalService.CreateBareMetalISOFromURL:output_type -> aes.baremetal.v1.CreateBareMetalISOFromURLResponse
+	43, // 74: aes.baremetal.v1.BareMetalService.DeleteBareMetalISO:output_type -> aes.baremetal.v1.DeleteBareMetalISOResponse
+	47, // 75: aes.baremetal.v1.BareMetalService.AttachBareMetalISO:output_type -> aes.baremetal.v1.AttachBareMetalISOResponse
+	45, // 76: aes.baremetal.v1.BareMetalService.GetBareMetalVirtualMedia:output_type -> aes.baremetal.v1.GetBareMetalVirtualMediaResponse
+	49, // 77: aes.baremetal.v1.BareMetalService.DetachBareMetalISO:output_type -> aes.baremetal.v1.DetachBareMetalISOResponse
+	51, // 78: aes.baremetal.v1.BareMetalService.SetBareMetalBootDevice:output_type -> aes.baremetal.v1.SetBareMetalBootDeviceResponse
+	57, // [57:79] is the sub-list for method output_type
+	35, // [35:57] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_aes_baremetal_v1_baremetal_proto_init() }
@@ -4348,7 +4468,7 @@ func file_aes_baremetal_v1_baremetal_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_baremetal_v1_baremetal_proto_rawDesc), len(file_aes_baremetal_v1_baremetal_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,

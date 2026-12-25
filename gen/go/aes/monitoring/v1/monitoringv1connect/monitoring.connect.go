@@ -64,6 +64,8 @@ const (
 
 // MonitoringServiceClient is a client for the aes.monitoring.v1.MonitoringService service.
 type MonitoringServiceClient interface {
+	// Daily network traffic of a project's servers, for a period of up to 32 days. Measurements are
+	// kept for 40 days: an older day is left out, as is a day with no measurements.
 	GetProjectTrafficAnalytics(context.Context, *connect.Request[v1.GetProjectTrafficAnalyticsRequest]) (*connect.Response[v1.GetProjectTrafficAnalyticsResponse], error)
 	// Explicitly authorizes installation of the platform-approved collector only.
 	InstallGuestCollector(context.Context, *connect.Request[v1.InstallGuestCollectorRequest]) (*connect.Response[v1.InstallGuestCollectorResponse], error)
@@ -205,6 +207,8 @@ func (c *monitoringServiceClient) SetEnhancedMonitoringPaused(ctx context.Contex
 
 // MonitoringServiceHandler is an implementation of the aes.monitoring.v1.MonitoringService service.
 type MonitoringServiceHandler interface {
+	// Daily network traffic of a project's servers, for a period of up to 32 days. Measurements are
+	// kept for 40 days: an older day is left out, as is a day with no measurements.
 	GetProjectTrafficAnalytics(context.Context, *connect.Request[v1.GetProjectTrafficAnalyticsRequest]) (*connect.Response[v1.GetProjectTrafficAnalyticsResponse], error)
 	// Explicitly authorizes installation of the platform-approved collector only.
 	InstallGuestCollector(context.Context, *connect.Request[v1.InstallGuestCollectorRequest]) (*connect.Response[v1.InstallGuestCollectorResponse], error)

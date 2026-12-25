@@ -819,6 +819,58 @@ func (RenewalPolicy) EnumDescriptor() ([]byte, []int) {
 	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{12}
 }
 
+// Where a contract's monthly periods start.
+type BillingPeriodBasis int32
+
+const (
+	BillingPeriodBasis_BILLING_PERIOD_BASIS_UNSPECIFIED BillingPeriodBasis = 0
+	// The 1st of each month; the first and last months are charged by the day.
+	BillingPeriodBasis_BILLING_PERIOD_BASIS_CALENDAR BillingPeriodBasis = 1
+	// The commencement date's day of each month; every month costs the same.
+	BillingPeriodBasis_BILLING_PERIOD_BASIS_ANNIVERSARY BillingPeriodBasis = 2
+)
+
+// Enum value maps for BillingPeriodBasis.
+var (
+	BillingPeriodBasis_name = map[int32]string{
+		0: "BILLING_PERIOD_BASIS_UNSPECIFIED",
+		1: "BILLING_PERIOD_BASIS_CALENDAR",
+		2: "BILLING_PERIOD_BASIS_ANNIVERSARY",
+	}
+	BillingPeriodBasis_value = map[string]int32{
+		"BILLING_PERIOD_BASIS_UNSPECIFIED": 0,
+		"BILLING_PERIOD_BASIS_CALENDAR":    1,
+		"BILLING_PERIOD_BASIS_ANNIVERSARY": 2,
+	}
+)
+
+func (x BillingPeriodBasis) Enum() *BillingPeriodBasis {
+	p := new(BillingPeriodBasis)
+	*p = x
+	return p
+}
+
+func (x BillingPeriodBasis) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BillingPeriodBasis) Descriptor() protoreflect.EnumDescriptor {
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[13].Descriptor()
+}
+
+func (BillingPeriodBasis) Type() protoreflect.EnumType {
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[13]
+}
+
+func (x BillingPeriodBasis) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BillingPeriodBasis.Descriptor instead.
+func (BillingPeriodBasis) EnumDescriptor() ([]byte, []int) {
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{13}
+}
+
 // How a contract ends.
 type EndKind int32
 
@@ -865,11 +917,11 @@ func (x EndKind) String() string {
 }
 
 func (EndKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[13].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[14].Descriptor()
 }
 
 func (EndKind) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[13]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[14]
 }
 
 func (x EndKind) Number() protoreflect.EnumNumber {
@@ -878,7 +930,7 @@ func (x EndKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EndKind.Descriptor instead.
 func (EndKind) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{13}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{14}
 }
 
 // The kind of one entry of a contract's payment schedule.
@@ -896,7 +948,8 @@ const (
 	ScheduleLineKind_SCHEDULE_LINE_KIND_EARLY_TERMINATION ScheduleLineKind = 4
 	// Prepayment returned to the wallet.
 	ScheduleLineKind_SCHEDULE_LINE_KIND_PREPAYMENT_REFUND ScheduleLineKind = 5
-	// A credit for a problem with the server, returned to the wallet.
+	// A credit for a problem with the server or a wrong charge: taken off the contract's unpaid
+	// invoice first, the rest returned to the wallet.
 	ScheduleLineKind_SCHEDULE_LINE_KIND_SERVICE_CREDIT ScheduleLineKind = 6
 	// Prepayment not yet applied, set against what an early end leaves owed.
 	ScheduleLineKind_SCHEDULE_LINE_KIND_PREPAYMENT_RELEASE ScheduleLineKind = 7
@@ -937,11 +990,11 @@ func (x ScheduleLineKind) String() string {
 }
 
 func (ScheduleLineKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[14].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[15].Descriptor()
 }
 
 func (ScheduleLineKind) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[14]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[15]
 }
 
 func (x ScheduleLineKind) Number() protoreflect.EnumNumber {
@@ -950,7 +1003,7 @@ func (x ScheduleLineKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ScheduleLineKind.Descriptor instead.
 func (ScheduleLineKind) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{14}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{15}
 }
 
 type ScheduleLineState int32
@@ -998,11 +1051,11 @@ func (x ScheduleLineState) String() string {
 }
 
 func (ScheduleLineState) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[15].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[16].Descriptor()
 }
 
 func (ScheduleLineState) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[15]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[16]
 }
 
 func (x ScheduleLineState) Number() protoreflect.EnumNumber {
@@ -1011,7 +1064,7 @@ func (x ScheduleLineState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ScheduleLineState.Descriptor instead.
 func (ScheduleLineState) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{15}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{16}
 }
 
 // The result of the tests Metalhost ran on a server before handing it over.
@@ -1055,11 +1108,11 @@ func (x BurnInResult) String() string {
 }
 
 func (BurnInResult) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[16].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[17].Descriptor()
 }
 
 func (BurnInResult) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[16]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[17]
 }
 
 func (x BurnInResult) Number() protoreflect.EnumNumber {
@@ -1068,7 +1121,7 @@ func (x BurnInResult) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BurnInResult.Descriptor instead.
 func (BurnInResult) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{16}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{17}
 }
 
 // Why the contract started on its commencement date.
@@ -1123,11 +1176,11 @@ func (x CommencementReason) String() string {
 }
 
 func (CommencementReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[17].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[18].Descriptor()
 }
 
 func (CommencementReason) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[17]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[18]
 }
 
 func (x CommencementReason) Number() protoreflect.EnumNumber {
@@ -1136,7 +1189,7 @@ func (x CommencementReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CommencementReason.Descriptor instead.
 func (CommencementReason) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{17}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{18}
 }
 
 type HandoverProblemCategory int32
@@ -1179,11 +1232,11 @@ func (x HandoverProblemCategory) String() string {
 }
 
 func (HandoverProblemCategory) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[18].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[19].Descriptor()
 }
 
 func (HandoverProblemCategory) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[18]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[19]
 }
 
 func (x HandoverProblemCategory) Number() protoreflect.EnumNumber {
@@ -1192,7 +1245,7 @@ func (x HandoverProblemCategory) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use HandoverProblemCategory.Descriptor instead.
 func (HandoverProblemCategory) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{18}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{19}
 }
 
 type HandoverProblemResolution int32
@@ -1233,11 +1286,11 @@ func (x HandoverProblemResolution) String() string {
 }
 
 func (HandoverProblemResolution) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[19].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[20].Descriptor()
 }
 
 func (HandoverProblemResolution) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[19]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[20]
 }
 
 func (x HandoverProblemResolution) Number() protoreflect.EnumNumber {
@@ -1246,7 +1299,7 @@ func (x HandoverProblemResolution) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use HandoverProblemResolution.Descriptor instead.
 func (HandoverProblemResolution) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{19}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{20}
 }
 
 type BareMetalQuoteState int32
@@ -1292,11 +1345,11 @@ func (x BareMetalQuoteState) String() string {
 }
 
 func (BareMetalQuoteState) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[20].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[21].Descriptor()
 }
 
 func (BareMetalQuoteState) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[20]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[21]
 }
 
 func (x BareMetalQuoteState) Number() protoreflect.EnumNumber {
@@ -1305,7 +1358,7 @@ func (x BareMetalQuoteState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BareMetalQuoteState.Descriptor instead.
 func (BareMetalQuoteState) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{20}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{21}
 }
 
 // How the choices of one group of a configurable server are picked.
@@ -1344,11 +1397,11 @@ func (x BuildGroupKind) String() string {
 }
 
 func (BuildGroupKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[21].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[22].Descriptor()
 }
 
 func (BuildGroupKind) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[21]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[22]
 }
 
 func (x BuildGroupKind) Number() protoreflect.EnumNumber {
@@ -1357,7 +1410,7 @@ func (x BuildGroupKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BuildGroupKind.Descriptor instead.
 func (BuildGroupKind) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{21}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{22}
 }
 
 // What a group of choices is, so a build can be described in the same words as a fixed configuration.
@@ -1400,11 +1453,11 @@ func (x BuildGroupRole) String() string {
 }
 
 func (BuildGroupRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[22].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[23].Descriptor()
 }
 
 func (BuildGroupRole) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[22]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[23]
 }
 
 func (x BuildGroupRole) Number() protoreflect.EnumNumber {
@@ -1413,7 +1466,60 @@ func (x BuildGroupRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BuildGroupRole.Descriptor instead.
 func (BuildGroupRole) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{22}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{23}
+}
+
+// Whether Metalhost can open a remote console (screen and keyboard) on a server's hardware.
+type RemoteConsole int32
+
+const (
+	// Not said. Show nothing about it.
+	RemoteConsole_REMOTE_CONSOLE_UNSPECIFIED RemoteConsole = 0
+	RemoteConsole_REMOTE_CONSOLE_AVAILABLE   RemoteConsole = 1
+	// The hardware has none Metalhost can open. A customer who locks themselves out can only
+	// reinstall the server, which erases it: say so before it is ordered.
+	RemoteConsole_REMOTE_CONSOLE_NONE RemoteConsole = 2
+)
+
+// Enum value maps for RemoteConsole.
+var (
+	RemoteConsole_name = map[int32]string{
+		0: "REMOTE_CONSOLE_UNSPECIFIED",
+		1: "REMOTE_CONSOLE_AVAILABLE",
+		2: "REMOTE_CONSOLE_NONE",
+	}
+	RemoteConsole_value = map[string]int32{
+		"REMOTE_CONSOLE_UNSPECIFIED": 0,
+		"REMOTE_CONSOLE_AVAILABLE":   1,
+		"REMOTE_CONSOLE_NONE":        2,
+	}
+)
+
+func (x RemoteConsole) Enum() *RemoteConsole {
+	p := new(RemoteConsole)
+	*p = x
+	return p
+}
+
+func (x RemoteConsole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RemoteConsole) Descriptor() protoreflect.EnumDescriptor {
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[24].Descriptor()
+}
+
+func (RemoteConsole) Type() protoreflect.EnumType {
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[24]
+}
+
+func (x RemoteConsole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RemoteConsole.Descriptor instead.
+func (RemoteConsole) EnumDescriptor() ([]byte, []int) {
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{24}
 }
 
 // The zero value preserves the original public-only service. Only an
@@ -1454,11 +1560,11 @@ func (x BareMetalNetworkMode) String() string {
 }
 
 func (BareMetalNetworkMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_aes_baremetal_v1_sales_types_proto_enumTypes[23].Descriptor()
+	return file_aes_baremetal_v1_sales_types_proto_enumTypes[25].Descriptor()
 }
 
 func (BareMetalNetworkMode) Type() protoreflect.EnumType {
-	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[23]
+	return &file_aes_baremetal_v1_sales_types_proto_enumTypes[25]
 }
 
 func (x BareMetalNetworkMode) Number() protoreflect.EnumNumber {
@@ -1467,7 +1573,7 @@ func (x BareMetalNetworkMode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BareMetalNetworkMode.Descriptor instead.
 func (BareMetalNetworkMode) EnumDescriptor() ([]byte, []int) {
-	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{23}
+	return file_aes_baremetal_v1_sales_types_proto_rawDescGZIP(), []int{25}
 }
 
 // One choice of a configured server, as sent when pricing, quoting or ordering it.
@@ -2244,7 +2350,8 @@ type BareMetalBuildQuote struct {
 	Price            *BareMetalPriceBreakdown `protobuf:"bytes,9,opt,name=price,proto3" json:"price,omitempty"`
 	CreatedAtUnix    int64                    `protobuf:"varint,10,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
 	ValidUntilUnix   int64                    `protobuf:"varint,11,opt,name=valid_until_unix,json=validUntilUnix,proto3" json:"valid_until_unix,omitempty"`
-	// The order placed with this quote, once there is one.
+	// The order placed with this quote. Empty again when that order expired, was declined or was
+	// cancelled before it was confirmed: the quote can then be ordered again until valid_until_unix.
 	OrderName string `protobuf:"bytes,12,opt,name=order_name,json=orderName,proto3" json:"order_name,omitempty"`
 	CreatedBy string `protobuf:"bytes,13,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// Display reference, for example QUO-2026-000123. Use name to address the saved quote.
@@ -2621,7 +2728,8 @@ type BareMetalSku struct {
 	DatacenterDisplayName string `protobuf:"bytes,15,opt,name=datacenter_display_name,json=datacenterDisplayName,proto3" json:"datacenter_display_name,omitempty"`
 	// The server is built to order from parts the customer chooses: read its choices and prices with
 	// GetBareMetalConfigurator. The summary fields above then describe the default build.
-	Configurable  bool `protobuf:"varint,16,opt,name=configurable,proto3" json:"configurable,omitempty"`
+	Configurable  bool          `protobuf:"varint,16,opt,name=configurable,proto3" json:"configurable,omitempty"`
+	RemoteConsole RemoteConsole `protobuf:"varint,17,opt,name=remote_console,json=remoteConsole,proto3,enum=aes.baremetal.v1.RemoteConsole" json:"remote_console,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2768,11 +2876,21 @@ func (x *BareMetalSku) GetConfigurable() bool {
 	return false
 }
 
+func (x *BareMetalSku) GetRemoteConsole() RemoteConsole {
+	if x != nil {
+		return x.RemoteConsole
+	}
+	return RemoteConsole_REMOTE_CONSOLE_UNSPECIFIED
+}
+
 // How one ordered server is set up, as sent when ordering or accepting a quote.
 type BareMetalServerConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// bare-metal-instances/{slug}. Must not have been used before.
-	Name           string   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The id of an image from CatalogService.ListImages, or "none" for a server without an operating
+	// system. Empty: the first image, unless custom_image_url is set. An id the catalog does not have
+	// is refused.
 	OsImage        string   `protobuf:"bytes,2,opt,name=os_image,json=osImage,proto3" json:"os_image,omitempty"`
 	CustomImageUrl string   `protobuf:"bytes,3,opt,name=custom_image_url,json=customImageUrl,proto3" json:"custom_image_url,omitempty"`
 	Hostname       string   `protobuf:"bytes,4,opt,name=hostname,proto3" json:"hostname,omitempty"`
@@ -3122,8 +3240,9 @@ type BareMetalOrderLine struct {
 	// The estimated delivery date. 0 until the order is confirmed; Metalhost may update it.
 	EstimateDueUnix int64 `protobuf:"varint,23,opt,name=estimate_due_unix,json=estimateDueUnix,proto3" json:"estimate_due_unix,omitempty"`
 	// The date from which the customer may cancel this server with a full refund because delivery is
-	// late: 10 business days after the first estimate, never moved by later estimate updates. 0 when
-	// not applicable, and always 0 for a server built to order from chosen parts.
+	// late: 10 business days after the first estimate, never moved by later estimate updates. 0 until
+	// the order is confirmed, for a server the customer already has, and for a server built to order
+	// from chosen parts on an older order whose order form says it cannot be cancelled for lateness.
 	CancelAllowedFromUnix int64 `protobuf:"varint,24,opt,name=cancel_allowed_from_unix,json=cancelAllowedFromUnix,proto3" json:"cancel_allowed_from_unix,omitempty"`
 	Version               int64 `protobuf:"varint,25,opt,name=version,proto3" json:"version,omitempty"`
 	// What this server's first term commits to, and when it ends, if billing starts on the day it is
@@ -3140,8 +3259,10 @@ type BareMetalOrderLine struct {
 	// The server is installed and its delivery waits for a check of its network. Its state is still
 	// INSTALLING, but from cancel_allowed_from_unix it can be cancelled like one that is not installed.
 	AwaitingNetworkCheck bool `protobuf:"varint,30,opt,name=awaiting_network_check,json=awaitingNetworkCheck,proto3" json:"awaiting_network_check,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// The remote console of the line's configuration. Unset for a server the customer already has.
+	RemoteConsole RemoteConsole `protobuf:"varint,31,opt,name=remote_console,json=remoteConsole,proto3,enum=aes.baremetal.v1.RemoteConsole" json:"remote_console,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BareMetalOrderLine) Reset() {
@@ -3382,6 +3503,13 @@ func (x *BareMetalOrderLine) GetAwaitingNetworkCheck() bool {
 		return x.AwaitingNetworkCheck
 	}
 	return false
+}
+
+func (x *BareMetalOrderLine) GetRemoteConsole() RemoteConsole {
+	if x != nil {
+		return x.RemoteConsole
+	}
+	return RemoteConsole_REMOTE_CONSOLE_UNSPECIFIED
 }
 
 // An order for one or more servers.
@@ -3710,7 +3838,8 @@ type BareMetalQuoteLine struct {
 	PrepaymentKind      DepositKind `protobuf:"varint,11,opt,name=prepayment_kind,json=prepaymentKind,proto3,enum=aes.baremetal.v1.DepositKind" json:"prepayment_kind,omitempty"`
 	// Per server.
 	PrepaymentMinor int64 `protobuf:"varint,12,opt,name=prepayment_minor,json=prepaymentMinor,proto3" json:"prepayment_minor,omitempty"`
-	// Availability now. A quote does not reserve servers.
+	// Availability now of the line's first server, counting the servers of the lines before it. It is
+	// what expected_stock_states repeats when the quote is accepted. A quote does not reserve servers.
 	Stock *BareMetalStockInfo `protobuf:"bytes,13,opt,name=stock,proto3" json:"stock,omitempty"`
 	// What happens at the end of the term, and how many days of notice end it then.
 	RenewalPolicy RenewalPolicy `protobuf:"varint,14,opt,name=renewal_policy,json=renewalPolicy,proto3,enum=aes.baremetal.v1.RenewalPolicy" json:"renewal_policy,omitempty"`
@@ -3727,8 +3856,18 @@ type BareMetalQuoteLine struct {
 	// The parts of a server built to order. Unset for a fixed configuration.
 	Build             *BareMetalBuild             `protobuf:"bytes,17,opt,name=build,proto3" json:"build,omitempty"`
 	NetworkAttachment *BareMetalNetworkAttachment `protobuf:"bytes,18,opt,name=network_attachment,json=networkAttachment,proto3" json:"network_attachment,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// How many of the line's servers are in stock now. 0 for a server the customer already has.
+	InStockQuantity int32 `protobuf:"varint,19,opt,name=in_stock_quantity,json=inStockQuantity,proto3" json:"in_stock_quantity,omitempty"`
+	// Estimated business days to the delivery of the servers that can be ordered but are not in stock.
+	// 0 when there are none.
+	LaterEtaBusinessDays int32 `protobuf:"varint,20,opt,name=later_eta_business_days,json=laterEtaBusinessDays,proto3" json:"later_eta_business_days,omitempty"`
+	// How many of the line's servers cannot be ordered now. While any line has some, the quote cannot
+	// be accepted.
+	UnavailableQuantity int32 `protobuf:"varint,21,opt,name=unavailable_quantity,json=unavailableQuantity,proto3" json:"unavailable_quantity,omitempty"`
+	// The remote console of the line's configuration. Unset for a server the customer already has.
+	RemoteConsole RemoteConsole `protobuf:"varint,22,opt,name=remote_console,json=remoteConsole,proto3,enum=aes.baremetal.v1.RemoteConsole" json:"remote_console,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BareMetalQuoteLine) Reset() {
@@ -3885,6 +4024,34 @@ func (x *BareMetalQuoteLine) GetNetworkAttachment() *BareMetalNetworkAttachment 
 		return x.NetworkAttachment
 	}
 	return nil
+}
+
+func (x *BareMetalQuoteLine) GetInStockQuantity() int32 {
+	if x != nil {
+		return x.InStockQuantity
+	}
+	return 0
+}
+
+func (x *BareMetalQuoteLine) GetLaterEtaBusinessDays() int32 {
+	if x != nil {
+		return x.LaterEtaBusinessDays
+	}
+	return 0
+}
+
+func (x *BareMetalQuoteLine) GetUnavailableQuantity() int32 {
+	if x != nil {
+		return x.UnavailableQuantity
+	}
+	return 0
+}
+
+func (x *BareMetalQuoteLine) GetRemoteConsole() RemoteConsole {
+	if x != nil {
+		return x.RemoteConsole
+	}
+	return RemoteConsole_REMOTE_CONSOLE_UNSPECIFIED
 }
 
 // An offer Metalhost prepared for a customer.
@@ -4216,18 +4383,28 @@ type BareMetalCommitment struct {
 	PrepaymentRemainingMinor int64   `protobuf:"varint,19,opt,name=prepayment_remaining_minor,json=prepaymentRemainingMinor,proto3" json:"prepayment_remaining_minor,omitempty"`
 	EndEffectiveDate         string  `protobuf:"bytes,20,opt,name=end_effective_date,json=endEffectiveDate,proto3" json:"end_effective_date,omitempty"`
 	EndKind                  EndKind `protobuf:"varint,21,opt,name=end_kind,json=endKind,proto3,enum=aes.baremetal.v1.EndKind" json:"end_kind,omitempty"`
-	// What ending today would still owe (after any prepayment), before tax.
+	// What ending today would still owe (after any prepayment), before tax. When an end is already
+	// scheduled, it includes what that end charges for the months after its date.
 	RemainingCommitmentMinor int64  `protobuf:"varint,22,opt,name=remaining_commitment_minor,json=remainingCommitmentMinor,proto3" json:"remaining_commitment_minor,omitempty"`
 	PaymentHold              bool   `protobuf:"varint,23,opt,name=payment_hold,json=paymentHold,proto3" json:"payment_hold,omitempty"`
 	AgreementName            string `protobuf:"bytes,24,opt,name=agreement_name,json=agreementName,proto3" json:"agreement_name,omitempty"`
 	Version                  int64  `protobuf:"varint,25,opt,name=version,proto3" json:"version,omitempty"`
 	// What is overdue for this server now: wallet charges of this contract that could not be paid,
-	// plus the amount still due on invoices past their due date that include its charges.
+	// plus the amount still due on invoices past their due date that include its charges. A wallet charge
+	// counts before tax and less the prepayment applied to it, so this is 0 while only the tax on a
+	// month that the prepayment covers could not be paid.
 	OverdueMinor int64 `protobuf:"varint,26,opt,name=overdue_minor,json=overdueMinor,proto3" json:"overdue_minor,omitempty"`
 	// Those overdue invoices.
-	OverdueInvoiceNames []string `protobuf:"bytes,27,rep,name=overdue_invoice_names,json=overdueInvoiceNames,proto3" json:"overdue_invoice_names,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	OverdueInvoiceNames []string           `protobuf:"bytes,27,rep,name=overdue_invoice_names,json=overdueInvoiceNames,proto3" json:"overdue_invoice_names,omitempty"`
+	BillingPeriodBasis  BillingPeriodBasis `protobuf:"varint,28,opt,name=billing_period_basis,json=billingPeriodBasis,proto3,enum=aes.baremetal.v1.BillingPeriodBasis" json:"billing_period_basis,omitempty"`
+	// Metalhost keeps the hardware controls of the contract's server. It is not powered off for an
+	// overdue payment, and the customer cannot end its service at once.
+	ProviderManaged bool `protobuf:"varint,29,opt,name=provider_managed,json=providerManaged,proto3" json:"provider_managed,omitempty"`
+	// From when Metalhost may end the contract because a payment it told the customer is overdue is still
+	// missing. 0 while no such payment is missing, and while one is being processed.
+	TerminationAllowedFromUnix int64 `protobuf:"varint,30,opt,name=termination_allowed_from_unix,json=terminationAllowedFromUnix,proto3" json:"termination_allowed_from_unix,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *BareMetalCommitment) Reset() {
@@ -4447,6 +4624,27 @@ func (x *BareMetalCommitment) GetOverdueInvoiceNames() []string {
 		return x.OverdueInvoiceNames
 	}
 	return nil
+}
+
+func (x *BareMetalCommitment) GetBillingPeriodBasis() BillingPeriodBasis {
+	if x != nil {
+		return x.BillingPeriodBasis
+	}
+	return BillingPeriodBasis_BILLING_PERIOD_BASIS_UNSPECIFIED
+}
+
+func (x *BareMetalCommitment) GetProviderManaged() bool {
+	if x != nil {
+		return x.ProviderManaged
+	}
+	return false
+}
+
+func (x *BareMetalCommitment) GetTerminationAllowedFromUnix() int64 {
+	if x != nil {
+		return x.TerminationAllowedFromUnix
+	}
+	return 0
 }
 
 // One entry of a contract's payment schedule.
@@ -5424,7 +5622,7 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\x14BareMetalDepositRule\x121\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.aes.baremetal.v1.DepositKindR\x04kind\x12\x16\n" +
 	"\x06months\x18\x02 \x01(\x05R\x06months\x120\n" +
-	"\x14percent_basis_points\x18\x03 \x01(\x05R\x12percentBasisPoints\"\x90\x05\n" +
+	"\x14percent_basis_points\x18\x03 \x01(\x05R\x12percentBasisPoints\"\xd8\x05\n" +
 	"\fBareMetalSku\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
 	"\x0fdatacenter_name\x18\x02 \x01(\tR\x0edatacenterName\x12!\n" +
@@ -5444,7 +5642,8 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\x05stock\x18\r \x01(\v2$.aes.baremetal.v1.BareMetalStockInfoR\x05stock\x12@\n" +
 	"\adeposit\x18\x0e \x01(\v2&.aes.baremetal.v1.BareMetalDepositRuleR\adeposit\x126\n" +
 	"\x17datacenter_display_name\x18\x0f \x01(\tR\x15datacenterDisplayName\x12\"\n" +
-	"\fconfigurable\x18\x10 \x01(\bR\fconfigurable\"\xf4\x01\n" +
+	"\fconfigurable\x18\x10 \x01(\bR\fconfigurable\x12F\n" +
+	"\x0eremote_console\x18\x11 \x01(\x0e2\x1f.aes.baremetal.v1.RemoteConsoleR\rremoteConsole\"\xf4\x01\n" +
 	"\x15BareMetalServerConfig\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\bos_image\x18\x02 \x01(\tR\aosImage\x12(\n" +
@@ -5469,7 +5668,7 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\x13BareMetalOrderEvent\x12\x17\n" +
 	"\aat_unix\x18\x01 \x01(\x03R\x06atUnix\x12/\n" +
 	"\x04step\x18\x02 \x01(\x0e2\x1b.aes.baremetal.v1.OrderStepR\x04step\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\xe9\v\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\xb1\f\n" +
 	"\x12BareMetalOrderLine\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aline_no\x18\x02 \x01(\x05R\x06lineNo\x12\x19\n" +
@@ -5504,7 +5703,8 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\x05build\x18\x1b \x01(\v2 .aes.baremetal.v1.BareMetalBuildR\x05build\x128\n" +
 	"\x18cancellation_reason_code\x18\x1c \x01(\tR\x16cancellationReasonCode\x12[\n" +
 	"\x12network_attachment\x18\x1d \x01(\v2,.aes.baremetal.v1.BareMetalNetworkAttachmentR\x11networkAttachment\x124\n" +
-	"\x16awaiting_network_check\x18\x1e \x01(\bR\x14awaitingNetworkCheck\"\x8d\r\n" +
+	"\x16awaiting_network_check\x18\x1e \x01(\bR\x14awaitingNetworkCheck\x12F\n" +
+	"\x0eremote_console\x18\x1f \x01(\x0e2\x1f.aes.baremetal.v1.RemoteConsoleR\rremoteConsole\"\x8d\r\n" +
 	"\x0eBareMetalOrder\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x11organization_name\x18\x02 \x01(\tR\x10organizationName\x12!\n" +
@@ -5542,7 +5742,7 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\x19prepayment_invoice_status\x18\x1e \x01(\x0e2\x1f.aes.invoicing.v1.InvoiceStatusR\x17prepaymentInvoiceStatus\x12!\n" +
 	"\fmsa_required\x18\x1f \x01(\bR\vmsaRequired\x128\n" +
 	"\x18agreement_policy_version\x18  \x01(\tR\x16agreementPolicyVersion\x128\n" +
-	"\x18cancellation_reason_code\x18! \x01(\tR\x16cancellationReasonCode\"\xa7\a\n" +
+	"\x18cancellation_reason_code\x18! \x01(\tR\x16cancellationReasonCode\"\x85\t\n" +
 	"\x12BareMetalQuoteLine\x12\x17\n" +
 	"\aline_no\x18\x01 \x01(\x05R\x06lineNo\x12\x19\n" +
 	"\bsku_name\x18\x02 \x01(\tR\askuName\x12(\n" +
@@ -5564,7 +5764,11 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"noticeDays\x12[\n" +
 	"\x12minimum_commitment\x18\x10 \x01(\v2,.aes.baremetal.v1.BareMetalMinimumCommitmentR\x11minimumCommitment\x126\n" +
 	"\x05build\x18\x11 \x01(\v2 .aes.baremetal.v1.BareMetalBuildR\x05build\x12[\n" +
-	"\x12network_attachment\x18\x12 \x01(\v2,.aes.baremetal.v1.BareMetalNetworkAttachmentR\x11networkAttachment\"\xf8\x06\n" +
+	"\x12network_attachment\x18\x12 \x01(\v2,.aes.baremetal.v1.BareMetalNetworkAttachmentR\x11networkAttachment\x12*\n" +
+	"\x11in_stock_quantity\x18\x13 \x01(\x05R\x0finStockQuantity\x125\n" +
+	"\x17later_eta_business_days\x18\x14 \x01(\x05R\x14laterEtaBusinessDays\x121\n" +
+	"\x14unavailable_quantity\x18\x15 \x01(\x05R\x13unavailableQuantity\x12F\n" +
+	"\x0eremote_console\x18\x16 \x01(\x0e2\x1f.aes.baremetal.v1.RemoteConsoleR\rremoteConsole\"\xf8\x06\n" +
 	"\x0eBareMetalQuote\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x11organization_name\x18\x02 \x01(\tR\x10organizationName\x12!\n" +
@@ -5598,7 +5802,7 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\rterm_end_date\x18\x05 \x01(\tR\vtermEndDate\x12.\n" +
 	"\x13monthly_price_minor\x18\x06 \x01(\x03R\x11monthlyPriceMinor\x12\x1a\n" +
 	"\bcurrency\x18\a \x01(\tR\bcurrency\x12,\n" +
-	"\x12end_effective_date\x18\b \x01(\tR\x10endEffectiveDate\"\xd5\t\n" +
+	"\x12end_effective_date\x18\b \x01(\tR\x10endEffectiveDate\"\x9b\v\n" +
 	"\x13BareMetalCommitment\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x11organization_name\x18\x02 \x01(\tR\x10organizationName\x12\x1d\n" +
@@ -5631,7 +5835,10 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\x0eagreement_name\x18\x18 \x01(\tR\ragreementName\x12\x18\n" +
 	"\aversion\x18\x19 \x01(\x03R\aversion\x12#\n" +
 	"\roverdue_minor\x18\x1a \x01(\x03R\foverdueMinor\x122\n" +
-	"\x15overdue_invoice_names\x18\x1b \x03(\tR\x13overdueInvoiceNames\"\x92\x03\n" +
+	"\x15overdue_invoice_names\x18\x1b \x03(\tR\x13overdueInvoiceNames\x12V\n" +
+	"\x14billing_period_basis\x18\x1c \x01(\x0e2$.aes.baremetal.v1.BillingPeriodBasisR\x12billingPeriodBasis\x12)\n" +
+	"\x10provider_managed\x18\x1d \x01(\bR\x0fproviderManaged\x12A\n" +
+	"\x1dtermination_allowed_from_unix\x18\x1e \x01(\x03R\x1aterminationAllowedFromUnix\"\x92\x03\n" +
 	"\x15BareMetalScheduleLine\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\".aes.baremetal.v1.ScheduleLineKindR\x04kind\x12*\n" +
@@ -5817,7 +6024,11 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\rRenewalPolicy\x12\x1e\n" +
 	"\x1aRENEWAL_POLICY_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dRENEWAL_POLICY_MONTH_TO_MONTH\x10\x01\x12\"\n" +
-	"\x1eRENEWAL_POLICY_RENEW_12_MONTHS\x10\x02*\x96\x01\n" +
+	"\x1eRENEWAL_POLICY_RENEW_12_MONTHS\x10\x02*\x83\x01\n" +
+	"\x12BillingPeriodBasis\x12$\n" +
+	" BILLING_PERIOD_BASIS_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dBILLING_PERIOD_BASIS_CALENDAR\x10\x01\x12$\n" +
+	" BILLING_PERIOD_BASIS_ANNIVERSARY\x10\x02*\x96\x01\n" +
 	"\aEndKind\x12\x18\n" +
 	"\x14END_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14END_KIND_AT_TERM_END\x10\x01\x12\x16\n" +
@@ -5882,7 +6093,11 @@ const file_aes_baremetal_v1_sales_types_proto_rawDesc = "" +
 	"\x1bBUILD_GROUP_ROLE_PROCESSORS\x10\x01\x12\x1b\n" +
 	"\x17BUILD_GROUP_ROLE_MEMORY\x10\x02\x12\x1c\n" +
 	"\x18BUILD_GROUP_ROLE_STORAGE\x10\x03\x12\x1a\n" +
-	"\x16BUILD_GROUP_ROLE_OTHER\x10\x04*\xb4\x01\n" +
+	"\x16BUILD_GROUP_ROLE_OTHER\x10\x04*f\n" +
+	"\rRemoteConsole\x12\x1e\n" +
+	"\x1aREMOTE_CONSOLE_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18REMOTE_CONSOLE_AVAILABLE\x10\x01\x12\x17\n" +
+	"\x13REMOTE_CONSOLE_NONE\x10\x02*\xb4\x01\n" +
 	"\x14BareMetalNetworkMode\x12'\n" +
 	"#BARE_METAL_NETWORK_MODE_UNSPECIFIED\x10\x00\x12'\n" +
 	"#BARE_METAL_NETWORK_MODE_PUBLIC_ONLY\x10\x01\x12(\n" +
@@ -5902,7 +6117,7 @@ func file_aes_baremetal_v1_sales_types_proto_rawDescGZIP() []byte {
 	return file_aes_baremetal_v1_sales_types_proto_rawDescData
 }
 
-var file_aes_baremetal_v1_sales_types_proto_enumTypes = make([]protoimpl.EnumInfo, 24)
+var file_aes_baremetal_v1_sales_types_proto_enumTypes = make([]protoimpl.EnumInfo, 26)
 var file_aes_baremetal_v1_sales_types_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_aes_baremetal_v1_sales_types_proto_goTypes = []any{
 	(StockState)(0),                    // 0: aes.baremetal.v1.StockState
@@ -5918,125 +6133,131 @@ var file_aes_baremetal_v1_sales_types_proto_goTypes = []any{
 	(StepStatus)(0),                    // 10: aes.baremetal.v1.StepStatus
 	(CommitmentState)(0),               // 11: aes.baremetal.v1.CommitmentState
 	(RenewalPolicy)(0),                 // 12: aes.baremetal.v1.RenewalPolicy
-	(EndKind)(0),                       // 13: aes.baremetal.v1.EndKind
-	(ScheduleLineKind)(0),              // 14: aes.baremetal.v1.ScheduleLineKind
-	(ScheduleLineState)(0),             // 15: aes.baremetal.v1.ScheduleLineState
-	(BurnInResult)(0),                  // 16: aes.baremetal.v1.BurnInResult
-	(CommencementReason)(0),            // 17: aes.baremetal.v1.CommencementReason
-	(HandoverProblemCategory)(0),       // 18: aes.baremetal.v1.HandoverProblemCategory
-	(HandoverProblemResolution)(0),     // 19: aes.baremetal.v1.HandoverProblemResolution
-	(BareMetalQuoteState)(0),           // 20: aes.baremetal.v1.BareMetalQuoteState
-	(BuildGroupKind)(0),                // 21: aes.baremetal.v1.BuildGroupKind
-	(BuildGroupRole)(0),                // 22: aes.baremetal.v1.BuildGroupRole
-	(BareMetalNetworkMode)(0),          // 23: aes.baremetal.v1.BareMetalNetworkMode
-	(*BareMetalBuildSelection)(nil),    // 24: aes.baremetal.v1.BareMetalBuildSelection
-	(*BareMetalBuildPart)(nil),         // 25: aes.baremetal.v1.BareMetalBuildPart
-	(*BareMetalBuild)(nil),             // 26: aes.baremetal.v1.BareMetalBuild
-	(*BareMetalTermPrice)(nil),         // 27: aes.baremetal.v1.BareMetalTermPrice
-	(*BareMetalBuildRequirement)(nil),  // 28: aes.baremetal.v1.BareMetalBuildRequirement
-	(*BareMetalBuildOption)(nil),       // 29: aes.baremetal.v1.BareMetalBuildOption
-	(*BareMetalBuildGroup)(nil),        // 30: aes.baremetal.v1.BareMetalBuildGroup
-	(*BareMetalConfigurator)(nil),      // 31: aes.baremetal.v1.BareMetalConfigurator
-	(*BareMetalBuildQuote)(nil),        // 32: aes.baremetal.v1.BareMetalBuildQuote
-	(*BareMetalSkuOffer)(nil),          // 33: aes.baremetal.v1.BareMetalSkuOffer
-	(*BareMetalStockInfo)(nil),         // 34: aes.baremetal.v1.BareMetalStockInfo
-	(*BareMetalDepositRule)(nil),       // 35: aes.baremetal.v1.BareMetalDepositRule
-	(*BareMetalSku)(nil),               // 36: aes.baremetal.v1.BareMetalSku
-	(*BareMetalServerConfig)(nil),      // 37: aes.baremetal.v1.BareMetalServerConfig
-	(*BareMetalServerSetup)(nil),       // 38: aes.baremetal.v1.BareMetalServerSetup
-	(*BareMetalOrderStep)(nil),         // 39: aes.baremetal.v1.BareMetalOrderStep
-	(*BareMetalOrderEvent)(nil),        // 40: aes.baremetal.v1.BareMetalOrderEvent
-	(*BareMetalOrderLine)(nil),         // 41: aes.baremetal.v1.BareMetalOrderLine
-	(*BareMetalOrder)(nil),             // 42: aes.baremetal.v1.BareMetalOrder
-	(*BareMetalQuoteLine)(nil),         // 43: aes.baremetal.v1.BareMetalQuoteLine
-	(*BareMetalQuote)(nil),             // 44: aes.baremetal.v1.BareMetalQuote
-	(*BareMetalCommitmentSummary)(nil), // 45: aes.baremetal.v1.BareMetalCommitmentSummary
-	(*BareMetalCommitment)(nil),        // 46: aes.baremetal.v1.BareMetalCommitment
-	(*BareMetalScheduleLine)(nil),      // 47: aes.baremetal.v1.BareMetalScheduleLine
-	(*BurnInCheck)(nil),                // 48: aes.baremetal.v1.BurnInCheck
-	(*BareMetalHandoverReport)(nil),    // 49: aes.baremetal.v1.BareMetalHandoverReport
-	(*BareMetalHandover)(nil),          // 50: aes.baremetal.v1.BareMetalHandover
-	(*BareMetalOrderBlocker)(nil),      // 51: aes.baremetal.v1.BareMetalOrderBlocker
-	(*BareMetalMinimumCommitment)(nil), // 52: aes.baremetal.v1.BareMetalMinimumCommitment
-	(*BareMetalPriceBreakdown)(nil),    // 53: aes.baremetal.v1.BareMetalPriceBreakdown
-	(*BareMetalNetworkAttachment)(nil), // 54: aes.baremetal.v1.BareMetalNetworkAttachment
-	nil,                                // 55: aes.baremetal.v1.BareMetalOrderBlocker.MetadataEntry
-	(v1.AgreementState)(0),             // 56: aes.agreements.v1.AgreementState
-	(v11.InvoiceStatus)(0),             // 57: aes.invoicing.v1.InvoiceStatus
+	(BillingPeriodBasis)(0),            // 13: aes.baremetal.v1.BillingPeriodBasis
+	(EndKind)(0),                       // 14: aes.baremetal.v1.EndKind
+	(ScheduleLineKind)(0),              // 15: aes.baremetal.v1.ScheduleLineKind
+	(ScheduleLineState)(0),             // 16: aes.baremetal.v1.ScheduleLineState
+	(BurnInResult)(0),                  // 17: aes.baremetal.v1.BurnInResult
+	(CommencementReason)(0),            // 18: aes.baremetal.v1.CommencementReason
+	(HandoverProblemCategory)(0),       // 19: aes.baremetal.v1.HandoverProblemCategory
+	(HandoverProblemResolution)(0),     // 20: aes.baremetal.v1.HandoverProblemResolution
+	(BareMetalQuoteState)(0),           // 21: aes.baremetal.v1.BareMetalQuoteState
+	(BuildGroupKind)(0),                // 22: aes.baremetal.v1.BuildGroupKind
+	(BuildGroupRole)(0),                // 23: aes.baremetal.v1.BuildGroupRole
+	(RemoteConsole)(0),                 // 24: aes.baremetal.v1.RemoteConsole
+	(BareMetalNetworkMode)(0),          // 25: aes.baremetal.v1.BareMetalNetworkMode
+	(*BareMetalBuildSelection)(nil),    // 26: aes.baremetal.v1.BareMetalBuildSelection
+	(*BareMetalBuildPart)(nil),         // 27: aes.baremetal.v1.BareMetalBuildPart
+	(*BareMetalBuild)(nil),             // 28: aes.baremetal.v1.BareMetalBuild
+	(*BareMetalTermPrice)(nil),         // 29: aes.baremetal.v1.BareMetalTermPrice
+	(*BareMetalBuildRequirement)(nil),  // 30: aes.baremetal.v1.BareMetalBuildRequirement
+	(*BareMetalBuildOption)(nil),       // 31: aes.baremetal.v1.BareMetalBuildOption
+	(*BareMetalBuildGroup)(nil),        // 32: aes.baremetal.v1.BareMetalBuildGroup
+	(*BareMetalConfigurator)(nil),      // 33: aes.baremetal.v1.BareMetalConfigurator
+	(*BareMetalBuildQuote)(nil),        // 34: aes.baremetal.v1.BareMetalBuildQuote
+	(*BareMetalSkuOffer)(nil),          // 35: aes.baremetal.v1.BareMetalSkuOffer
+	(*BareMetalStockInfo)(nil),         // 36: aes.baremetal.v1.BareMetalStockInfo
+	(*BareMetalDepositRule)(nil),       // 37: aes.baremetal.v1.BareMetalDepositRule
+	(*BareMetalSku)(nil),               // 38: aes.baremetal.v1.BareMetalSku
+	(*BareMetalServerConfig)(nil),      // 39: aes.baremetal.v1.BareMetalServerConfig
+	(*BareMetalServerSetup)(nil),       // 40: aes.baremetal.v1.BareMetalServerSetup
+	(*BareMetalOrderStep)(nil),         // 41: aes.baremetal.v1.BareMetalOrderStep
+	(*BareMetalOrderEvent)(nil),        // 42: aes.baremetal.v1.BareMetalOrderEvent
+	(*BareMetalOrderLine)(nil),         // 43: aes.baremetal.v1.BareMetalOrderLine
+	(*BareMetalOrder)(nil),             // 44: aes.baremetal.v1.BareMetalOrder
+	(*BareMetalQuoteLine)(nil),         // 45: aes.baremetal.v1.BareMetalQuoteLine
+	(*BareMetalQuote)(nil),             // 46: aes.baremetal.v1.BareMetalQuote
+	(*BareMetalCommitmentSummary)(nil), // 47: aes.baremetal.v1.BareMetalCommitmentSummary
+	(*BareMetalCommitment)(nil),        // 48: aes.baremetal.v1.BareMetalCommitment
+	(*BareMetalScheduleLine)(nil),      // 49: aes.baremetal.v1.BareMetalScheduleLine
+	(*BurnInCheck)(nil),                // 50: aes.baremetal.v1.BurnInCheck
+	(*BareMetalHandoverReport)(nil),    // 51: aes.baremetal.v1.BareMetalHandoverReport
+	(*BareMetalHandover)(nil),          // 52: aes.baremetal.v1.BareMetalHandover
+	(*BareMetalOrderBlocker)(nil),      // 53: aes.baremetal.v1.BareMetalOrderBlocker
+	(*BareMetalMinimumCommitment)(nil), // 54: aes.baremetal.v1.BareMetalMinimumCommitment
+	(*BareMetalPriceBreakdown)(nil),    // 55: aes.baremetal.v1.BareMetalPriceBreakdown
+	(*BareMetalNetworkAttachment)(nil), // 56: aes.baremetal.v1.BareMetalNetworkAttachment
+	nil,                                // 57: aes.baremetal.v1.BareMetalOrderBlocker.MetadataEntry
+	(v1.AgreementState)(0),             // 58: aes.agreements.v1.AgreementState
+	(v11.InvoiceStatus)(0),             // 59: aes.invoicing.v1.InvoiceStatus
 }
 var file_aes_baremetal_v1_sales_types_proto_depIdxs = []int32{
-	22, // 0: aes.baremetal.v1.BareMetalBuildPart.role:type_name -> aes.baremetal.v1.BuildGroupRole
-	25, // 1: aes.baremetal.v1.BareMetalBuild.parts:type_name -> aes.baremetal.v1.BareMetalBuildPart
-	28, // 2: aes.baremetal.v1.BareMetalBuildOption.requires:type_name -> aes.baremetal.v1.BareMetalBuildRequirement
-	27, // 3: aes.baremetal.v1.BareMetalBuildOption.prices:type_name -> aes.baremetal.v1.BareMetalTermPrice
-	21, // 4: aes.baremetal.v1.BareMetalBuildGroup.kind:type_name -> aes.baremetal.v1.BuildGroupKind
-	22, // 5: aes.baremetal.v1.BareMetalBuildGroup.role:type_name -> aes.baremetal.v1.BuildGroupRole
-	29, // 6: aes.baremetal.v1.BareMetalBuildGroup.options:type_name -> aes.baremetal.v1.BareMetalBuildOption
-	36, // 7: aes.baremetal.v1.BareMetalConfigurator.sku:type_name -> aes.baremetal.v1.BareMetalSku
-	30, // 8: aes.baremetal.v1.BareMetalConfigurator.groups:type_name -> aes.baremetal.v1.BareMetalBuildGroup
-	26, // 9: aes.baremetal.v1.BareMetalBuildQuote.build:type_name -> aes.baremetal.v1.BareMetalBuild
-	53, // 10: aes.baremetal.v1.BareMetalBuildQuote.price:type_name -> aes.baremetal.v1.BareMetalPriceBreakdown
-	54, // 11: aes.baremetal.v1.BareMetalBuildQuote.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	23, // 0: aes.baremetal.v1.BareMetalBuildPart.role:type_name -> aes.baremetal.v1.BuildGroupRole
+	27, // 1: aes.baremetal.v1.BareMetalBuild.parts:type_name -> aes.baremetal.v1.BareMetalBuildPart
+	30, // 2: aes.baremetal.v1.BareMetalBuildOption.requires:type_name -> aes.baremetal.v1.BareMetalBuildRequirement
+	29, // 3: aes.baremetal.v1.BareMetalBuildOption.prices:type_name -> aes.baremetal.v1.BareMetalTermPrice
+	22, // 4: aes.baremetal.v1.BareMetalBuildGroup.kind:type_name -> aes.baremetal.v1.BuildGroupKind
+	23, // 5: aes.baremetal.v1.BareMetalBuildGroup.role:type_name -> aes.baremetal.v1.BuildGroupRole
+	31, // 6: aes.baremetal.v1.BareMetalBuildGroup.options:type_name -> aes.baremetal.v1.BareMetalBuildOption
+	38, // 7: aes.baremetal.v1.BareMetalConfigurator.sku:type_name -> aes.baremetal.v1.BareMetalSku
+	32, // 8: aes.baremetal.v1.BareMetalConfigurator.groups:type_name -> aes.baremetal.v1.BareMetalBuildGroup
+	28, // 9: aes.baremetal.v1.BareMetalBuildQuote.build:type_name -> aes.baremetal.v1.BareMetalBuild
+	55, // 10: aes.baremetal.v1.BareMetalBuildQuote.price:type_name -> aes.baremetal.v1.BareMetalPriceBreakdown
+	56, // 11: aes.baremetal.v1.BareMetalBuildQuote.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
 	0,  // 12: aes.baremetal.v1.BareMetalStockInfo.state:type_name -> aes.baremetal.v1.StockState
 	1,  // 13: aes.baremetal.v1.BareMetalDepositRule.kind:type_name -> aes.baremetal.v1.DepositKind
-	33, // 14: aes.baremetal.v1.BareMetalSku.offers:type_name -> aes.baremetal.v1.BareMetalSkuOffer
-	34, // 15: aes.baremetal.v1.BareMetalSku.stock:type_name -> aes.baremetal.v1.BareMetalStockInfo
-	35, // 16: aes.baremetal.v1.BareMetalSku.deposit:type_name -> aes.baremetal.v1.BareMetalDepositRule
-	9,  // 17: aes.baremetal.v1.BareMetalOrderStep.step:type_name -> aes.baremetal.v1.OrderStep
-	10, // 18: aes.baremetal.v1.BareMetalOrderStep.status:type_name -> aes.baremetal.v1.StepStatus
-	9,  // 19: aes.baremetal.v1.BareMetalOrderEvent.step:type_name -> aes.baremetal.v1.OrderStep
-	1,  // 20: aes.baremetal.v1.BareMetalOrderLine.prepayment_kind:type_name -> aes.baremetal.v1.DepositKind
-	8,  // 21: aes.baremetal.v1.BareMetalOrderLine.fulfilment_class:type_name -> aes.baremetal.v1.FulfilmentClass
-	7,  // 22: aes.baremetal.v1.BareMetalOrderLine.state:type_name -> aes.baremetal.v1.OrderLineState
-	38, // 23: aes.baremetal.v1.BareMetalOrderLine.server:type_name -> aes.baremetal.v1.BareMetalServerSetup
-	39, // 24: aes.baremetal.v1.BareMetalOrderLine.steps:type_name -> aes.baremetal.v1.BareMetalOrderStep
-	12, // 25: aes.baremetal.v1.BareMetalOrderLine.renewal_policy:type_name -> aes.baremetal.v1.RenewalPolicy
-	52, // 26: aes.baremetal.v1.BareMetalOrderLine.minimum_commitment:type_name -> aes.baremetal.v1.BareMetalMinimumCommitment
-	26, // 27: aes.baremetal.v1.BareMetalOrderLine.build:type_name -> aes.baremetal.v1.BareMetalBuild
-	54, // 28: aes.baremetal.v1.BareMetalOrderLine.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
-	4,  // 29: aes.baremetal.v1.BareMetalOrder.state:type_name -> aes.baremetal.v1.OrderState
-	3,  // 30: aes.baremetal.v1.BareMetalOrder.agreement_path:type_name -> aes.baremetal.v1.AgreementPath
-	2,  // 31: aes.baremetal.v1.BareMetalOrder.collection_method:type_name -> aes.baremetal.v1.CollectionMethod
-	41, // 32: aes.baremetal.v1.BareMetalOrder.lines:type_name -> aes.baremetal.v1.BareMetalOrderLine
-	39, // 33: aes.baremetal.v1.BareMetalOrder.steps:type_name -> aes.baremetal.v1.BareMetalOrderStep
-	40, // 34: aes.baremetal.v1.BareMetalOrder.events:type_name -> aes.baremetal.v1.BareMetalOrderEvent
-	5,  // 35: aes.baremetal.v1.BareMetalOrder.next_actor:type_name -> aes.baremetal.v1.OrderNextActor
-	6,  // 36: aes.baremetal.v1.BareMetalOrder.next_action:type_name -> aes.baremetal.v1.OrderNextAction
-	56, // 37: aes.baremetal.v1.BareMetalOrder.agreement_state:type_name -> aes.agreements.v1.AgreementState
-	57, // 38: aes.baremetal.v1.BareMetalOrder.prepayment_invoice_status:type_name -> aes.invoicing.v1.InvoiceStatus
-	1,  // 39: aes.baremetal.v1.BareMetalQuoteLine.prepayment_kind:type_name -> aes.baremetal.v1.DepositKind
-	34, // 40: aes.baremetal.v1.BareMetalQuoteLine.stock:type_name -> aes.baremetal.v1.BareMetalStockInfo
-	12, // 41: aes.baremetal.v1.BareMetalQuoteLine.renewal_policy:type_name -> aes.baremetal.v1.RenewalPolicy
-	52, // 42: aes.baremetal.v1.BareMetalQuoteLine.minimum_commitment:type_name -> aes.baremetal.v1.BareMetalMinimumCommitment
-	26, // 43: aes.baremetal.v1.BareMetalQuoteLine.build:type_name -> aes.baremetal.v1.BareMetalBuild
-	54, // 44: aes.baremetal.v1.BareMetalQuoteLine.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
-	20, // 45: aes.baremetal.v1.BareMetalQuote.state:type_name -> aes.baremetal.v1.BareMetalQuoteState
-	3,  // 46: aes.baremetal.v1.BareMetalQuote.agreement_path:type_name -> aes.baremetal.v1.AgreementPath
-	2,  // 47: aes.baremetal.v1.BareMetalQuote.collection_method:type_name -> aes.baremetal.v1.CollectionMethod
-	43, // 48: aes.baremetal.v1.BareMetalQuote.lines:type_name -> aes.baremetal.v1.BareMetalQuoteLine
-	11, // 49: aes.baremetal.v1.BareMetalCommitmentSummary.state:type_name -> aes.baremetal.v1.CommitmentState
-	11, // 50: aes.baremetal.v1.BareMetalCommitment.state:type_name -> aes.baremetal.v1.CommitmentState
-	3,  // 51: aes.baremetal.v1.BareMetalCommitment.agreement_path:type_name -> aes.baremetal.v1.AgreementPath
-	2,  // 52: aes.baremetal.v1.BareMetalCommitment.collection_method:type_name -> aes.baremetal.v1.CollectionMethod
-	12, // 53: aes.baremetal.v1.BareMetalCommitment.renewal_policy:type_name -> aes.baremetal.v1.RenewalPolicy
-	13, // 54: aes.baremetal.v1.BareMetalCommitment.end_kind:type_name -> aes.baremetal.v1.EndKind
-	14, // 55: aes.baremetal.v1.BareMetalScheduleLine.kind:type_name -> aes.baremetal.v1.ScheduleLineKind
-	15, // 56: aes.baremetal.v1.BareMetalScheduleLine.state:type_name -> aes.baremetal.v1.ScheduleLineState
-	18, // 57: aes.baremetal.v1.BareMetalHandoverReport.category:type_name -> aes.baremetal.v1.HandoverProblemCategory
-	19, // 58: aes.baremetal.v1.BareMetalHandoverReport.resolution:type_name -> aes.baremetal.v1.HandoverProblemResolution
-	16, // 59: aes.baremetal.v1.BareMetalHandover.burn_in_result:type_name -> aes.baremetal.v1.BurnInResult
-	48, // 60: aes.baremetal.v1.BareMetalHandover.burn_in_checks:type_name -> aes.baremetal.v1.BurnInCheck
-	17, // 61: aes.baremetal.v1.BareMetalHandover.commencement_reason:type_name -> aes.baremetal.v1.CommencementReason
-	49, // 62: aes.baremetal.v1.BareMetalHandover.reports:type_name -> aes.baremetal.v1.BareMetalHandoverReport
-	3,  // 63: aes.baremetal.v1.BareMetalHandover.agreement_path:type_name -> aes.baremetal.v1.AgreementPath
-	55, // 64: aes.baremetal.v1.BareMetalOrderBlocker.metadata:type_name -> aes.baremetal.v1.BareMetalOrderBlocker.MetadataEntry
-	52, // 65: aes.baremetal.v1.BareMetalPriceBreakdown.minimum_commitment:type_name -> aes.baremetal.v1.BareMetalMinimumCommitment
-	23, // 66: aes.baremetal.v1.BareMetalNetworkAttachment.mode:type_name -> aes.baremetal.v1.BareMetalNetworkMode
-	67, // [67:67] is the sub-list for method output_type
-	67, // [67:67] is the sub-list for method input_type
-	67, // [67:67] is the sub-list for extension type_name
-	67, // [67:67] is the sub-list for extension extendee
-	0,  // [0:67] is the sub-list for field type_name
+	35, // 14: aes.baremetal.v1.BareMetalSku.offers:type_name -> aes.baremetal.v1.BareMetalSkuOffer
+	36, // 15: aes.baremetal.v1.BareMetalSku.stock:type_name -> aes.baremetal.v1.BareMetalStockInfo
+	37, // 16: aes.baremetal.v1.BareMetalSku.deposit:type_name -> aes.baremetal.v1.BareMetalDepositRule
+	24, // 17: aes.baremetal.v1.BareMetalSku.remote_console:type_name -> aes.baremetal.v1.RemoteConsole
+	9,  // 18: aes.baremetal.v1.BareMetalOrderStep.step:type_name -> aes.baremetal.v1.OrderStep
+	10, // 19: aes.baremetal.v1.BareMetalOrderStep.status:type_name -> aes.baremetal.v1.StepStatus
+	9,  // 20: aes.baremetal.v1.BareMetalOrderEvent.step:type_name -> aes.baremetal.v1.OrderStep
+	1,  // 21: aes.baremetal.v1.BareMetalOrderLine.prepayment_kind:type_name -> aes.baremetal.v1.DepositKind
+	8,  // 22: aes.baremetal.v1.BareMetalOrderLine.fulfilment_class:type_name -> aes.baremetal.v1.FulfilmentClass
+	7,  // 23: aes.baremetal.v1.BareMetalOrderLine.state:type_name -> aes.baremetal.v1.OrderLineState
+	40, // 24: aes.baremetal.v1.BareMetalOrderLine.server:type_name -> aes.baremetal.v1.BareMetalServerSetup
+	41, // 25: aes.baremetal.v1.BareMetalOrderLine.steps:type_name -> aes.baremetal.v1.BareMetalOrderStep
+	12, // 26: aes.baremetal.v1.BareMetalOrderLine.renewal_policy:type_name -> aes.baremetal.v1.RenewalPolicy
+	54, // 27: aes.baremetal.v1.BareMetalOrderLine.minimum_commitment:type_name -> aes.baremetal.v1.BareMetalMinimumCommitment
+	28, // 28: aes.baremetal.v1.BareMetalOrderLine.build:type_name -> aes.baremetal.v1.BareMetalBuild
+	56, // 29: aes.baremetal.v1.BareMetalOrderLine.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	24, // 30: aes.baremetal.v1.BareMetalOrderLine.remote_console:type_name -> aes.baremetal.v1.RemoteConsole
+	4,  // 31: aes.baremetal.v1.BareMetalOrder.state:type_name -> aes.baremetal.v1.OrderState
+	3,  // 32: aes.baremetal.v1.BareMetalOrder.agreement_path:type_name -> aes.baremetal.v1.AgreementPath
+	2,  // 33: aes.baremetal.v1.BareMetalOrder.collection_method:type_name -> aes.baremetal.v1.CollectionMethod
+	43, // 34: aes.baremetal.v1.BareMetalOrder.lines:type_name -> aes.baremetal.v1.BareMetalOrderLine
+	41, // 35: aes.baremetal.v1.BareMetalOrder.steps:type_name -> aes.baremetal.v1.BareMetalOrderStep
+	42, // 36: aes.baremetal.v1.BareMetalOrder.events:type_name -> aes.baremetal.v1.BareMetalOrderEvent
+	5,  // 37: aes.baremetal.v1.BareMetalOrder.next_actor:type_name -> aes.baremetal.v1.OrderNextActor
+	6,  // 38: aes.baremetal.v1.BareMetalOrder.next_action:type_name -> aes.baremetal.v1.OrderNextAction
+	58, // 39: aes.baremetal.v1.BareMetalOrder.agreement_state:type_name -> aes.agreements.v1.AgreementState
+	59, // 40: aes.baremetal.v1.BareMetalOrder.prepayment_invoice_status:type_name -> aes.invoicing.v1.InvoiceStatus
+	1,  // 41: aes.baremetal.v1.BareMetalQuoteLine.prepayment_kind:type_name -> aes.baremetal.v1.DepositKind
+	36, // 42: aes.baremetal.v1.BareMetalQuoteLine.stock:type_name -> aes.baremetal.v1.BareMetalStockInfo
+	12, // 43: aes.baremetal.v1.BareMetalQuoteLine.renewal_policy:type_name -> aes.baremetal.v1.RenewalPolicy
+	54, // 44: aes.baremetal.v1.BareMetalQuoteLine.minimum_commitment:type_name -> aes.baremetal.v1.BareMetalMinimumCommitment
+	28, // 45: aes.baremetal.v1.BareMetalQuoteLine.build:type_name -> aes.baremetal.v1.BareMetalBuild
+	56, // 46: aes.baremetal.v1.BareMetalQuoteLine.network_attachment:type_name -> aes.baremetal.v1.BareMetalNetworkAttachment
+	24, // 47: aes.baremetal.v1.BareMetalQuoteLine.remote_console:type_name -> aes.baremetal.v1.RemoteConsole
+	21, // 48: aes.baremetal.v1.BareMetalQuote.state:type_name -> aes.baremetal.v1.BareMetalQuoteState
+	3,  // 49: aes.baremetal.v1.BareMetalQuote.agreement_path:type_name -> aes.baremetal.v1.AgreementPath
+	2,  // 50: aes.baremetal.v1.BareMetalQuote.collection_method:type_name -> aes.baremetal.v1.CollectionMethod
+	45, // 51: aes.baremetal.v1.BareMetalQuote.lines:type_name -> aes.baremetal.v1.BareMetalQuoteLine
+	11, // 52: aes.baremetal.v1.BareMetalCommitmentSummary.state:type_name -> aes.baremetal.v1.CommitmentState
+	11, // 53: aes.baremetal.v1.BareMetalCommitment.state:type_name -> aes.baremetal.v1.CommitmentState
+	3,  // 54: aes.baremetal.v1.BareMetalCommitment.agreement_path:type_name -> aes.baremetal.v1.AgreementPath
+	2,  // 55: aes.baremetal.v1.BareMetalCommitment.collection_method:type_name -> aes.baremetal.v1.CollectionMethod
+	12, // 56: aes.baremetal.v1.BareMetalCommitment.renewal_policy:type_name -> aes.baremetal.v1.RenewalPolicy
+	14, // 57: aes.baremetal.v1.BareMetalCommitment.end_kind:type_name -> aes.baremetal.v1.EndKind
+	13, // 58: aes.baremetal.v1.BareMetalCommitment.billing_period_basis:type_name -> aes.baremetal.v1.BillingPeriodBasis
+	15, // 59: aes.baremetal.v1.BareMetalScheduleLine.kind:type_name -> aes.baremetal.v1.ScheduleLineKind
+	16, // 60: aes.baremetal.v1.BareMetalScheduleLine.state:type_name -> aes.baremetal.v1.ScheduleLineState
+	19, // 61: aes.baremetal.v1.BareMetalHandoverReport.category:type_name -> aes.baremetal.v1.HandoverProblemCategory
+	20, // 62: aes.baremetal.v1.BareMetalHandoverReport.resolution:type_name -> aes.baremetal.v1.HandoverProblemResolution
+	17, // 63: aes.baremetal.v1.BareMetalHandover.burn_in_result:type_name -> aes.baremetal.v1.BurnInResult
+	50, // 64: aes.baremetal.v1.BareMetalHandover.burn_in_checks:type_name -> aes.baremetal.v1.BurnInCheck
+	18, // 65: aes.baremetal.v1.BareMetalHandover.commencement_reason:type_name -> aes.baremetal.v1.CommencementReason
+	51, // 66: aes.baremetal.v1.BareMetalHandover.reports:type_name -> aes.baremetal.v1.BareMetalHandoverReport
+	3,  // 67: aes.baremetal.v1.BareMetalHandover.agreement_path:type_name -> aes.baremetal.v1.AgreementPath
+	57, // 68: aes.baremetal.v1.BareMetalOrderBlocker.metadata:type_name -> aes.baremetal.v1.BareMetalOrderBlocker.MetadataEntry
+	54, // 69: aes.baremetal.v1.BareMetalPriceBreakdown.minimum_commitment:type_name -> aes.baremetal.v1.BareMetalMinimumCommitment
+	25, // 70: aes.baremetal.v1.BareMetalNetworkAttachment.mode:type_name -> aes.baremetal.v1.BareMetalNetworkMode
+	71, // [71:71] is the sub-list for method output_type
+	71, // [71:71] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_aes_baremetal_v1_sales_types_proto_init() }
@@ -6051,7 +6272,7 @@ func file_aes_baremetal_v1_sales_types_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_baremetal_v1_sales_types_proto_rawDesc), len(file_aes_baremetal_v1_sales_types_proto_rawDesc)),
-			NumEnums:      24,
+			NumEnums:      26,
 			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   0,

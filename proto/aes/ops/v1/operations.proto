@@ -139,11 +139,11 @@ message CreateOperationRequest {
   // host_node_name identifies the node being drained and is resolved by DrainHost.
   string drain_reason = 53;
   string host_node_name = 54;
-  // Fleet orchestrator kinds. All carry fleet_proposal_name so the operation's
-  // terminal stages can stamp the proposal's outcome (empty when an admin runs
-  // the same operation directly).
+  // Host conversion, bench and defrag kinds. fleet_proposal_name names the AI
+  // proposal a recorded operation came from; nothing files one any more, a retry
+  // copies it.
   //   host_role_convert:      host_name + datacenter_name + convert_target_role
-  //                           ('baremetal_pool' | 'hypervisor').
+  //                           ('baremetal_pool'; 'hypervisor' is refused).
   //   host_drain_maintenance: host_name + datacenter_name + host_node_name +
   //                           drain_reason — cordon + full live-migration drain,
   //                           then park the host in role 'bench' with the
@@ -152,9 +152,8 @@ message CreateOperationRequest {
   //                           ('down' = graceful off into bench, 'up' = power on
   //                           + rejoin from bench).
   //   defrag_pass:            datacenter_name + defrag_plan_json — the literal
-  //                           migration set from the approved proposal (execution
-  //                           is never re-planned at run time), bounded by
-  //                           defrag_budget.
+  //                           migration set (execution is never re-planned at run
+  //                           time), bounded by defrag_budget.
   string fleet_proposal_name = 55;
   string convert_target_role = 56;
   string bench_power_action = 57;
@@ -179,6 +178,9 @@ message CreateOperationRequest {
   // Explicit customer stop opt-in, validated and pinned at durable acceptance.
   bool vm_release_public_ipv4 = 68;
   string vm_expected_public_ipv4_etag = 69;
+  // vm_provision: library object key of the ISO to install from. Admitted by ComputeService, which
+  // checks that the ISO is the organization's own.
+  string vm_install_iso = 70;
 }
 
 // Part of the immutable canonical command/outbox payload and request hash.
@@ -271,7 +273,8 @@ message Operation {
   string temporal_run_id = 8;
   // Opaque key/value (e.g. vm_project_name on create; virtual_machine_name when provision completes).
   map<string, string> metadata = 9;
-  // Caller principal that started the operation ('' for platform-started ops).
+  // Who started the operation; '' when the platform did. Customers read their own members and service
+  // accounts, "Metalhost" for a member of staff, and '' for anybody without access to the project.
   string principal = 10;
   // Stable machine-readable reason for a failed or cancelled operation, for
   // example CAPACITY_UNAVAILABLE. Empty otherwise.

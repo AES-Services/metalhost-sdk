@@ -3949,9 +3949,12 @@ type CreateStripeTopUpIntentRequest struct {
 	// Saved payment method (optional). When empty, the response carries a client_secret the
 	// browser uses to confirm a one-shot card without saving it.
 	PaymentMethodName string `protobuf:"bytes,4,opt,name=payment_method_name,json=paymentMethodName,proto3" json:"payment_method_name,omitempty"`
-	IdempotencyKey    string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Required with payment_method_name, whose card is charged by this request: repeating a
+	// request with the same key returns the top-up it started and does not charge the card again.
+	// Use a new key for another top-up, and after a declined card.
+	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateStripeTopUpIntentRequest) Reset() {

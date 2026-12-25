@@ -75,7 +75,7 @@ message Disk {
   int32 size_gib = 5;
   // [IMMUTABLE] Customer-facing storage tier — currently `nvme` only.
   string storage_class = 6;
-  // [OUTPUT_ONLY] PROVISIONING / AVAILABLE / ATTACHED / DELETING / DELETED.
+  // [OUTPUT_ONLY] PROVISIONING / AVAILABLE / ATTACHED / DELETING / DELETED / ERROR.
   string state = 7;
   // [OUTPUT_ONLY] VM the disk is currently attached to (`virtual-machines/{id}`); empty when AVAILABLE.
   string attached_vm = 8;
@@ -90,6 +90,8 @@ message Disk {
   // [IMMUTABLE] Tenant Network the disk lives in (`projects/{p}/networks/{id}`). Set at create
   // time; immutable. Disks can only attach to VMs on the same Network.
   string network_name = 13;
+  // [OUTPUT_ONLY] Why the disk is in ERROR, in a sentence for the customer. Empty otherwise.
+  string state_message = 14;
 }
 
 // CreateDiskRequest follows AIP-133 standard-create: a parent, the resource to create, and an

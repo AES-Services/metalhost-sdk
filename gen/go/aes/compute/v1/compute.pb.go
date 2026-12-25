@@ -212,15 +212,16 @@ type VirtualMachine struct {
 	// carried the address directly on a second, public interface; such VMs can no longer be
 	// created.
 	PublicIpv4 string `protobuf:"bytes,22,opt,name=public_ipv4,json=publicIpv4,proto3" json:"public_ipv4,omitempty"`
-	// The VM's IPv6 address, statically configured and pinned for the VM's lifetime. On a
+	// The VM's IPv6 address, pinned for the VM's lifetime. cloud-init configures it in the guest,
+	// except in a system installed from an ISO: enter it there by hand (VmGuestNetworkConfig). On a
 	// PRIVATE_NAT VM it is on the same interface as private_ipv4; every such VM has one, at
 	// no extra charge and with no request flag, and whether it can reach or be reached from
 	// the internet is the VM's internet policy (see VMNetworkSpec.private_only) and its
 	// firewall rules. On a LEGACY_DIRECT record it was on the separate public interface.
 	PublicIpv6 string `protobuf:"bytes,23,opt,name=public_ipv6,json=publicIpv6,proto3" json:"public_ipv6,omitempty"`
 	// Routed IPv6 /64 (CIDR form) dedicated to this VM at no extra charge. The whole prefix
-	// routes to the VM: the first address (<prefix>::1) is preconfigured in the guest; bind
-	// any others directly. Pinned for the VM's lifetime. Empty when the datacenter doesn't
+	// routes to the VM: the first address (<prefix>::1) is preconfigured in the guest, except in
+	// a system installed from an ISO; bind any others directly. Pinned for the VM's lifetime. Empty when the datacenter doesn't
 	// offer routed prefixes.
 	PublicIpv6Prefix string `protobuf:"bytes,37,opt,name=public_ipv6_prefix,json=publicIpv6Prefix,proto3" json:"public_ipv6_prefix,omitempty"`
 	// The Disk resource bound as the VM's boot device (`projects/{p}/disks/{id}`). Set on every
@@ -254,7 +255,9 @@ type VirtualMachine struct {
 	MtdSpendMinorDecimal           string `protobuf:"bytes,29,opt,name=mtd_spend_minor_decimal,json=mtdSpendMinorDecimal,proto3" json:"mtd_spend_minor_decimal,omitempty"`
 	// Linux login user cloud-init created for SSH access (`ssh <linux_username>@<public_ipv4>`).
 	// Set from CreateVirtualMachineRequest.linux_username. Empty on VMs created with a raw
-	// user_data cloud-config (the customer's YAML owns user creation) or on pre-feature rows.
+	// user_data cloud-config (the customer's YAML owns user creation), on VMs whose system was
+	// installed from an ISO, also when they got it with their disk (the installer creates the
+	// users), or on pre-feature rows.
 	LinuxUsername string `protobuf:"bytes,30,opt,name=linux_username,json=linuxUsername,proto3" json:"linux_username,omitempty"`
 	// Internal security groups attached to this VM's private NIC
 	// (`organizations/{org}/projects/{p}/securityGroups/{id}`). Empty = the VM is open to the
@@ -280,7 +283,9 @@ type VirtualMachine struct {
 	// PRIVATE_NAT uses private interfaces and separately managed public address mappings.
 	// An empty or unrecognized value means unknown; clients must not infer the model
 	// from address presence or use it to select a mutating network workflow.
-	NetworkModel  string `protobuf:"bytes,39,opt,name=network_model,json=networkModel,proto3" json:"network_model,omitempty"`
+	NetworkModel string `protobuf:"bytes,39,opt,name=network_model,json=networkModel,proto3" json:"network_model,omitempty"`
+	// The ISO this VM was created to install from. Unset on every other VM.
+	InstallMedia  *VMInstallMedia `protobuf:"bytes,40,opt,name=install_media,json=installMedia,proto3" json:"install_media,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -560,6 +565,88 @@ func (x *VirtualMachine) GetNetworkModel() string {
 	return ""
 }
 
+func (x *VirtualMachine) GetInstallMedia() *VMInstallMedia {
+	if x != nil {
+		return x.InstallMedia
+	}
+	return nil
+}
+
+// VMInstallMedia is the disc of a VM created with VMBootSpec.install_iso.
+type VMInstallMedia struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The library ISO the disc was made from. The disc is the VM's own copy: deleting the ISO from
+	// the library afterwards does not change it.
+	ObjectKey string `protobuf:"bytes,1,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
+	Filename  string `protobuf:"bytes,2,opt,name=filename,proto3" json:"filename,omitempty"`
+	// 0 until the disc is made.
+	SizeBytes int64 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	// PREPARING (waiting for the VM's boot disk, or being copied for the VM) / INSERTED (in the VM's
+	// CD-ROM drive) / EJECTING (being taken out; also after an EjectInstallMedia that failed, which
+	// can be repeated) / EJECTED (the drive is empty) / FAILED (the disc could not be made).
+	State         string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VMInstallMedia) Reset() {
+	*x = VMInstallMedia{}
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VMInstallMedia) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VMInstallMedia) ProtoMessage() {}
+
+func (x *VMInstallMedia) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VMInstallMedia.ProtoReflect.Descriptor instead.
+func (*VMInstallMedia) Descriptor() ([]byte, []int) {
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *VMInstallMedia) GetObjectKey() string {
+	if x != nil {
+		return x.ObjectKey
+	}
+	return ""
+}
+
+func (x *VMInstallMedia) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *VMInstallMedia) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *VMInstallMedia) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
 // ───────────────────────────── Declarative VM manifest ─────────────────────────────
 // The customer-facing, CLI-and-web-shared create document.
 // CreateVirtualMachine takes this directly; the web configures it and sends it, and (planned)
@@ -578,7 +665,7 @@ type VirtualMachineManifest struct {
 
 func (x *VirtualMachineManifest) Reset() {
 	*x = VirtualMachineManifest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[1]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -590,7 +677,7 @@ func (x *VirtualMachineManifest) String() string {
 func (*VirtualMachineManifest) ProtoMessage() {}
 
 func (x *VirtualMachineManifest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[1]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -603,7 +690,7 @@ func (x *VirtualMachineManifest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VirtualMachineManifest.ProtoReflect.Descriptor instead.
 func (*VirtualMachineManifest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{1}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *VirtualMachineManifest) GetApiVersion() string {
@@ -650,7 +737,7 @@ type VirtualMachineMetadata struct {
 
 func (x *VirtualMachineMetadata) Reset() {
 	*x = VirtualMachineMetadata{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[2]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -662,7 +749,7 @@ func (x *VirtualMachineMetadata) String() string {
 func (*VirtualMachineMetadata) ProtoMessage() {}
 
 func (x *VirtualMachineMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[2]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -675,7 +762,7 @@ func (x *VirtualMachineMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VirtualMachineMetadata.ProtoReflect.Descriptor instead.
 func (*VirtualMachineMetadata) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{2}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *VirtualMachineMetadata) GetName() string {
@@ -712,7 +799,7 @@ type VirtualMachineSpec struct {
 	Region string `protobuf:"bytes,1,opt,name=region,proto3" json:"region,omitempty"`
 	// Configurator shape. Required.
 	Compute *VMComputeSpec `protobuf:"bytes,2,opt,name=compute,proto3" json:"compute,omitempty"`
-	// Boot source. Required (one of image / image_url / disk_name).
+	// Boot source. Required (one of image / image_url / disk_name / install_iso).
 	Boot *VMBootSpec `protobuf:"bytes,3,opt,name=boot,proto3" json:"boot,omitempty"`
 	// Network attachment + public IP choice.
 	Network *VMNetworkSpec `protobuf:"bytes,4,opt,name=network,proto3" json:"network,omitempty"`
@@ -733,7 +820,7 @@ type VirtualMachineSpec struct {
 
 func (x *VirtualMachineSpec) Reset() {
 	*x = VirtualMachineSpec{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[3]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +832,7 @@ func (x *VirtualMachineSpec) String() string {
 func (*VirtualMachineSpec) ProtoMessage() {}
 
 func (x *VirtualMachineSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[3]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +845,7 @@ func (x *VirtualMachineSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VirtualMachineSpec.ProtoReflect.Descriptor instead.
 func (*VirtualMachineSpec) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{3}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *VirtualMachineSpec) GetRegion() string {
@@ -831,7 +918,7 @@ type VMComputeSpec struct {
 
 func (x *VMComputeSpec) Reset() {
 	*x = VMComputeSpec{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[4]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -843,7 +930,7 @@ func (x *VMComputeSpec) String() string {
 func (*VMComputeSpec) ProtoMessage() {}
 
 func (x *VMComputeSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[4]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,7 +943,7 @@ func (x *VMComputeSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMComputeSpec.ProtoReflect.Descriptor instead.
 func (*VMComputeSpec) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{4}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *VMComputeSpec) GetCpuClass() string {
@@ -897,7 +984,7 @@ type GPUSpec struct {
 
 func (x *GPUSpec) Reset() {
 	*x = GPUSpec{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[5]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -909,7 +996,7 @@ func (x *GPUSpec) String() string {
 func (*GPUSpec) ProtoMessage() {}
 
 func (x *GPUSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[5]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -922,7 +1009,7 @@ func (x *GPUSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPUSpec.ProtoReflect.Descriptor instead.
 func (*GPUSpec) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{5}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GPUSpec) GetModel() string {
@@ -947,18 +1034,27 @@ type VMBootSpec struct {
 	// Raw streamable image URL — escape hatch for non-catalog images. Mutually exclusive with
 	// image/disk_name.
 	ImageUrl string `protobuf:"bytes,2,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
-	// Boot disk size GiB (1..1024). Required when image/image_url is set.
+	// Boot disk size GiB (1..1024). Required when image/image_url/install_iso is set.
 	DiskGib int32 `protobuf:"varint,3,opt,name=disk_gib,json=diskGib,proto3" json:"disk_gib,omitempty"`
 	// Bind a pre-existing Disk as boot instead of importing an image (`projects/{p}/disks/{id}`).
 	// The disk must be AVAILABLE, same project+DC, unattached. Mutually exclusive with image/image_url.
-	DiskName      string `protobuf:"bytes,4,opt,name=disk_name,json=diskName,proto3" json:"disk_name,omitempty"`
+	// A disk that a VM already used, or that was restored from a snapshot, keeps its logins: users,
+	// passwords and sshd's password setting stay as they are. spec.users adds keys and users to it,
+	// and sets a password only where it names one.
+	DiskName string `protobuf:"bytes,4,opt,name=disk_name,json=diskName,proto3" json:"disk_name,omitempty"`
+	// Install the OS from an ISO in the organization's library: the object_key ListBareMetalISOs
+	// returns. The VM gets a blank boot disk of disk_gib and the ISO in its CD-ROM drive, and the
+	// OS is installed from the console. Mutually exclusive with image/image_url/disk_name. Refused
+	// with FAILED_PRECONDITION in a datacenter that cannot serve ISOs. spec.users and
+	// spec.cloud_init apply only if the installed OS runs cloud-init.
+	InstallIso    string `protobuf:"bytes,5,opt,name=install_iso,json=installIso,proto3" json:"install_iso,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VMBootSpec) Reset() {
 	*x = VMBootSpec{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[6]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -970,7 +1066,7 @@ func (x *VMBootSpec) String() string {
 func (*VMBootSpec) ProtoMessage() {}
 
 func (x *VMBootSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[6]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -983,7 +1079,7 @@ func (x *VMBootSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMBootSpec.ProtoReflect.Descriptor instead.
 func (*VMBootSpec) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{6}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *VMBootSpec) GetImage() string {
@@ -1010,6 +1106,13 @@ func (x *VMBootSpec) GetDiskGib() int32 {
 func (x *VMBootSpec) GetDiskName() string {
 	if x != nil {
 		return x.DiskName
+	}
+	return ""
+}
+
+func (x *VMBootSpec) GetInstallIso() string {
+	if x != nil {
+		return x.InstallIso
 	}
 	return ""
 }
@@ -1050,7 +1153,7 @@ type VMNetworkSpec struct {
 
 func (x *VMNetworkSpec) Reset() {
 	*x = VMNetworkSpec{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[7]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1062,7 +1165,7 @@ func (x *VMNetworkSpec) String() string {
 func (*VMNetworkSpec) ProtoMessage() {}
 
 func (x *VMNetworkSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[7]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1075,7 +1178,7 @@ func (x *VMNetworkSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMNetworkSpec.ProtoReflect.Descriptor instead.
 func (*VMNetworkSpec) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{7}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *VMNetworkSpec) GetNetwork() string {
@@ -1149,7 +1252,7 @@ type UserSpec struct {
 
 func (x *UserSpec) Reset() {
 	*x = UserSpec{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[8]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1161,7 +1264,7 @@ func (x *UserSpec) String() string {
 func (*UserSpec) ProtoMessage() {}
 
 func (x *UserSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[8]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1174,7 +1277,7 @@ func (x *UserSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserSpec.ProtoReflect.Descriptor instead.
 func (*UserSpec) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{8}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UserSpec) GetName() string {
@@ -1224,7 +1327,7 @@ type VMBillingSpec struct {
 
 func (x *VMBillingSpec) Reset() {
 	*x = VMBillingSpec{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[9]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1236,7 +1339,7 @@ func (x *VMBillingSpec) String() string {
 func (*VMBillingSpec) ProtoMessage() {}
 
 func (x *VMBillingSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[9]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1249,7 +1352,7 @@ func (x *VMBillingSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMBillingSpec.ProtoReflect.Descriptor instead.
 func (*VMBillingSpec) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{9}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *VMBillingSpec) GetMode() BillingMode {
@@ -1278,7 +1381,7 @@ type CreateVirtualMachineRequest struct {
 
 func (x *CreateVirtualMachineRequest) Reset() {
 	*x = CreateVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[10]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1290,7 +1393,7 @@ func (x *CreateVirtualMachineRequest) String() string {
 func (*CreateVirtualMachineRequest) ProtoMessage() {}
 
 func (x *CreateVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[10]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1303,7 +1406,7 @@ func (x *CreateVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*CreateVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{10}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateVirtualMachineRequest) GetManifest() *VirtualMachineManifest {
@@ -1339,7 +1442,7 @@ type BootDiskSpec struct {
 
 func (x *BootDiskSpec) Reset() {
 	*x = BootDiskSpec{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[11]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1351,7 +1454,7 @@ func (x *BootDiskSpec) String() string {
 func (*BootDiskSpec) ProtoMessage() {}
 
 func (x *BootDiskSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[11]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1364,7 +1467,7 @@ func (x *BootDiskSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootDiskSpec.ProtoReflect.Descriptor instead.
 func (*BootDiskSpec) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{11}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *BootDiskSpec) GetDisplayName() string {
@@ -1428,7 +1531,7 @@ type CreateVirtualMachineResponse struct {
 
 func (x *CreateVirtualMachineResponse) Reset() {
 	*x = CreateVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[12]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1440,7 +1543,7 @@ func (x *CreateVirtualMachineResponse) String() string {
 func (*CreateVirtualMachineResponse) ProtoMessage() {}
 
 func (x *CreateVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[12]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1453,7 +1556,7 @@ func (x *CreateVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*CreateVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{12}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateVirtualMachineResponse) GetOperation() *v1.Operation {
@@ -1479,7 +1582,7 @@ type GetVirtualMachineRequest struct {
 
 func (x *GetVirtualMachineRequest) Reset() {
 	*x = GetVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[13]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1491,7 +1594,7 @@ func (x *GetVirtualMachineRequest) String() string {
 func (*GetVirtualMachineRequest) ProtoMessage() {}
 
 func (x *GetVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[13]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1504,7 +1607,7 @@ func (x *GetVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*GetVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{13}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetVirtualMachineRequest) GetName() string {
@@ -1523,7 +1626,7 @@ type GetVirtualMachineResponse struct {
 
 func (x *GetVirtualMachineResponse) Reset() {
 	*x = GetVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[14]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1535,7 +1638,7 @@ func (x *GetVirtualMachineResponse) String() string {
 func (*GetVirtualMachineResponse) ProtoMessage() {}
 
 func (x *GetVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[14]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1548,7 +1651,7 @@ func (x *GetVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*GetVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{14}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
@@ -1569,7 +1672,7 @@ type ListVirtualMachinesRequest struct {
 
 func (x *ListVirtualMachinesRequest) Reset() {
 	*x = ListVirtualMachinesRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[15]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1581,7 +1684,7 @@ func (x *ListVirtualMachinesRequest) String() string {
 func (*ListVirtualMachinesRequest) ProtoMessage() {}
 
 func (x *ListVirtualMachinesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[15]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1594,7 +1697,7 @@ func (x *ListVirtualMachinesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVirtualMachinesRequest.ProtoReflect.Descriptor instead.
 func (*ListVirtualMachinesRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{15}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListVirtualMachinesRequest) GetProjectName() string {
@@ -1628,7 +1731,7 @@ type ListVirtualMachinesResponse struct {
 
 func (x *ListVirtualMachinesResponse) Reset() {
 	*x = ListVirtualMachinesResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[16]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1640,7 +1743,7 @@ func (x *ListVirtualMachinesResponse) String() string {
 func (*ListVirtualMachinesResponse) ProtoMessage() {}
 
 func (x *ListVirtualMachinesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[16]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1653,7 +1756,7 @@ func (x *ListVirtualMachinesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVirtualMachinesResponse.ProtoReflect.Descriptor instead.
 func (*ListVirtualMachinesResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{16}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListVirtualMachinesResponse) GetVirtualMachines() []*VirtualMachine {
@@ -1668,6 +1771,438 @@ func (x *ListVirtualMachinesResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+type ListDeletedVirtualMachinesRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ProjectName string                 `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	// Default 25, at most 100.
+	PageSize      int32  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDeletedVirtualMachinesRequest) Reset() {
+	*x = ListDeletedVirtualMachinesRequest{}
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDeletedVirtualMachinesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDeletedVirtualMachinesRequest) ProtoMessage() {}
+
+func (x *ListDeletedVirtualMachinesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDeletedVirtualMachinesRequest.ProtoReflect.Descriptor instead.
+func (*ListDeletedVirtualMachinesRequest) Descriptor() ([]byte, []int) {
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ListDeletedVirtualMachinesRequest) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
+}
+
+func (x *ListDeletedVirtualMachinesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListDeletedVirtualMachinesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListDeletedVirtualMachinesResponse struct {
+	state           protoimpl.MessageState   `protogen:"open.v1"`
+	VirtualMachines []*DeletedVirtualMachine `protobuf:"bytes,1,rep,name=virtual_machines,json=virtualMachines,proto3" json:"virtual_machines,omitempty"`
+	NextPageToken   string                   `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListDeletedVirtualMachinesResponse) Reset() {
+	*x = ListDeletedVirtualMachinesResponse{}
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDeletedVirtualMachinesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDeletedVirtualMachinesResponse) ProtoMessage() {}
+
+func (x *ListDeletedVirtualMachinesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDeletedVirtualMachinesResponse.ProtoReflect.Descriptor instead.
+func (*ListDeletedVirtualMachinesResponse) Descriptor() ([]byte, []int) {
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListDeletedVirtualMachinesResponse) GetVirtualMachines() []*DeletedVirtualMachine {
+	if x != nil {
+		return x.VirtualMachines
+	}
+	return nil
+}
+
+func (x *ListDeletedVirtualMachinesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+// DeletedVirtualMachine is what is still known about a VM that was deleted.
+type DeletedVirtualMachine struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Resource name, e.g. `virtual-machines/{id}`.
+	Name           string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Hostname       string `protobuf:"bytes,2,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	DatacenterName string `protobuf:"bytes,3,opt,name=datacenter_name,json=datacenterName,proto3" json:"datacenter_name,omitempty"`
+	Vcpus          int32  `protobuf:"varint,4,opt,name=vcpus,proto3" json:"vcpus,omitempty"`
+	RamGib         int32  `protobuf:"varint,5,opt,name=ram_gib,json=ramGib,proto3" json:"ram_gib,omitempty"`
+	CpuClass       string `protobuf:"bytes,6,opt,name=cpu_class,json=cpuClass,proto3" json:"cpu_class,omitempty"`
+	GpuModel       string `protobuf:"bytes,7,opt,name=gpu_model,json=gpuModel,proto3" json:"gpu_model,omitempty"`
+	GpuCount       int32  `protobuf:"varint,8,opt,name=gpu_count,json=gpuCount,proto3" json:"gpu_count,omitempty"`
+	CreateTimeUnix int64  `protobuf:"varint,9,opt,name=create_time_unix,json=createTimeUnix,proto3" json:"create_time_unix,omitempty"`
+	DeleteTimeUnix int64  `protobuf:"varint,10,opt,name=delete_time_unix,json=deleteTimeUnix,proto3" json:"delete_time_unix,omitempty"`
+	// The public addresses the VM had. Another customer may have one of them now.
+	Addresses []*DeletedVmAddress `protobuf:"bytes,11,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	// The disks that were attached when the VM was deleted.
+	Disks []*DeletedVmDisk `protobuf:"bytes,12,rep,name=disks,proto3" json:"disks,omitempty"`
+	// What the VM cost since spend_from_unix, before tax, in whole minor units of currency: its
+	// hourly usage, also what is metered but not billed yet, and its prepaid terms. Hourly usage is
+	// of the VM alone: disks, public IPs and backups are charged under their own names and are not
+	// part of it. A prepaid term is the price paid for the whole term, which includes the boot disk
+	// and public IPv4 it covers. Empty when the VM was deleted before the oldest usage records
+	// still kept.
+	SpendMinorDecimal string `protobuf:"bytes,13,opt,name=spend_minor_decimal,json=spendMinorDecimal,proto3" json:"spend_minor_decimal,omitempty"`
+	Currency          string `protobuf:"bytes,14,opt,name=currency,proto3" json:"currency,omitempty"`
+	// The day the spend counts from: the VM's creation, or a later day when older usage records
+	// are no longer kept. Zero when spend_minor_decimal is empty.
+	SpendFromUnix int64 `protobuf:"varint,15,opt,name=spend_from_unix,json=spendFromUnix,proto3" json:"spend_from_unix,omitempty"`
+	// True while some of the VM's usage is not metered or not billed yet, as for a day or so after
+	// its deletion. The spend can still change until then.
+	SpendPending  bool `protobuf:"varint,16,opt,name=spend_pending,json=spendPending,proto3" json:"spend_pending,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletedVirtualMachine) Reset() {
+	*x = DeletedVirtualMachine{}
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletedVirtualMachine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletedVirtualMachine) ProtoMessage() {}
+
+func (x *DeletedVirtualMachine) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletedVirtualMachine.ProtoReflect.Descriptor instead.
+func (*DeletedVirtualMachine) Descriptor() ([]byte, []int) {
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *DeletedVirtualMachine) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeletedVirtualMachine) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *DeletedVirtualMachine) GetDatacenterName() string {
+	if x != nil {
+		return x.DatacenterName
+	}
+	return ""
+}
+
+func (x *DeletedVirtualMachine) GetVcpus() int32 {
+	if x != nil {
+		return x.Vcpus
+	}
+	return 0
+}
+
+func (x *DeletedVirtualMachine) GetRamGib() int32 {
+	if x != nil {
+		return x.RamGib
+	}
+	return 0
+}
+
+func (x *DeletedVirtualMachine) GetCpuClass() string {
+	if x != nil {
+		return x.CpuClass
+	}
+	return ""
+}
+
+func (x *DeletedVirtualMachine) GetGpuModel() string {
+	if x != nil {
+		return x.GpuModel
+	}
+	return ""
+}
+
+func (x *DeletedVirtualMachine) GetGpuCount() int32 {
+	if x != nil {
+		return x.GpuCount
+	}
+	return 0
+}
+
+func (x *DeletedVirtualMachine) GetCreateTimeUnix() int64 {
+	if x != nil {
+		return x.CreateTimeUnix
+	}
+	return 0
+}
+
+func (x *DeletedVirtualMachine) GetDeleteTimeUnix() int64 {
+	if x != nil {
+		return x.DeleteTimeUnix
+	}
+	return 0
+}
+
+func (x *DeletedVirtualMachine) GetAddresses() []*DeletedVmAddress {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+func (x *DeletedVirtualMachine) GetDisks() []*DeletedVmDisk {
+	if x != nil {
+		return x.Disks
+	}
+	return nil
+}
+
+func (x *DeletedVirtualMachine) GetSpendMinorDecimal() string {
+	if x != nil {
+		return x.SpendMinorDecimal
+	}
+	return ""
+}
+
+func (x *DeletedVirtualMachine) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *DeletedVirtualMachine) GetSpendFromUnix() int64 {
+	if x != nil {
+		return x.SpendFromUnix
+	}
+	return 0
+}
+
+func (x *DeletedVirtualMachine) GetSpendPending() bool {
+	if x != nil {
+		return x.SpendPending
+	}
+	return false
+}
+
+type DeletedVmAddress struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An IPv4 address, an IPv6 address or an IPv6 range such as `2001:db8:1::/64`.
+	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	// When the VM had it. Zero when that was not recorded.
+	FromUnix      int64 `protobuf:"varint,2,opt,name=from_unix,json=fromUnix,proto3" json:"from_unix,omitempty"`
+	ToUnix        int64 `protobuf:"varint,3,opt,name=to_unix,json=toUnix,proto3" json:"to_unix,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletedVmAddress) Reset() {
+	*x = DeletedVmAddress{}
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletedVmAddress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletedVmAddress) ProtoMessage() {}
+
+func (x *DeletedVmAddress) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletedVmAddress.ProtoReflect.Descriptor instead.
+func (*DeletedVmAddress) Descriptor() ([]byte, []int) {
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *DeletedVmAddress) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *DeletedVmAddress) GetFromUnix() int64 {
+	if x != nil {
+		return x.FromUnix
+	}
+	return 0
+}
+
+func (x *DeletedVmAddress) GetToUnix() int64 {
+	if x != nil {
+		return x.ToUnix
+	}
+	return 0
+}
+
+type DeletedVmDisk struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Resource name of the disk.
+	Name        string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	DisplayName string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	SizeGib     int32  `protobuf:"varint,3,opt,name=size_gib,json=sizeGib,proto3" json:"size_gib,omitempty"`
+	// True for the disk the VM started from.
+	Boot bool `protobuf:"varint,4,opt,name=boot,proto3" json:"boot,omitempty"`
+	// False while the disk still exists and can be used.
+	Deleted       bool `protobuf:"varint,5,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletedVmDisk) Reset() {
+	*x = DeletedVmDisk{}
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletedVmDisk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletedVmDisk) ProtoMessage() {}
+
+func (x *DeletedVmDisk) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletedVmDisk.ProtoReflect.Descriptor instead.
+func (*DeletedVmDisk) Descriptor() ([]byte, []int) {
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *DeletedVmDisk) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeletedVmDisk) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *DeletedVmDisk) GetSizeGib() int32 {
+	if x != nil {
+		return x.SizeGib
+	}
+	return 0
+}
+
+func (x *DeletedVmDisk) GetBoot() bool {
+	if x != nil {
+		return x.Boot
+	}
+	return false
+}
+
+func (x *DeletedVmDisk) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
 }
 
 type DeleteVirtualMachineRequest struct {
@@ -1688,7 +2223,7 @@ type DeleteVirtualMachineRequest struct {
 
 func (x *DeleteVirtualMachineRequest) Reset() {
 	*x = DeleteVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[17]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1700,7 +2235,7 @@ func (x *DeleteVirtualMachineRequest) String() string {
 func (*DeleteVirtualMachineRequest) ProtoMessage() {}
 
 func (x *DeleteVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[17]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1713,7 +2248,7 @@ func (x *DeleteVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*DeleteVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{17}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DeleteVirtualMachineRequest) GetName() string {
@@ -1747,7 +2282,7 @@ type DeleteVirtualMachineResponse struct {
 
 func (x *DeleteVirtualMachineResponse) Reset() {
 	*x = DeleteVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[18]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1759,7 +2294,7 @@ func (x *DeleteVirtualMachineResponse) String() string {
 func (*DeleteVirtualMachineResponse) ProtoMessage() {}
 
 func (x *DeleteVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[18]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1772,7 +2307,7 @@ func (x *DeleteVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*DeleteVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{18}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DeleteVirtualMachineResponse) GetOperation() *v1.Operation {
@@ -1791,7 +2326,7 @@ type StartVirtualMachineRequest struct {
 
 func (x *StartVirtualMachineRequest) Reset() {
 	*x = StartVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[19]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1803,7 +2338,7 @@ func (x *StartVirtualMachineRequest) String() string {
 func (*StartVirtualMachineRequest) ProtoMessage() {}
 
 func (x *StartVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[19]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1816,7 +2351,7 @@ func (x *StartVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*StartVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{19}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *StartVirtualMachineRequest) GetName() string {
@@ -1837,7 +2372,7 @@ type StartVirtualMachineResponse struct {
 
 func (x *StartVirtualMachineResponse) Reset() {
 	*x = StartVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[20]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1849,7 +2384,7 @@ func (x *StartVirtualMachineResponse) String() string {
 func (*StartVirtualMachineResponse) ProtoMessage() {}
 
 func (x *StartVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[20]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1862,7 +2397,7 @@ func (x *StartVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*StartVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{20}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *StartVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
@@ -1897,7 +2432,7 @@ type StopVirtualMachineRequest struct {
 
 func (x *StopVirtualMachineRequest) Reset() {
 	*x = StopVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[21]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1909,7 +2444,7 @@ func (x *StopVirtualMachineRequest) String() string {
 func (*StopVirtualMachineRequest) ProtoMessage() {}
 
 func (x *StopVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[21]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1922,7 +2457,7 @@ func (x *StopVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*StopVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{21}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *StopVirtualMachineRequest) GetName() string {
@@ -1957,7 +2492,7 @@ type StopVirtualMachineResponse struct {
 
 func (x *StopVirtualMachineResponse) Reset() {
 	*x = StopVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[22]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1969,7 +2504,7 @@ func (x *StopVirtualMachineResponse) String() string {
 func (*StopVirtualMachineResponse) ProtoMessage() {}
 
 func (x *StopVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[22]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1982,7 +2517,7 @@ func (x *StopVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*StopVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{22}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *StopVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
@@ -2008,7 +2543,7 @@ type RestartVirtualMachineRequest struct {
 
 func (x *RestartVirtualMachineRequest) Reset() {
 	*x = RestartVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[23]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2020,7 +2555,7 @@ func (x *RestartVirtualMachineRequest) String() string {
 func (*RestartVirtualMachineRequest) ProtoMessage() {}
 
 func (x *RestartVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[23]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2033,7 +2568,7 @@ func (x *RestartVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*RestartVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{23}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RestartVirtualMachineRequest) GetName() string {
@@ -2052,7 +2587,7 @@ type RestartVirtualMachineResponse struct {
 
 func (x *RestartVirtualMachineResponse) Reset() {
 	*x = RestartVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[24]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2064,7 +2599,7 @@ func (x *RestartVirtualMachineResponse) String() string {
 func (*RestartVirtualMachineResponse) ProtoMessage() {}
 
 func (x *RestartVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[24]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2077,7 +2612,7 @@ func (x *RestartVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*RestartVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{24}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RestartVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
@@ -2095,8 +2630,8 @@ type ResizeVirtualMachineRequest struct {
 	// recompute consistently). Same 1–16 GiB RAM-per-vCPU ratio bounds as Create.
 	Vcpus  int32 `protobuf:"varint,3,opt,name=vcpus,proto3" json:"vcpus,omitempty"`
 	RamGib int32 `protobuf:"varint,4,opt,name=ram_gib,json=ramGib,proto3" json:"ram_gib,omitempty"`
-	// CPU class. Required — changing class is allowed but the datacenter must have capacity for
-	// the new class or the VM won't restart.
+	// CPU class of the VM. Required, and must be the class the VM has: another class is refused with
+	// FAILED_PRECONDITION. CreateVirtualMachineFromBackup can place a copy on another class.
 	CpuClass      string `protobuf:"bytes,5,opt,name=cpu_class,json=cpuClass,proto3" json:"cpu_class,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2104,7 +2639,7 @@ type ResizeVirtualMachineRequest struct {
 
 func (x *ResizeVirtualMachineRequest) Reset() {
 	*x = ResizeVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[25]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2651,7 @@ func (x *ResizeVirtualMachineRequest) String() string {
 func (*ResizeVirtualMachineRequest) ProtoMessage() {}
 
 func (x *ResizeVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[25]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2664,7 @@ func (x *ResizeVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*ResizeVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{25}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ResizeVirtualMachineRequest) GetName() string {
@@ -2163,8 +2698,7 @@ func (x *ResizeVirtualMachineRequest) GetCpuClass() string {
 type QuoteVirtualMachineResizeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// Target shape, same semantics as ResizeVirtualMachineRequest. cpu_class cannot change
-	// while a monthly term is active.
+	// Target shape, same semantics as ResizeVirtualMachineRequest. The CPU class can't change.
 	Vcpus         int32 `protobuf:"varint,2,opt,name=vcpus,proto3" json:"vcpus,omitempty"`
 	RamGib        int32 `protobuf:"varint,3,opt,name=ram_gib,json=ramGib,proto3" json:"ram_gib,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2173,7 +2707,7 @@ type QuoteVirtualMachineResizeRequest struct {
 
 func (x *QuoteVirtualMachineResizeRequest) Reset() {
 	*x = QuoteVirtualMachineResizeRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[26]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2185,7 +2719,7 @@ func (x *QuoteVirtualMachineResizeRequest) String() string {
 func (*QuoteVirtualMachineResizeRequest) ProtoMessage() {}
 
 func (x *QuoteVirtualMachineResizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[26]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2198,7 +2732,7 @@ func (x *QuoteVirtualMachineResizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteVirtualMachineResizeRequest.ProtoReflect.Descriptor instead.
 func (*QuoteVirtualMachineResizeRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{26}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *QuoteVirtualMachineResizeRequest) GetName() string {
@@ -2237,7 +2771,7 @@ type QuoteVirtualMachineResizeResponse struct {
 
 func (x *QuoteVirtualMachineResizeResponse) Reset() {
 	*x = QuoteVirtualMachineResizeResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[27]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2249,7 +2783,7 @@ func (x *QuoteVirtualMachineResizeResponse) String() string {
 func (*QuoteVirtualMachineResizeResponse) ProtoMessage() {}
 
 func (x *QuoteVirtualMachineResizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[27]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2262,7 +2796,7 @@ func (x *QuoteVirtualMachineResizeResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use QuoteVirtualMachineResizeResponse.ProtoReflect.Descriptor instead.
 func (*QuoteVirtualMachineResizeResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{27}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *QuoteVirtualMachineResizeResponse) GetReserved() bool {
@@ -2308,7 +2842,7 @@ type ResizeVirtualMachineResponse struct {
 
 func (x *ResizeVirtualMachineResponse) Reset() {
 	*x = ResizeVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[28]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2320,7 +2854,7 @@ func (x *ResizeVirtualMachineResponse) String() string {
 func (*ResizeVirtualMachineResponse) ProtoMessage() {}
 
 func (x *ResizeVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[28]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2333,7 +2867,7 @@ func (x *ResizeVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*ResizeVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{28}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ResizeVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
@@ -2360,7 +2894,7 @@ type SetVMAutorenewRequest struct {
 
 func (x *SetVMAutorenewRequest) Reset() {
 	*x = SetVMAutorenewRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[29]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2372,7 +2906,7 @@ func (x *SetVMAutorenewRequest) String() string {
 func (*SetVMAutorenewRequest) ProtoMessage() {}
 
 func (x *SetVMAutorenewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[29]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2385,7 +2919,7 @@ func (x *SetVMAutorenewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVMAutorenewRequest.ProtoReflect.Descriptor instead.
 func (*SetVMAutorenewRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{29}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetVMAutorenewRequest) GetName() string {
@@ -2411,7 +2945,7 @@ type SetVMAutorenewResponse struct {
 
 func (x *SetVMAutorenewResponse) Reset() {
 	*x = SetVMAutorenewResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[30]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2957,7 @@ func (x *SetVMAutorenewResponse) String() string {
 func (*SetVMAutorenewResponse) ProtoMessage() {}
 
 func (x *SetVMAutorenewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[30]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2970,7 @@ func (x *SetVMAutorenewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVMAutorenewResponse.ProtoReflect.Descriptor instead.
 func (*SetVMAutorenewResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{30}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SetVMAutorenewResponse) GetVirtualMachine() *VirtualMachine {
@@ -2455,7 +2989,7 @@ type RenewVMNowRequest struct {
 
 func (x *RenewVMNowRequest) Reset() {
 	*x = RenewVMNowRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[31]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2467,7 +3001,7 @@ func (x *RenewVMNowRequest) String() string {
 func (*RenewVMNowRequest) ProtoMessage() {}
 
 func (x *RenewVMNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[31]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2480,7 +3014,7 @@ func (x *RenewVMNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewVMNowRequest.ProtoReflect.Descriptor instead.
 func (*RenewVMNowRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{31}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RenewVMNowRequest) GetName() string {
@@ -2504,7 +3038,7 @@ type RenewVMNowResponse struct {
 
 func (x *RenewVMNowResponse) Reset() {
 	*x = RenewVMNowResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[32]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2516,7 +3050,7 @@ func (x *RenewVMNowResponse) String() string {
 func (*RenewVMNowResponse) ProtoMessage() {}
 
 func (x *RenewVMNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[32]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2529,7 +3063,7 @@ func (x *RenewVMNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewVMNowResponse.ProtoReflect.Descriptor instead.
 func (*RenewVMNowResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{32}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RenewVMNowResponse) GetVirtualMachine() *VirtualMachine {
@@ -2577,7 +3111,7 @@ type ReimageVirtualMachineRequest struct {
 
 func (x *ReimageVirtualMachineRequest) Reset() {
 	*x = ReimageVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[33]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2589,7 +3123,7 @@ func (x *ReimageVirtualMachineRequest) String() string {
 func (*ReimageVirtualMachineRequest) ProtoMessage() {}
 
 func (x *ReimageVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[33]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2602,7 +3136,7 @@ func (x *ReimageVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReimageVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*ReimageVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{33}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ReimageVirtualMachineRequest) GetName() string {
@@ -2637,7 +3171,7 @@ type ReimageVirtualMachineResponse struct {
 
 func (x *ReimageVirtualMachineResponse) Reset() {
 	*x = ReimageVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[34]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2649,7 +3183,7 @@ func (x *ReimageVirtualMachineResponse) String() string {
 func (*ReimageVirtualMachineResponse) ProtoMessage() {}
 
 func (x *ReimageVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[34]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2662,7 +3196,7 @@ func (x *ReimageVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReimageVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*ReimageVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{34}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ReimageVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
@@ -2673,6 +3207,95 @@ func (x *ReimageVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
 }
 
 func (x *ReimageVirtualMachineResponse) GetOperation() *v1.Operation {
+	if x != nil {
+		return x.Operation
+	}
+	return nil
+}
+
+type EjectInstallMediaRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EjectInstallMediaRequest) Reset() {
+	*x = EjectInstallMediaRequest{}
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EjectInstallMediaRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EjectInstallMediaRequest) ProtoMessage() {}
+
+func (x *EjectInstallMediaRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EjectInstallMediaRequest.ProtoReflect.Descriptor instead.
+func (*EjectInstallMediaRequest) Descriptor() ([]byte, []int) {
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *EjectInstallMediaRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type EjectInstallMediaResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Poll until terminal. VirtualMachine.install_media.state is then EJECTED.
+	Operation     *v1.Operation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EjectInstallMediaResponse) Reset() {
+	*x = EjectInstallMediaResponse{}
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EjectInstallMediaResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EjectInstallMediaResponse) ProtoMessage() {}
+
+func (x *EjectInstallMediaResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EjectInstallMediaResponse.ProtoReflect.Descriptor instead.
+func (*EjectInstallMediaResponse) Descriptor() ([]byte, []int) {
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *EjectInstallMediaResponse) GetOperation() *v1.Operation {
 	if x != nil {
 		return x.Operation
 	}
@@ -2690,7 +3313,7 @@ type OpenConsoleRequest struct {
 
 func (x *OpenConsoleRequest) Reset() {
 	*x = OpenConsoleRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[35]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2702,7 +3325,7 @@ func (x *OpenConsoleRequest) String() string {
 func (*OpenConsoleRequest) ProtoMessage() {}
 
 func (x *OpenConsoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[35]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2715,7 +3338,7 @@ func (x *OpenConsoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenConsoleRequest.ProtoReflect.Descriptor instead.
 func (*OpenConsoleRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{35}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *OpenConsoleRequest) GetName() string {
@@ -2748,7 +3371,7 @@ type OpenConsoleResponse struct {
 
 func (x *OpenConsoleResponse) Reset() {
 	*x = OpenConsoleResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[36]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2760,7 +3383,7 @@ func (x *OpenConsoleResponse) String() string {
 func (*OpenConsoleResponse) ProtoMessage() {}
 
 func (x *OpenConsoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[36]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2773,7 +3396,7 @@ func (x *OpenConsoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenConsoleResponse.ProtoReflect.Descriptor instead.
 func (*OpenConsoleResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{36}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *OpenConsoleResponse) GetWebsocketPath() string {
@@ -2846,7 +3469,7 @@ type VmSnapshot struct {
 
 func (x *VmSnapshot) Reset() {
 	*x = VmSnapshot{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[37]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2858,7 +3481,7 @@ func (x *VmSnapshot) String() string {
 func (*VmSnapshot) ProtoMessage() {}
 
 func (x *VmSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[37]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2871,7 +3494,7 @@ func (x *VmSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VmSnapshot.ProtoReflect.Descriptor instead.
 func (*VmSnapshot) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{37}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *VmSnapshot) GetName() string {
@@ -3033,7 +3656,7 @@ type BackupVolume struct {
 
 func (x *BackupVolume) Reset() {
 	*x = BackupVolume{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[38]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3045,7 +3668,7 @@ func (x *BackupVolume) String() string {
 func (*BackupVolume) ProtoMessage() {}
 
 func (x *BackupVolume) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[38]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3058,7 +3681,7 @@ func (x *BackupVolume) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupVolume.ProtoReflect.Descriptor instead.
 func (*BackupVolume) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{38}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *BackupVolume) GetSourceDisk() string {
@@ -3103,7 +3726,7 @@ type SnapshotVirtualMachineRequest struct {
 
 func (x *SnapshotVirtualMachineRequest) Reset() {
 	*x = SnapshotVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[39]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3115,7 +3738,7 @@ func (x *SnapshotVirtualMachineRequest) String() string {
 func (*SnapshotVirtualMachineRequest) ProtoMessage() {}
 
 func (x *SnapshotVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[39]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3128,7 +3751,7 @@ func (x *SnapshotVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*SnapshotVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{39}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SnapshotVirtualMachineRequest) GetVmName() string {
@@ -3168,7 +3791,7 @@ type SnapshotVirtualMachineResponse struct {
 
 func (x *SnapshotVirtualMachineResponse) Reset() {
 	*x = SnapshotVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[40]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3180,7 +3803,7 @@ func (x *SnapshotVirtualMachineResponse) String() string {
 func (*SnapshotVirtualMachineResponse) ProtoMessage() {}
 
 func (x *SnapshotVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[40]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3193,7 +3816,7 @@ func (x *SnapshotVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*SnapshotVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{40}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *SnapshotVirtualMachineResponse) GetSnapshot() *VmSnapshot {
@@ -3212,7 +3835,7 @@ type GetVmSnapshotRequest struct {
 
 func (x *GetVmSnapshotRequest) Reset() {
 	*x = GetVmSnapshotRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[41]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3224,7 +3847,7 @@ func (x *GetVmSnapshotRequest) String() string {
 func (*GetVmSnapshotRequest) ProtoMessage() {}
 
 func (x *GetVmSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[41]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3237,7 +3860,7 @@ func (x *GetVmSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVmSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*GetVmSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{41}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetVmSnapshotRequest) GetName() string {
@@ -3256,7 +3879,7 @@ type GetVmSnapshotResponse struct {
 
 func (x *GetVmSnapshotResponse) Reset() {
 	*x = GetVmSnapshotResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[42]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3268,7 +3891,7 @@ func (x *GetVmSnapshotResponse) String() string {
 func (*GetVmSnapshotResponse) ProtoMessage() {}
 
 func (x *GetVmSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[42]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3281,7 +3904,7 @@ func (x *GetVmSnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVmSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*GetVmSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{42}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetVmSnapshotResponse) GetSnapshot() *VmSnapshot {
@@ -3304,7 +3927,7 @@ type ListVmSnapshotsRequest struct {
 
 func (x *ListVmSnapshotsRequest) Reset() {
 	*x = ListVmSnapshotsRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[43]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3316,7 +3939,7 @@ func (x *ListVmSnapshotsRequest) String() string {
 func (*ListVmSnapshotsRequest) ProtoMessage() {}
 
 func (x *ListVmSnapshotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[43]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3329,7 +3952,7 @@ func (x *ListVmSnapshotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVmSnapshotsRequest.ProtoReflect.Descriptor instead.
 func (*ListVmSnapshotsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{43}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListVmSnapshotsRequest) GetProjectName() string {
@@ -3370,7 +3993,7 @@ type ListVmSnapshotsResponse struct {
 
 func (x *ListVmSnapshotsResponse) Reset() {
 	*x = ListVmSnapshotsResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[44]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3382,7 +4005,7 @@ func (x *ListVmSnapshotsResponse) String() string {
 func (*ListVmSnapshotsResponse) ProtoMessage() {}
 
 func (x *ListVmSnapshotsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[44]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3395,7 +4018,7 @@ func (x *ListVmSnapshotsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVmSnapshotsResponse.ProtoReflect.Descriptor instead.
 func (*ListVmSnapshotsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{44}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListVmSnapshotsResponse) GetVmSnapshots() []*VmSnapshot {
@@ -3421,7 +4044,7 @@ type DeleteVmSnapshotRequest struct {
 
 func (x *DeleteVmSnapshotRequest) Reset() {
 	*x = DeleteVmSnapshotRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[45]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3433,7 +4056,7 @@ func (x *DeleteVmSnapshotRequest) String() string {
 func (*DeleteVmSnapshotRequest) ProtoMessage() {}
 
 func (x *DeleteVmSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[45]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3446,7 +4069,7 @@ func (x *DeleteVmSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteVmSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*DeleteVmSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{45}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DeleteVmSnapshotRequest) GetName() string {
@@ -3464,7 +4087,7 @@ type DeleteVmSnapshotResponse struct {
 
 func (x *DeleteVmSnapshotResponse) Reset() {
 	*x = DeleteVmSnapshotResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[46]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3476,7 +4099,7 @@ func (x *DeleteVmSnapshotResponse) String() string {
 func (*DeleteVmSnapshotResponse) ProtoMessage() {}
 
 func (x *DeleteVmSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[46]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3489,7 +4112,7 @@ func (x *DeleteVmSnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteVmSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*DeleteVmSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{46}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{54}
 }
 
 type ListVMUtilizationRequest struct {
@@ -3501,7 +4124,7 @@ type ListVMUtilizationRequest struct {
 
 func (x *ListVMUtilizationRequest) Reset() {
 	*x = ListVMUtilizationRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[47]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3513,7 +4136,7 @@ func (x *ListVMUtilizationRequest) String() string {
 func (*ListVMUtilizationRequest) ProtoMessage() {}
 
 func (x *ListVMUtilizationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[47]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3526,7 +4149,7 @@ func (x *ListVMUtilizationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVMUtilizationRequest.ProtoReflect.Descriptor instead.
 func (*ListVMUtilizationRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{47}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListVMUtilizationRequest) GetProjectName() string {
@@ -3556,7 +4179,7 @@ type VMUtilization struct {
 
 func (x *VMUtilization) Reset() {
 	*x = VMUtilization{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[48]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3568,7 +4191,7 @@ func (x *VMUtilization) String() string {
 func (*VMUtilization) ProtoMessage() {}
 
 func (x *VMUtilization) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[48]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3581,7 +4204,7 @@ func (x *VMUtilization) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMUtilization.ProtoReflect.Descriptor instead.
 func (*VMUtilization) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{48}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *VMUtilization) GetVirtualMachineName() string {
@@ -3632,7 +4255,7 @@ type ListVMUtilizationResponse struct {
 
 func (x *ListVMUtilizationResponse) Reset() {
 	*x = ListVMUtilizationResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[49]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3644,7 +4267,7 @@ func (x *ListVMUtilizationResponse) String() string {
 func (*ListVMUtilizationResponse) ProtoMessage() {}
 
 func (x *ListVMUtilizationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[49]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3657,7 +4280,7 @@ func (x *ListVMUtilizationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVMUtilizationResponse.ProtoReflect.Descriptor instead.
 func (*ListVMUtilizationResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{49}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListVMUtilizationResponse) GetVms() []*VMUtilization {
@@ -3695,7 +4318,7 @@ type GetVMMetricsRequest struct {
 
 func (x *GetVMMetricsRequest) Reset() {
 	*x = GetVMMetricsRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[50]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3707,7 +4330,7 @@ func (x *GetVMMetricsRequest) String() string {
 func (*GetVMMetricsRequest) ProtoMessage() {}
 
 func (x *GetVMMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[50]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3720,7 +4343,7 @@ func (x *GetVMMetricsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVMMetricsRequest.ProtoReflect.Descriptor instead.
 func (*GetVMMetricsRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{50}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *GetVMMetricsRequest) GetName() string {
@@ -3761,7 +4384,7 @@ type MetricSample struct {
 
 func (x *MetricSample) Reset() {
 	*x = MetricSample{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[51]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3773,7 +4396,7 @@ func (x *MetricSample) String() string {
 func (*MetricSample) ProtoMessage() {}
 
 func (x *MetricSample) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[51]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3786,7 +4409,7 @@ func (x *MetricSample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricSample.ProtoReflect.Descriptor instead.
 func (*MetricSample) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{51}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *MetricSample) GetTimestampUnix() int64 {
@@ -3815,7 +4438,7 @@ type MetricSeries struct {
 
 func (x *MetricSeries) Reset() {
 	*x = MetricSeries{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[52]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3827,7 +4450,7 @@ func (x *MetricSeries) String() string {
 func (*MetricSeries) ProtoMessage() {}
 
 func (x *MetricSeries) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[52]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3840,7 +4463,7 @@ func (x *MetricSeries) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricSeries.ProtoReflect.Descriptor instead.
 func (*MetricSeries) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{52}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *MetricSeries) GetMetric() string {
@@ -3866,7 +4489,7 @@ type GetVMMetricsResponse struct {
 
 func (x *GetVMMetricsResponse) Reset() {
 	*x = GetVMMetricsResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[53]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3878,7 +4501,7 @@ func (x *GetVMMetricsResponse) String() string {
 func (*GetVMMetricsResponse) ProtoMessage() {}
 
 func (x *GetVMMetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[53]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3891,7 +4514,7 @@ func (x *GetVMMetricsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVMMetricsResponse.ProtoReflect.Descriptor instead.
 func (*GetVMMetricsResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{53}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetVMMetricsResponse) GetSeries() []*MetricSeries {
@@ -3918,7 +4541,7 @@ type CloneVirtualMachineRequest struct {
 
 func (x *CloneVirtualMachineRequest) Reset() {
 	*x = CloneVirtualMachineRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[54]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3930,7 +4553,7 @@ func (x *CloneVirtualMachineRequest) String() string {
 func (*CloneVirtualMachineRequest) ProtoMessage() {}
 
 func (x *CloneVirtualMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[54]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3943,7 +4566,7 @@ func (x *CloneVirtualMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloneVirtualMachineRequest.ProtoReflect.Descriptor instead.
 func (*CloneVirtualMachineRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{54}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *CloneVirtualMachineRequest) GetSourceVmName() string {
@@ -3989,7 +4612,7 @@ type CloneVirtualMachineResponse struct {
 
 func (x *CloneVirtualMachineResponse) Reset() {
 	*x = CloneVirtualMachineResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[55]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4001,7 +4624,7 @@ func (x *CloneVirtualMachineResponse) String() string {
 func (*CloneVirtualMachineResponse) ProtoMessage() {}
 
 func (x *CloneVirtualMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[55]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4014,7 +4637,7 @@ func (x *CloneVirtualMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloneVirtualMachineResponse.ProtoReflect.Descriptor instead.
 func (*CloneVirtualMachineResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{55}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *CloneVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
@@ -4052,11 +4675,24 @@ type CreateVirtualMachineFromBackupRequest struct {
 	RamGib   int32  `protobuf:"varint,6,opt,name=ram_gib,json=ramGib,proto3" json:"ram_gib,omitempty"`
 	CpuClass string `protobuf:"bytes,7,opt,name=cpu_class,json=cpuClass,proto3" json:"cpu_class,omitempty"`
 	// Same lifecycle / billing knobs as CreateVirtualMachine.
-	BillingMode      BillingMode `protobuf:"varint,8,opt,name=billing_mode,json=billingMode,proto3,enum=aes.compute.v1.BillingMode" json:"billing_mode,omitempty"`
-	Autorenew        bool        `protobuf:"varint,9,opt,name=autorenew,proto3" json:"autorenew,omitempty"`
-	AssignPublicIpv4 bool        `protobuf:"varint,10,opt,name=assign_public_ipv4,json=assignPublicIpv4,proto3" json:"assign_public_ipv4,omitempty"`
-	SshKeyNames      []string    `protobuf:"bytes,11,rep,name=ssh_key_names,json=sshKeyNames,proto3" json:"ssh_key_names,omitempty"`
-	UserData         string      `protobuf:"bytes,12,opt,name=user_data,json=userData,proto3" json:"user_data,omitempty"`
+	BillingMode BillingMode `protobuf:"varint,8,opt,name=billing_mode,json=billingMode,proto3,enum=aes.compute.v1.BillingMode" json:"billing_mode,omitempty"`
+	Autorenew   bool        `protobuf:"varint,9,opt,name=autorenew,proto3" json:"autorenew,omitempty"`
+	// Also adds the firewall rule of a new VM: inbound SSH (TCP 22) from anywhere over IPv4 and IPv6.
+	// It can be removed later. Without a public IPv4 the new VM has no firewall rule, and its firewall
+	// lets nothing in from the internet. The rules of the original VM are not copied. Ignored when the
+	// backed-up VM was private-only.
+	AssignPublicIpv4 bool `protobuf:"varint,10,opt,name=assign_public_ipv4,json=assignPublicIpv4,proto3" json:"assign_public_ipv4,omitempty"`
+	// Keys to add for the login user of the backed-up VM, who also gets passwordless sudo. With or
+	// without keys, the new VM keeps the logins of the backup: passwords and sshd's password setting
+	// stay as they are. Refused when the backup has none on record, for
+	// example because the VM was installed from an ISO, its own cloud_init made its users, or it was
+	// created from an image URL or an existing disk without users.
+	SshKeyNames []string `protobuf:"bytes,11,rep,name=ssh_key_names,json=sshKeyNames,proto3" json:"ssh_key_names,omitempty"`
+	// Raw cloud-init userdata for the new VM. The keys are added to it. What it says about users and
+	// sshd is applied. A MIME multipart document can't be combined with keys, and is used exactly as it
+	// is: cloud-init then locks the password of the image's default user, unless the document has
+	// `users: []`.
+	UserData string `protobuf:"bytes,12,opt,name=user_data,json=userData,proto3" json:"user_data,omitempty"`
 	// Labels/annotations applied to the new VM (NOT inherited — same posture as Clone).
 	Labels        map[string]string `protobuf:"bytes,14,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Annotations   map[string]string `protobuf:"bytes,15,rep,name=annotations,proto3" json:"annotations,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -4066,7 +4702,7 @@ type CreateVirtualMachineFromBackupRequest struct {
 
 func (x *CreateVirtualMachineFromBackupRequest) Reset() {
 	*x = CreateVirtualMachineFromBackupRequest{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[56]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4078,7 +4714,7 @@ func (x *CreateVirtualMachineFromBackupRequest) String() string {
 func (*CreateVirtualMachineFromBackupRequest) ProtoMessage() {}
 
 func (x *CreateVirtualMachineFromBackupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[56]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4091,7 +4727,7 @@ func (x *CreateVirtualMachineFromBackupRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use CreateVirtualMachineFromBackupRequest.ProtoReflect.Descriptor instead.
 func (*CreateVirtualMachineFromBackupRequest) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{56}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *CreateVirtualMachineFromBackupRequest) GetVmSnapshotName() string {
@@ -4201,7 +4837,7 @@ type CreateVirtualMachineFromBackupResponse struct {
 
 func (x *CreateVirtualMachineFromBackupResponse) Reset() {
 	*x = CreateVirtualMachineFromBackupResponse{}
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[57]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4213,7 +4849,7 @@ func (x *CreateVirtualMachineFromBackupResponse) String() string {
 func (*CreateVirtualMachineFromBackupResponse) ProtoMessage() {}
 
 func (x *CreateVirtualMachineFromBackupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_aes_compute_v1_compute_proto_msgTypes[57]
+	mi := &file_aes_compute_v1_compute_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4226,7 +4862,7 @@ func (x *CreateVirtualMachineFromBackupResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use CreateVirtualMachineFromBackupResponse.ProtoReflect.Descriptor instead.
 func (*CreateVirtualMachineFromBackupResponse) Descriptor() ([]byte, []int) {
-	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{57}
+	return file_aes_compute_v1_compute_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *CreateVirtualMachineFromBackupResponse) GetVirtualMachine() *VirtualMachine {
@@ -4254,7 +4890,7 @@ var File_aes_compute_v1_compute_proto protoreflect.FileDescriptor
 
 const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"\n" +
-	"\x1caes/compute/v1/compute.proto\x12\x0eaes.compute.v1\x1a\x1baes/ops/v1/operations.proto\"\x80\r\n" +
+	"\x1caes/compute/v1/compute.proto\x12\x0eaes.compute.v1\x1a\x1baes/ops/v1/operations.proto\"\xc5\r\n" +
 	"\x0eVirtualMachine\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fproject_name\x18\x02 \x01(\tR\vprojectName\x12'\n" +
@@ -4294,13 +4930,21 @@ const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"\n" +
 	"created_by\x18$ \x01(\tR\tcreatedBy\x12K\n" +
 	"#renewal_cost_per_hour_minor_decimal\x18& \x01(\tR\x1erenewalCostPerHourMinorDecimal\x12#\n" +
-	"\rnetwork_model\x18' \x01(\tR\fnetworkModel\x1a9\n" +
+	"\rnetwork_model\x18' \x01(\tR\fnetworkModel\x12C\n" +
+	"\rinstall_media\x18( \x01(\v2\x1e.aes.compute.v1.VMInstallMediaR\finstallMedia\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +
 	"\x10AnnotationsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x04\x10\x05J\x04\b\x0f\x10\x10J\x04\b\x11\x10\x12J\x04\b\x12\x10\x13R\rinstance_typeR\vexternal_ipR\rdisk_size_gibR\x0eboot_image_url\"\xc9\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x04\x10\x05J\x04\b\x0f\x10\x10J\x04\b\x11\x10\x12J\x04\b\x12\x10\x13R\rinstance_typeR\vexternal_ipR\rdisk_size_gibR\x0eboot_image_url\"\x80\x01\n" +
+	"\x0eVMInstallMedia\x12\x1d\n" +
+	"\n" +
+	"object_key\x18\x01 \x01(\tR\tobjectKey\x12\x1a\n" +
+	"\bfilename\x18\x02 \x01(\tR\bfilename\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x03 \x01(\x03R\tsizeBytes\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\"\xc9\x01\n" +
 	"\x16VirtualMachineManifest\x12\x1f\n" +
 	"\vapi_version\x18\x01 \x01(\tR\n" +
 	"apiVersion\x12\x12\n" +
@@ -4335,13 +4979,15 @@ const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"\x03gpu\x18\x04 \x01(\v2\x17.aes.compute.v1.GPUSpecR\x03gpu\"5\n" +
 	"\aGPUSpec\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"w\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\x98\x01\n" +
 	"\n" +
 	"VMBootSpec\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x1b\n" +
 	"\timage_url\x18\x02 \x01(\tR\bimageUrl\x12\x19\n" +
 	"\bdisk_gib\x18\x03 \x01(\x05R\adiskGib\x12\x1b\n" +
-	"\tdisk_name\x18\x04 \x01(\tR\bdiskName\"\xaf\x02\n" +
+	"\tdisk_name\x18\x04 \x01(\tR\bdiskName\x12\x1f\n" +
+	"\vinstall_iso\x18\x05 \x01(\tR\n" +
+	"installIso\"\xaf\x02\n" +
 	"\rVMNetworkSpec\x12\x18\n" +
 	"\anetwork\x18\x01 \x01(\tR\anetwork\x12\x1f\n" +
 	"\vpublic_ipv4\x18\x02 \x01(\bR\n" +
@@ -4393,7 +5039,43 @@ const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\"\x90\x01\n" +
 	"\x1bListVirtualMachinesResponse\x12I\n" +
 	"\x10virtual_machines\x18\x01 \x03(\v2\x1e.aes.compute.v1.VirtualMachineR\x0fvirtualMachines\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"y\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x82\x01\n" +
+	"!ListDeletedVirtualMachinesRequest\x12!\n" +
+	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"\x9e\x01\n" +
+	"\"ListDeletedVirtualMachinesResponse\x12P\n" +
+	"\x10virtual_machines\x18\x01 \x03(\v2%.aes.compute.v1.DeletedVirtualMachineR\x0fvirtualMachines\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xd8\x04\n" +
+	"\x15DeletedVirtualMachine\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
+	"\bhostname\x18\x02 \x01(\tR\bhostname\x12'\n" +
+	"\x0fdatacenter_name\x18\x03 \x01(\tR\x0edatacenterName\x12\x14\n" +
+	"\x05vcpus\x18\x04 \x01(\x05R\x05vcpus\x12\x17\n" +
+	"\aram_gib\x18\x05 \x01(\x05R\x06ramGib\x12\x1b\n" +
+	"\tcpu_class\x18\x06 \x01(\tR\bcpuClass\x12\x1b\n" +
+	"\tgpu_model\x18\a \x01(\tR\bgpuModel\x12\x1b\n" +
+	"\tgpu_count\x18\b \x01(\x05R\bgpuCount\x12(\n" +
+	"\x10create_time_unix\x18\t \x01(\x03R\x0ecreateTimeUnix\x12(\n" +
+	"\x10delete_time_unix\x18\n" +
+	" \x01(\x03R\x0edeleteTimeUnix\x12>\n" +
+	"\taddresses\x18\v \x03(\v2 .aes.compute.v1.DeletedVmAddressR\taddresses\x123\n" +
+	"\x05disks\x18\f \x03(\v2\x1d.aes.compute.v1.DeletedVmDiskR\x05disks\x12.\n" +
+	"\x13spend_minor_decimal\x18\r \x01(\tR\x11spendMinorDecimal\x12\x1a\n" +
+	"\bcurrency\x18\x0e \x01(\tR\bcurrency\x12&\n" +
+	"\x0fspend_from_unix\x18\x0f \x01(\x03R\rspendFromUnix\x12#\n" +
+	"\rspend_pending\x18\x10 \x01(\bR\fspendPending\"b\n" +
+	"\x10DeletedVmAddress\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1b\n" +
+	"\tfrom_unix\x18\x02 \x01(\x03R\bfromUnix\x12\x17\n" +
+	"\ato_unix\x18\x03 \x01(\x03R\x06toUnix\"\x8f\x01\n" +
+	"\rDeletedVmDisk\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x19\n" +
+	"\bsize_gib\x18\x03 \x01(\x05R\asizeGib\x12\x12\n" +
+	"\x04boot\x18\x04 \x01(\bR\x04boot\x12\x18\n" +
+	"\adeleted\x18\x05 \x01(\bR\adeleted\"y\n" +
 	"\x1bDeleteVirtualMachineRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04etag\x18\x02 \x01(\tR\x04etag\x122\n" +
@@ -4452,7 +5134,11 @@ const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"image_name\"\x9d\x01\n" +
 	"\x1dReimageVirtualMachineResponse\x12G\n" +
 	"\x0fvirtual_machine\x18\x01 \x01(\v2\x1e.aes.compute.v1.VirtualMachineR\x0evirtualMachine\x123\n" +
-	"\toperation\x18\x02 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"Y\n" +
+	"\toperation\x18\x02 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\".\n" +
+	"\x18EjectInstallMediaRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"P\n" +
+	"\x19EjectInstallMediaResponse\x123\n" +
+	"\toperation\x18\x01 \x01(\v2\x15.aes.ops.v1.OperationR\toperation\"Y\n" +
 	"\x12OpenConsoleRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x1b.aes.compute.v1.ConsoleTypeR\x04type\"z\n" +
@@ -4601,11 +5287,12 @@ const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"\vConsoleType\x12\x1c\n" +
 	"\x18CONSOLE_TYPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13CONSOLE_TYPE_SERIAL\x10\x01\x12\x14\n" +
-	"\x10CONSOLE_TYPE_VNC\x10\x022\x86\x12\n" +
+	"\x10CONSOLE_TYPE_VNC\x10\x022\xf6\x13\n" +
 	"\x0eComputeService\x12q\n" +
 	"\x14CreateVirtualMachine\x12+.aes.compute.v1.CreateVirtualMachineRequest\x1a,.aes.compute.v1.CreateVirtualMachineResponse\x12h\n" +
 	"\x11GetVirtualMachine\x12(.aes.compute.v1.GetVirtualMachineRequest\x1a).aes.compute.v1.GetVirtualMachineResponse\x12n\n" +
-	"\x13ListVirtualMachines\x12*.aes.compute.v1.ListVirtualMachinesRequest\x1a+.aes.compute.v1.ListVirtualMachinesResponse\x12n\n" +
+	"\x13ListVirtualMachines\x12*.aes.compute.v1.ListVirtualMachinesRequest\x1a+.aes.compute.v1.ListVirtualMachinesResponse\x12\x83\x01\n" +
+	"\x1aListDeletedVirtualMachines\x121.aes.compute.v1.ListDeletedVirtualMachinesRequest\x1a2.aes.compute.v1.ListDeletedVirtualMachinesResponse\x12n\n" +
 	"\x13StartVirtualMachine\x12*.aes.compute.v1.StartVirtualMachineRequest\x1a+.aes.compute.v1.StartVirtualMachineResponse\x12k\n" +
 	"\x12StopVirtualMachine\x12).aes.compute.v1.StopVirtualMachineRequest\x1a*.aes.compute.v1.StopVirtualMachineResponse\x12t\n" +
 	"\x15RestartVirtualMachine\x12,.aes.compute.v1.RestartVirtualMachineRequest\x1a-.aes.compute.v1.RestartVirtualMachineResponse\x12q\n" +
@@ -4614,7 +5301,8 @@ const file_aes_compute_v1_compute_proto_rawDesc = "" +
 	"\x0eSetVMAutorenew\x12%.aes.compute.v1.SetVMAutorenewRequest\x1a&.aes.compute.v1.SetVMAutorenewResponse\x12S\n" +
 	"\n" +
 	"RenewVMNow\x12!.aes.compute.v1.RenewVMNowRequest\x1a\".aes.compute.v1.RenewVMNowResponse\x12t\n" +
-	"\x15ReimageVirtualMachine\x12,.aes.compute.v1.ReimageVirtualMachineRequest\x1a-.aes.compute.v1.ReimageVirtualMachineResponse\x12V\n" +
+	"\x15ReimageVirtualMachine\x12,.aes.compute.v1.ReimageVirtualMachineRequest\x1a-.aes.compute.v1.ReimageVirtualMachineResponse\x12h\n" +
+	"\x11EjectInstallMedia\x12(.aes.compute.v1.EjectInstallMediaRequest\x1a).aes.compute.v1.EjectInstallMediaResponse\x12V\n" +
 	"\vOpenConsole\x12\".aes.compute.v1.OpenConsoleRequest\x1a#.aes.compute.v1.OpenConsoleResponse\x12w\n" +
 	"\x16SnapshotVirtualMachine\x12-.aes.compute.v1.SnapshotVirtualMachineRequest\x1a..aes.compute.v1.SnapshotVirtualMachineResponse\x12\\\n" +
 	"\rGetVmSnapshot\x12$.aes.compute.v1.GetVmSnapshotRequest\x1a%.aes.compute.v1.GetVmSnapshotResponse\x12b\n" +
@@ -4640,186 +5328,203 @@ func file_aes_compute_v1_compute_proto_rawDescGZIP() []byte {
 }
 
 var file_aes_compute_v1_compute_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_aes_compute_v1_compute_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
+var file_aes_compute_v1_compute_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
 var file_aes_compute_v1_compute_proto_goTypes = []any{
 	(BillingMode)(0),                               // 0: aes.compute.v1.BillingMode
 	(ConsoleType)(0),                               // 1: aes.compute.v1.ConsoleType
 	(*VirtualMachine)(nil),                         // 2: aes.compute.v1.VirtualMachine
-	(*VirtualMachineManifest)(nil),                 // 3: aes.compute.v1.VirtualMachineManifest
-	(*VirtualMachineMetadata)(nil),                 // 4: aes.compute.v1.VirtualMachineMetadata
-	(*VirtualMachineSpec)(nil),                     // 5: aes.compute.v1.VirtualMachineSpec
-	(*VMComputeSpec)(nil),                          // 6: aes.compute.v1.VMComputeSpec
-	(*GPUSpec)(nil),                                // 7: aes.compute.v1.GPUSpec
-	(*VMBootSpec)(nil),                             // 8: aes.compute.v1.VMBootSpec
-	(*VMNetworkSpec)(nil),                          // 9: aes.compute.v1.VMNetworkSpec
-	(*UserSpec)(nil),                               // 10: aes.compute.v1.UserSpec
-	(*VMBillingSpec)(nil),                          // 11: aes.compute.v1.VMBillingSpec
-	(*CreateVirtualMachineRequest)(nil),            // 12: aes.compute.v1.CreateVirtualMachineRequest
-	(*BootDiskSpec)(nil),                           // 13: aes.compute.v1.BootDiskSpec
-	(*CreateVirtualMachineResponse)(nil),           // 14: aes.compute.v1.CreateVirtualMachineResponse
-	(*GetVirtualMachineRequest)(nil),               // 15: aes.compute.v1.GetVirtualMachineRequest
-	(*GetVirtualMachineResponse)(nil),              // 16: aes.compute.v1.GetVirtualMachineResponse
-	(*ListVirtualMachinesRequest)(nil),             // 17: aes.compute.v1.ListVirtualMachinesRequest
-	(*ListVirtualMachinesResponse)(nil),            // 18: aes.compute.v1.ListVirtualMachinesResponse
-	(*DeleteVirtualMachineRequest)(nil),            // 19: aes.compute.v1.DeleteVirtualMachineRequest
-	(*DeleteVirtualMachineResponse)(nil),           // 20: aes.compute.v1.DeleteVirtualMachineResponse
-	(*StartVirtualMachineRequest)(nil),             // 21: aes.compute.v1.StartVirtualMachineRequest
-	(*StartVirtualMachineResponse)(nil),            // 22: aes.compute.v1.StartVirtualMachineResponse
-	(*StopVirtualMachineRequest)(nil),              // 23: aes.compute.v1.StopVirtualMachineRequest
-	(*StopVirtualMachineResponse)(nil),             // 24: aes.compute.v1.StopVirtualMachineResponse
-	(*RestartVirtualMachineRequest)(nil),           // 25: aes.compute.v1.RestartVirtualMachineRequest
-	(*RestartVirtualMachineResponse)(nil),          // 26: aes.compute.v1.RestartVirtualMachineResponse
-	(*ResizeVirtualMachineRequest)(nil),            // 27: aes.compute.v1.ResizeVirtualMachineRequest
-	(*QuoteVirtualMachineResizeRequest)(nil),       // 28: aes.compute.v1.QuoteVirtualMachineResizeRequest
-	(*QuoteVirtualMachineResizeResponse)(nil),      // 29: aes.compute.v1.QuoteVirtualMachineResizeResponse
-	(*ResizeVirtualMachineResponse)(nil),           // 30: aes.compute.v1.ResizeVirtualMachineResponse
-	(*SetVMAutorenewRequest)(nil),                  // 31: aes.compute.v1.SetVMAutorenewRequest
-	(*SetVMAutorenewResponse)(nil),                 // 32: aes.compute.v1.SetVMAutorenewResponse
-	(*RenewVMNowRequest)(nil),                      // 33: aes.compute.v1.RenewVMNowRequest
-	(*RenewVMNowResponse)(nil),                     // 34: aes.compute.v1.RenewVMNowResponse
-	(*ReimageVirtualMachineRequest)(nil),           // 35: aes.compute.v1.ReimageVirtualMachineRequest
-	(*ReimageVirtualMachineResponse)(nil),          // 36: aes.compute.v1.ReimageVirtualMachineResponse
-	(*OpenConsoleRequest)(nil),                     // 37: aes.compute.v1.OpenConsoleRequest
-	(*OpenConsoleResponse)(nil),                    // 38: aes.compute.v1.OpenConsoleResponse
-	(*VmSnapshot)(nil),                             // 39: aes.compute.v1.VmSnapshot
-	(*BackupVolume)(nil),                           // 40: aes.compute.v1.BackupVolume
-	(*SnapshotVirtualMachineRequest)(nil),          // 41: aes.compute.v1.SnapshotVirtualMachineRequest
-	(*SnapshotVirtualMachineResponse)(nil),         // 42: aes.compute.v1.SnapshotVirtualMachineResponse
-	(*GetVmSnapshotRequest)(nil),                   // 43: aes.compute.v1.GetVmSnapshotRequest
-	(*GetVmSnapshotResponse)(nil),                  // 44: aes.compute.v1.GetVmSnapshotResponse
-	(*ListVmSnapshotsRequest)(nil),                 // 45: aes.compute.v1.ListVmSnapshotsRequest
-	(*ListVmSnapshotsResponse)(nil),                // 46: aes.compute.v1.ListVmSnapshotsResponse
-	(*DeleteVmSnapshotRequest)(nil),                // 47: aes.compute.v1.DeleteVmSnapshotRequest
-	(*DeleteVmSnapshotResponse)(nil),               // 48: aes.compute.v1.DeleteVmSnapshotResponse
-	(*ListVMUtilizationRequest)(nil),               // 49: aes.compute.v1.ListVMUtilizationRequest
-	(*VMUtilization)(nil),                          // 50: aes.compute.v1.VMUtilization
-	(*ListVMUtilizationResponse)(nil),              // 51: aes.compute.v1.ListVMUtilizationResponse
-	(*GetVMMetricsRequest)(nil),                    // 52: aes.compute.v1.GetVMMetricsRequest
-	(*MetricSample)(nil),                           // 53: aes.compute.v1.MetricSample
-	(*MetricSeries)(nil),                           // 54: aes.compute.v1.MetricSeries
-	(*GetVMMetricsResponse)(nil),                   // 55: aes.compute.v1.GetVMMetricsResponse
-	(*CloneVirtualMachineRequest)(nil),             // 56: aes.compute.v1.CloneVirtualMachineRequest
-	(*CloneVirtualMachineResponse)(nil),            // 57: aes.compute.v1.CloneVirtualMachineResponse
-	(*CreateVirtualMachineFromBackupRequest)(nil),  // 58: aes.compute.v1.CreateVirtualMachineFromBackupRequest
-	(*CreateVirtualMachineFromBackupResponse)(nil), // 59: aes.compute.v1.CreateVirtualMachineFromBackupResponse
-	nil,                  // 60: aes.compute.v1.VirtualMachine.LabelsEntry
-	nil,                  // 61: aes.compute.v1.VirtualMachine.AnnotationsEntry
-	nil,                  // 62: aes.compute.v1.VirtualMachineMetadata.LabelsEntry
-	nil,                  // 63: aes.compute.v1.VirtualMachineMetadata.AnnotationsEntry
-	nil,                  // 64: aes.compute.v1.BootDiskSpec.LabelsEntry
-	nil,                  // 65: aes.compute.v1.BootDiskSpec.AnnotationsEntry
-	nil,                  // 66: aes.compute.v1.VmSnapshot.LabelsEntry
-	nil,                  // 67: aes.compute.v1.VmSnapshot.AnnotationsEntry
-	nil,                  // 68: aes.compute.v1.SnapshotVirtualMachineRequest.LabelsEntry
-	nil,                  // 69: aes.compute.v1.SnapshotVirtualMachineRequest.AnnotationsEntry
-	nil,                  // 70: aes.compute.v1.CloneVirtualMachineRequest.LabelsEntry
-	nil,                  // 71: aes.compute.v1.CloneVirtualMachineRequest.AnnotationsEntry
-	nil,                  // 72: aes.compute.v1.CreateVirtualMachineFromBackupRequest.LabelsEntry
-	nil,                  // 73: aes.compute.v1.CreateVirtualMachineFromBackupRequest.AnnotationsEntry
-	(*v1.Operation)(nil), // 74: aes.ops.v1.Operation
+	(*VMInstallMedia)(nil),                         // 3: aes.compute.v1.VMInstallMedia
+	(*VirtualMachineManifest)(nil),                 // 4: aes.compute.v1.VirtualMachineManifest
+	(*VirtualMachineMetadata)(nil),                 // 5: aes.compute.v1.VirtualMachineMetadata
+	(*VirtualMachineSpec)(nil),                     // 6: aes.compute.v1.VirtualMachineSpec
+	(*VMComputeSpec)(nil),                          // 7: aes.compute.v1.VMComputeSpec
+	(*GPUSpec)(nil),                                // 8: aes.compute.v1.GPUSpec
+	(*VMBootSpec)(nil),                             // 9: aes.compute.v1.VMBootSpec
+	(*VMNetworkSpec)(nil),                          // 10: aes.compute.v1.VMNetworkSpec
+	(*UserSpec)(nil),                               // 11: aes.compute.v1.UserSpec
+	(*VMBillingSpec)(nil),                          // 12: aes.compute.v1.VMBillingSpec
+	(*CreateVirtualMachineRequest)(nil),            // 13: aes.compute.v1.CreateVirtualMachineRequest
+	(*BootDiskSpec)(nil),                           // 14: aes.compute.v1.BootDiskSpec
+	(*CreateVirtualMachineResponse)(nil),           // 15: aes.compute.v1.CreateVirtualMachineResponse
+	(*GetVirtualMachineRequest)(nil),               // 16: aes.compute.v1.GetVirtualMachineRequest
+	(*GetVirtualMachineResponse)(nil),              // 17: aes.compute.v1.GetVirtualMachineResponse
+	(*ListVirtualMachinesRequest)(nil),             // 18: aes.compute.v1.ListVirtualMachinesRequest
+	(*ListVirtualMachinesResponse)(nil),            // 19: aes.compute.v1.ListVirtualMachinesResponse
+	(*ListDeletedVirtualMachinesRequest)(nil),      // 20: aes.compute.v1.ListDeletedVirtualMachinesRequest
+	(*ListDeletedVirtualMachinesResponse)(nil),     // 21: aes.compute.v1.ListDeletedVirtualMachinesResponse
+	(*DeletedVirtualMachine)(nil),                  // 22: aes.compute.v1.DeletedVirtualMachine
+	(*DeletedVmAddress)(nil),                       // 23: aes.compute.v1.DeletedVmAddress
+	(*DeletedVmDisk)(nil),                          // 24: aes.compute.v1.DeletedVmDisk
+	(*DeleteVirtualMachineRequest)(nil),            // 25: aes.compute.v1.DeleteVirtualMachineRequest
+	(*DeleteVirtualMachineResponse)(nil),           // 26: aes.compute.v1.DeleteVirtualMachineResponse
+	(*StartVirtualMachineRequest)(nil),             // 27: aes.compute.v1.StartVirtualMachineRequest
+	(*StartVirtualMachineResponse)(nil),            // 28: aes.compute.v1.StartVirtualMachineResponse
+	(*StopVirtualMachineRequest)(nil),              // 29: aes.compute.v1.StopVirtualMachineRequest
+	(*StopVirtualMachineResponse)(nil),             // 30: aes.compute.v1.StopVirtualMachineResponse
+	(*RestartVirtualMachineRequest)(nil),           // 31: aes.compute.v1.RestartVirtualMachineRequest
+	(*RestartVirtualMachineResponse)(nil),          // 32: aes.compute.v1.RestartVirtualMachineResponse
+	(*ResizeVirtualMachineRequest)(nil),            // 33: aes.compute.v1.ResizeVirtualMachineRequest
+	(*QuoteVirtualMachineResizeRequest)(nil),       // 34: aes.compute.v1.QuoteVirtualMachineResizeRequest
+	(*QuoteVirtualMachineResizeResponse)(nil),      // 35: aes.compute.v1.QuoteVirtualMachineResizeResponse
+	(*ResizeVirtualMachineResponse)(nil),           // 36: aes.compute.v1.ResizeVirtualMachineResponse
+	(*SetVMAutorenewRequest)(nil),                  // 37: aes.compute.v1.SetVMAutorenewRequest
+	(*SetVMAutorenewResponse)(nil),                 // 38: aes.compute.v1.SetVMAutorenewResponse
+	(*RenewVMNowRequest)(nil),                      // 39: aes.compute.v1.RenewVMNowRequest
+	(*RenewVMNowResponse)(nil),                     // 40: aes.compute.v1.RenewVMNowResponse
+	(*ReimageVirtualMachineRequest)(nil),           // 41: aes.compute.v1.ReimageVirtualMachineRequest
+	(*ReimageVirtualMachineResponse)(nil),          // 42: aes.compute.v1.ReimageVirtualMachineResponse
+	(*EjectInstallMediaRequest)(nil),               // 43: aes.compute.v1.EjectInstallMediaRequest
+	(*EjectInstallMediaResponse)(nil),              // 44: aes.compute.v1.EjectInstallMediaResponse
+	(*OpenConsoleRequest)(nil),                     // 45: aes.compute.v1.OpenConsoleRequest
+	(*OpenConsoleResponse)(nil),                    // 46: aes.compute.v1.OpenConsoleResponse
+	(*VmSnapshot)(nil),                             // 47: aes.compute.v1.VmSnapshot
+	(*BackupVolume)(nil),                           // 48: aes.compute.v1.BackupVolume
+	(*SnapshotVirtualMachineRequest)(nil),          // 49: aes.compute.v1.SnapshotVirtualMachineRequest
+	(*SnapshotVirtualMachineResponse)(nil),         // 50: aes.compute.v1.SnapshotVirtualMachineResponse
+	(*GetVmSnapshotRequest)(nil),                   // 51: aes.compute.v1.GetVmSnapshotRequest
+	(*GetVmSnapshotResponse)(nil),                  // 52: aes.compute.v1.GetVmSnapshotResponse
+	(*ListVmSnapshotsRequest)(nil),                 // 53: aes.compute.v1.ListVmSnapshotsRequest
+	(*ListVmSnapshotsResponse)(nil),                // 54: aes.compute.v1.ListVmSnapshotsResponse
+	(*DeleteVmSnapshotRequest)(nil),                // 55: aes.compute.v1.DeleteVmSnapshotRequest
+	(*DeleteVmSnapshotResponse)(nil),               // 56: aes.compute.v1.DeleteVmSnapshotResponse
+	(*ListVMUtilizationRequest)(nil),               // 57: aes.compute.v1.ListVMUtilizationRequest
+	(*VMUtilization)(nil),                          // 58: aes.compute.v1.VMUtilization
+	(*ListVMUtilizationResponse)(nil),              // 59: aes.compute.v1.ListVMUtilizationResponse
+	(*GetVMMetricsRequest)(nil),                    // 60: aes.compute.v1.GetVMMetricsRequest
+	(*MetricSample)(nil),                           // 61: aes.compute.v1.MetricSample
+	(*MetricSeries)(nil),                           // 62: aes.compute.v1.MetricSeries
+	(*GetVMMetricsResponse)(nil),                   // 63: aes.compute.v1.GetVMMetricsResponse
+	(*CloneVirtualMachineRequest)(nil),             // 64: aes.compute.v1.CloneVirtualMachineRequest
+	(*CloneVirtualMachineResponse)(nil),            // 65: aes.compute.v1.CloneVirtualMachineResponse
+	(*CreateVirtualMachineFromBackupRequest)(nil),  // 66: aes.compute.v1.CreateVirtualMachineFromBackupRequest
+	(*CreateVirtualMachineFromBackupResponse)(nil), // 67: aes.compute.v1.CreateVirtualMachineFromBackupResponse
+	nil,                  // 68: aes.compute.v1.VirtualMachine.LabelsEntry
+	nil,                  // 69: aes.compute.v1.VirtualMachine.AnnotationsEntry
+	nil,                  // 70: aes.compute.v1.VirtualMachineMetadata.LabelsEntry
+	nil,                  // 71: aes.compute.v1.VirtualMachineMetadata.AnnotationsEntry
+	nil,                  // 72: aes.compute.v1.BootDiskSpec.LabelsEntry
+	nil,                  // 73: aes.compute.v1.BootDiskSpec.AnnotationsEntry
+	nil,                  // 74: aes.compute.v1.VmSnapshot.LabelsEntry
+	nil,                  // 75: aes.compute.v1.VmSnapshot.AnnotationsEntry
+	nil,                  // 76: aes.compute.v1.SnapshotVirtualMachineRequest.LabelsEntry
+	nil,                  // 77: aes.compute.v1.SnapshotVirtualMachineRequest.AnnotationsEntry
+	nil,                  // 78: aes.compute.v1.CloneVirtualMachineRequest.LabelsEntry
+	nil,                  // 79: aes.compute.v1.CloneVirtualMachineRequest.AnnotationsEntry
+	nil,                  // 80: aes.compute.v1.CreateVirtualMachineFromBackupRequest.LabelsEntry
+	nil,                  // 81: aes.compute.v1.CreateVirtualMachineFromBackupRequest.AnnotationsEntry
+	(*v1.Operation)(nil), // 82: aes.ops.v1.Operation
 }
 var file_aes_compute_v1_compute_proto_depIdxs = []int32{
-	60, // 0: aes.compute.v1.VirtualMachine.labels:type_name -> aes.compute.v1.VirtualMachine.LabelsEntry
-	61, // 1: aes.compute.v1.VirtualMachine.annotations:type_name -> aes.compute.v1.VirtualMachine.AnnotationsEntry
+	68, // 0: aes.compute.v1.VirtualMachine.labels:type_name -> aes.compute.v1.VirtualMachine.LabelsEntry
+	69, // 1: aes.compute.v1.VirtualMachine.annotations:type_name -> aes.compute.v1.VirtualMachine.AnnotationsEntry
 	0,  // 2: aes.compute.v1.VirtualMachine.billing_mode:type_name -> aes.compute.v1.BillingMode
-	4,  // 3: aes.compute.v1.VirtualMachineManifest.metadata:type_name -> aes.compute.v1.VirtualMachineMetadata
-	5,  // 4: aes.compute.v1.VirtualMachineManifest.spec:type_name -> aes.compute.v1.VirtualMachineSpec
-	62, // 5: aes.compute.v1.VirtualMachineMetadata.labels:type_name -> aes.compute.v1.VirtualMachineMetadata.LabelsEntry
-	63, // 6: aes.compute.v1.VirtualMachineMetadata.annotations:type_name -> aes.compute.v1.VirtualMachineMetadata.AnnotationsEntry
-	6,  // 7: aes.compute.v1.VirtualMachineSpec.compute:type_name -> aes.compute.v1.VMComputeSpec
-	8,  // 8: aes.compute.v1.VirtualMachineSpec.boot:type_name -> aes.compute.v1.VMBootSpec
-	9,  // 9: aes.compute.v1.VirtualMachineSpec.network:type_name -> aes.compute.v1.VMNetworkSpec
-	10, // 10: aes.compute.v1.VirtualMachineSpec.users:type_name -> aes.compute.v1.UserSpec
-	11, // 11: aes.compute.v1.VirtualMachineSpec.billing:type_name -> aes.compute.v1.VMBillingSpec
-	7,  // 12: aes.compute.v1.VMComputeSpec.gpu:type_name -> aes.compute.v1.GPUSpec
-	0,  // 13: aes.compute.v1.VMBillingSpec.mode:type_name -> aes.compute.v1.BillingMode
-	3,  // 14: aes.compute.v1.CreateVirtualMachineRequest.manifest:type_name -> aes.compute.v1.VirtualMachineManifest
-	64, // 15: aes.compute.v1.BootDiskSpec.labels:type_name -> aes.compute.v1.BootDiskSpec.LabelsEntry
-	65, // 16: aes.compute.v1.BootDiskSpec.annotations:type_name -> aes.compute.v1.BootDiskSpec.AnnotationsEntry
-	74, // 17: aes.compute.v1.CreateVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
-	2,  // 18: aes.compute.v1.CreateVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	2,  // 19: aes.compute.v1.GetVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	2,  // 20: aes.compute.v1.ListVirtualMachinesResponse.virtual_machines:type_name -> aes.compute.v1.VirtualMachine
-	74, // 21: aes.compute.v1.DeleteVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
-	2,  // 22: aes.compute.v1.StartVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	74, // 23: aes.compute.v1.StartVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
-	2,  // 24: aes.compute.v1.StopVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	74, // 25: aes.compute.v1.StopVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
-	2,  // 26: aes.compute.v1.RestartVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	2,  // 27: aes.compute.v1.ResizeVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	74, // 28: aes.compute.v1.ResizeVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
-	2,  // 29: aes.compute.v1.SetVMAutorenewResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	2,  // 30: aes.compute.v1.RenewVMNowResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	2,  // 31: aes.compute.v1.ReimageVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	74, // 32: aes.compute.v1.ReimageVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
-	1,  // 33: aes.compute.v1.OpenConsoleRequest.type:type_name -> aes.compute.v1.ConsoleType
-	66, // 34: aes.compute.v1.VmSnapshot.labels:type_name -> aes.compute.v1.VmSnapshot.LabelsEntry
-	67, // 35: aes.compute.v1.VmSnapshot.annotations:type_name -> aes.compute.v1.VmSnapshot.AnnotationsEntry
-	40, // 36: aes.compute.v1.VmSnapshot.volumes:type_name -> aes.compute.v1.BackupVolume
-	68, // 37: aes.compute.v1.SnapshotVirtualMachineRequest.labels:type_name -> aes.compute.v1.SnapshotVirtualMachineRequest.LabelsEntry
-	69, // 38: aes.compute.v1.SnapshotVirtualMachineRequest.annotations:type_name -> aes.compute.v1.SnapshotVirtualMachineRequest.AnnotationsEntry
-	39, // 39: aes.compute.v1.SnapshotVirtualMachineResponse.snapshot:type_name -> aes.compute.v1.VmSnapshot
-	39, // 40: aes.compute.v1.GetVmSnapshotResponse.snapshot:type_name -> aes.compute.v1.VmSnapshot
-	39, // 41: aes.compute.v1.ListVmSnapshotsResponse.vm_snapshots:type_name -> aes.compute.v1.VmSnapshot
-	50, // 42: aes.compute.v1.ListVMUtilizationResponse.vms:type_name -> aes.compute.v1.VMUtilization
-	53, // 43: aes.compute.v1.MetricSeries.samples:type_name -> aes.compute.v1.MetricSample
-	54, // 44: aes.compute.v1.GetVMMetricsResponse.series:type_name -> aes.compute.v1.MetricSeries
-	70, // 45: aes.compute.v1.CloneVirtualMachineRequest.labels:type_name -> aes.compute.v1.CloneVirtualMachineRequest.LabelsEntry
-	71, // 46: aes.compute.v1.CloneVirtualMachineRequest.annotations:type_name -> aes.compute.v1.CloneVirtualMachineRequest.AnnotationsEntry
-	2,  // 47: aes.compute.v1.CloneVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	74, // 48: aes.compute.v1.CloneVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
-	0,  // 49: aes.compute.v1.CreateVirtualMachineFromBackupRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
-	72, // 50: aes.compute.v1.CreateVirtualMachineFromBackupRequest.labels:type_name -> aes.compute.v1.CreateVirtualMachineFromBackupRequest.LabelsEntry
-	73, // 51: aes.compute.v1.CreateVirtualMachineFromBackupRequest.annotations:type_name -> aes.compute.v1.CreateVirtualMachineFromBackupRequest.AnnotationsEntry
-	2,  // 52: aes.compute.v1.CreateVirtualMachineFromBackupResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
-	74, // 53: aes.compute.v1.CreateVirtualMachineFromBackupResponse.operation:type_name -> aes.ops.v1.Operation
-	12, // 54: aes.compute.v1.ComputeService.CreateVirtualMachine:input_type -> aes.compute.v1.CreateVirtualMachineRequest
-	15, // 55: aes.compute.v1.ComputeService.GetVirtualMachine:input_type -> aes.compute.v1.GetVirtualMachineRequest
-	17, // 56: aes.compute.v1.ComputeService.ListVirtualMachines:input_type -> aes.compute.v1.ListVirtualMachinesRequest
-	21, // 57: aes.compute.v1.ComputeService.StartVirtualMachine:input_type -> aes.compute.v1.StartVirtualMachineRequest
-	23, // 58: aes.compute.v1.ComputeService.StopVirtualMachine:input_type -> aes.compute.v1.StopVirtualMachineRequest
-	25, // 59: aes.compute.v1.ComputeService.RestartVirtualMachine:input_type -> aes.compute.v1.RestartVirtualMachineRequest
-	27, // 60: aes.compute.v1.ComputeService.ResizeVirtualMachine:input_type -> aes.compute.v1.ResizeVirtualMachineRequest
-	28, // 61: aes.compute.v1.ComputeService.QuoteVirtualMachineResize:input_type -> aes.compute.v1.QuoteVirtualMachineResizeRequest
-	31, // 62: aes.compute.v1.ComputeService.SetVMAutorenew:input_type -> aes.compute.v1.SetVMAutorenewRequest
-	33, // 63: aes.compute.v1.ComputeService.RenewVMNow:input_type -> aes.compute.v1.RenewVMNowRequest
-	35, // 64: aes.compute.v1.ComputeService.ReimageVirtualMachine:input_type -> aes.compute.v1.ReimageVirtualMachineRequest
-	37, // 65: aes.compute.v1.ComputeService.OpenConsole:input_type -> aes.compute.v1.OpenConsoleRequest
-	41, // 66: aes.compute.v1.ComputeService.SnapshotVirtualMachine:input_type -> aes.compute.v1.SnapshotVirtualMachineRequest
-	43, // 67: aes.compute.v1.ComputeService.GetVmSnapshot:input_type -> aes.compute.v1.GetVmSnapshotRequest
-	45, // 68: aes.compute.v1.ComputeService.ListVmSnapshots:input_type -> aes.compute.v1.ListVmSnapshotsRequest
-	47, // 69: aes.compute.v1.ComputeService.DeleteVmSnapshot:input_type -> aes.compute.v1.DeleteVmSnapshotRequest
-	19, // 70: aes.compute.v1.ComputeService.DeleteVirtualMachine:input_type -> aes.compute.v1.DeleteVirtualMachineRequest
-	52, // 71: aes.compute.v1.ComputeService.GetVMMetrics:input_type -> aes.compute.v1.GetVMMetricsRequest
-	49, // 72: aes.compute.v1.ComputeService.ListVMUtilization:input_type -> aes.compute.v1.ListVMUtilizationRequest
-	56, // 73: aes.compute.v1.ComputeService.CloneVirtualMachine:input_type -> aes.compute.v1.CloneVirtualMachineRequest
-	58, // 74: aes.compute.v1.ComputeService.CreateVirtualMachineFromBackup:input_type -> aes.compute.v1.CreateVirtualMachineFromBackupRequest
-	14, // 75: aes.compute.v1.ComputeService.CreateVirtualMachine:output_type -> aes.compute.v1.CreateVirtualMachineResponse
-	16, // 76: aes.compute.v1.ComputeService.GetVirtualMachine:output_type -> aes.compute.v1.GetVirtualMachineResponse
-	18, // 77: aes.compute.v1.ComputeService.ListVirtualMachines:output_type -> aes.compute.v1.ListVirtualMachinesResponse
-	22, // 78: aes.compute.v1.ComputeService.StartVirtualMachine:output_type -> aes.compute.v1.StartVirtualMachineResponse
-	24, // 79: aes.compute.v1.ComputeService.StopVirtualMachine:output_type -> aes.compute.v1.StopVirtualMachineResponse
-	26, // 80: aes.compute.v1.ComputeService.RestartVirtualMachine:output_type -> aes.compute.v1.RestartVirtualMachineResponse
-	30, // 81: aes.compute.v1.ComputeService.ResizeVirtualMachine:output_type -> aes.compute.v1.ResizeVirtualMachineResponse
-	29, // 82: aes.compute.v1.ComputeService.QuoteVirtualMachineResize:output_type -> aes.compute.v1.QuoteVirtualMachineResizeResponse
-	32, // 83: aes.compute.v1.ComputeService.SetVMAutorenew:output_type -> aes.compute.v1.SetVMAutorenewResponse
-	34, // 84: aes.compute.v1.ComputeService.RenewVMNow:output_type -> aes.compute.v1.RenewVMNowResponse
-	36, // 85: aes.compute.v1.ComputeService.ReimageVirtualMachine:output_type -> aes.compute.v1.ReimageVirtualMachineResponse
-	38, // 86: aes.compute.v1.ComputeService.OpenConsole:output_type -> aes.compute.v1.OpenConsoleResponse
-	42, // 87: aes.compute.v1.ComputeService.SnapshotVirtualMachine:output_type -> aes.compute.v1.SnapshotVirtualMachineResponse
-	44, // 88: aes.compute.v1.ComputeService.GetVmSnapshot:output_type -> aes.compute.v1.GetVmSnapshotResponse
-	46, // 89: aes.compute.v1.ComputeService.ListVmSnapshots:output_type -> aes.compute.v1.ListVmSnapshotsResponse
-	48, // 90: aes.compute.v1.ComputeService.DeleteVmSnapshot:output_type -> aes.compute.v1.DeleteVmSnapshotResponse
-	20, // 91: aes.compute.v1.ComputeService.DeleteVirtualMachine:output_type -> aes.compute.v1.DeleteVirtualMachineResponse
-	55, // 92: aes.compute.v1.ComputeService.GetVMMetrics:output_type -> aes.compute.v1.GetVMMetricsResponse
-	51, // 93: aes.compute.v1.ComputeService.ListVMUtilization:output_type -> aes.compute.v1.ListVMUtilizationResponse
-	57, // 94: aes.compute.v1.ComputeService.CloneVirtualMachine:output_type -> aes.compute.v1.CloneVirtualMachineResponse
-	59, // 95: aes.compute.v1.ComputeService.CreateVirtualMachineFromBackup:output_type -> aes.compute.v1.CreateVirtualMachineFromBackupResponse
-	75, // [75:96] is the sub-list for method output_type
-	54, // [54:75] is the sub-list for method input_type
-	54, // [54:54] is the sub-list for extension type_name
-	54, // [54:54] is the sub-list for extension extendee
-	0,  // [0:54] is the sub-list for field type_name
+	3,  // 3: aes.compute.v1.VirtualMachine.install_media:type_name -> aes.compute.v1.VMInstallMedia
+	5,  // 4: aes.compute.v1.VirtualMachineManifest.metadata:type_name -> aes.compute.v1.VirtualMachineMetadata
+	6,  // 5: aes.compute.v1.VirtualMachineManifest.spec:type_name -> aes.compute.v1.VirtualMachineSpec
+	70, // 6: aes.compute.v1.VirtualMachineMetadata.labels:type_name -> aes.compute.v1.VirtualMachineMetadata.LabelsEntry
+	71, // 7: aes.compute.v1.VirtualMachineMetadata.annotations:type_name -> aes.compute.v1.VirtualMachineMetadata.AnnotationsEntry
+	7,  // 8: aes.compute.v1.VirtualMachineSpec.compute:type_name -> aes.compute.v1.VMComputeSpec
+	9,  // 9: aes.compute.v1.VirtualMachineSpec.boot:type_name -> aes.compute.v1.VMBootSpec
+	10, // 10: aes.compute.v1.VirtualMachineSpec.network:type_name -> aes.compute.v1.VMNetworkSpec
+	11, // 11: aes.compute.v1.VirtualMachineSpec.users:type_name -> aes.compute.v1.UserSpec
+	12, // 12: aes.compute.v1.VirtualMachineSpec.billing:type_name -> aes.compute.v1.VMBillingSpec
+	8,  // 13: aes.compute.v1.VMComputeSpec.gpu:type_name -> aes.compute.v1.GPUSpec
+	0,  // 14: aes.compute.v1.VMBillingSpec.mode:type_name -> aes.compute.v1.BillingMode
+	4,  // 15: aes.compute.v1.CreateVirtualMachineRequest.manifest:type_name -> aes.compute.v1.VirtualMachineManifest
+	72, // 16: aes.compute.v1.BootDiskSpec.labels:type_name -> aes.compute.v1.BootDiskSpec.LabelsEntry
+	73, // 17: aes.compute.v1.BootDiskSpec.annotations:type_name -> aes.compute.v1.BootDiskSpec.AnnotationsEntry
+	82, // 18: aes.compute.v1.CreateVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
+	2,  // 19: aes.compute.v1.CreateVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	2,  // 20: aes.compute.v1.GetVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	2,  // 21: aes.compute.v1.ListVirtualMachinesResponse.virtual_machines:type_name -> aes.compute.v1.VirtualMachine
+	22, // 22: aes.compute.v1.ListDeletedVirtualMachinesResponse.virtual_machines:type_name -> aes.compute.v1.DeletedVirtualMachine
+	23, // 23: aes.compute.v1.DeletedVirtualMachine.addresses:type_name -> aes.compute.v1.DeletedVmAddress
+	24, // 24: aes.compute.v1.DeletedVirtualMachine.disks:type_name -> aes.compute.v1.DeletedVmDisk
+	82, // 25: aes.compute.v1.DeleteVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
+	2,  // 26: aes.compute.v1.StartVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	82, // 27: aes.compute.v1.StartVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
+	2,  // 28: aes.compute.v1.StopVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	82, // 29: aes.compute.v1.StopVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
+	2,  // 30: aes.compute.v1.RestartVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	2,  // 31: aes.compute.v1.ResizeVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	82, // 32: aes.compute.v1.ResizeVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
+	2,  // 33: aes.compute.v1.SetVMAutorenewResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	2,  // 34: aes.compute.v1.RenewVMNowResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	2,  // 35: aes.compute.v1.ReimageVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	82, // 36: aes.compute.v1.ReimageVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
+	82, // 37: aes.compute.v1.EjectInstallMediaResponse.operation:type_name -> aes.ops.v1.Operation
+	1,  // 38: aes.compute.v1.OpenConsoleRequest.type:type_name -> aes.compute.v1.ConsoleType
+	74, // 39: aes.compute.v1.VmSnapshot.labels:type_name -> aes.compute.v1.VmSnapshot.LabelsEntry
+	75, // 40: aes.compute.v1.VmSnapshot.annotations:type_name -> aes.compute.v1.VmSnapshot.AnnotationsEntry
+	48, // 41: aes.compute.v1.VmSnapshot.volumes:type_name -> aes.compute.v1.BackupVolume
+	76, // 42: aes.compute.v1.SnapshotVirtualMachineRequest.labels:type_name -> aes.compute.v1.SnapshotVirtualMachineRequest.LabelsEntry
+	77, // 43: aes.compute.v1.SnapshotVirtualMachineRequest.annotations:type_name -> aes.compute.v1.SnapshotVirtualMachineRequest.AnnotationsEntry
+	47, // 44: aes.compute.v1.SnapshotVirtualMachineResponse.snapshot:type_name -> aes.compute.v1.VmSnapshot
+	47, // 45: aes.compute.v1.GetVmSnapshotResponse.snapshot:type_name -> aes.compute.v1.VmSnapshot
+	47, // 46: aes.compute.v1.ListVmSnapshotsResponse.vm_snapshots:type_name -> aes.compute.v1.VmSnapshot
+	58, // 47: aes.compute.v1.ListVMUtilizationResponse.vms:type_name -> aes.compute.v1.VMUtilization
+	61, // 48: aes.compute.v1.MetricSeries.samples:type_name -> aes.compute.v1.MetricSample
+	62, // 49: aes.compute.v1.GetVMMetricsResponse.series:type_name -> aes.compute.v1.MetricSeries
+	78, // 50: aes.compute.v1.CloneVirtualMachineRequest.labels:type_name -> aes.compute.v1.CloneVirtualMachineRequest.LabelsEntry
+	79, // 51: aes.compute.v1.CloneVirtualMachineRequest.annotations:type_name -> aes.compute.v1.CloneVirtualMachineRequest.AnnotationsEntry
+	2,  // 52: aes.compute.v1.CloneVirtualMachineResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	82, // 53: aes.compute.v1.CloneVirtualMachineResponse.operation:type_name -> aes.ops.v1.Operation
+	0,  // 54: aes.compute.v1.CreateVirtualMachineFromBackupRequest.billing_mode:type_name -> aes.compute.v1.BillingMode
+	80, // 55: aes.compute.v1.CreateVirtualMachineFromBackupRequest.labels:type_name -> aes.compute.v1.CreateVirtualMachineFromBackupRequest.LabelsEntry
+	81, // 56: aes.compute.v1.CreateVirtualMachineFromBackupRequest.annotations:type_name -> aes.compute.v1.CreateVirtualMachineFromBackupRequest.AnnotationsEntry
+	2,  // 57: aes.compute.v1.CreateVirtualMachineFromBackupResponse.virtual_machine:type_name -> aes.compute.v1.VirtualMachine
+	82, // 58: aes.compute.v1.CreateVirtualMachineFromBackupResponse.operation:type_name -> aes.ops.v1.Operation
+	13, // 59: aes.compute.v1.ComputeService.CreateVirtualMachine:input_type -> aes.compute.v1.CreateVirtualMachineRequest
+	16, // 60: aes.compute.v1.ComputeService.GetVirtualMachine:input_type -> aes.compute.v1.GetVirtualMachineRequest
+	18, // 61: aes.compute.v1.ComputeService.ListVirtualMachines:input_type -> aes.compute.v1.ListVirtualMachinesRequest
+	20, // 62: aes.compute.v1.ComputeService.ListDeletedVirtualMachines:input_type -> aes.compute.v1.ListDeletedVirtualMachinesRequest
+	27, // 63: aes.compute.v1.ComputeService.StartVirtualMachine:input_type -> aes.compute.v1.StartVirtualMachineRequest
+	29, // 64: aes.compute.v1.ComputeService.StopVirtualMachine:input_type -> aes.compute.v1.StopVirtualMachineRequest
+	31, // 65: aes.compute.v1.ComputeService.RestartVirtualMachine:input_type -> aes.compute.v1.RestartVirtualMachineRequest
+	33, // 66: aes.compute.v1.ComputeService.ResizeVirtualMachine:input_type -> aes.compute.v1.ResizeVirtualMachineRequest
+	34, // 67: aes.compute.v1.ComputeService.QuoteVirtualMachineResize:input_type -> aes.compute.v1.QuoteVirtualMachineResizeRequest
+	37, // 68: aes.compute.v1.ComputeService.SetVMAutorenew:input_type -> aes.compute.v1.SetVMAutorenewRequest
+	39, // 69: aes.compute.v1.ComputeService.RenewVMNow:input_type -> aes.compute.v1.RenewVMNowRequest
+	41, // 70: aes.compute.v1.ComputeService.ReimageVirtualMachine:input_type -> aes.compute.v1.ReimageVirtualMachineRequest
+	43, // 71: aes.compute.v1.ComputeService.EjectInstallMedia:input_type -> aes.compute.v1.EjectInstallMediaRequest
+	45, // 72: aes.compute.v1.ComputeService.OpenConsole:input_type -> aes.compute.v1.OpenConsoleRequest
+	49, // 73: aes.compute.v1.ComputeService.SnapshotVirtualMachine:input_type -> aes.compute.v1.SnapshotVirtualMachineRequest
+	51, // 74: aes.compute.v1.ComputeService.GetVmSnapshot:input_type -> aes.compute.v1.GetVmSnapshotRequest
+	53, // 75: aes.compute.v1.ComputeService.ListVmSnapshots:input_type -> aes.compute.v1.ListVmSnapshotsRequest
+	55, // 76: aes.compute.v1.ComputeService.DeleteVmSnapshot:input_type -> aes.compute.v1.DeleteVmSnapshotRequest
+	25, // 77: aes.compute.v1.ComputeService.DeleteVirtualMachine:input_type -> aes.compute.v1.DeleteVirtualMachineRequest
+	60, // 78: aes.compute.v1.ComputeService.GetVMMetrics:input_type -> aes.compute.v1.GetVMMetricsRequest
+	57, // 79: aes.compute.v1.ComputeService.ListVMUtilization:input_type -> aes.compute.v1.ListVMUtilizationRequest
+	64, // 80: aes.compute.v1.ComputeService.CloneVirtualMachine:input_type -> aes.compute.v1.CloneVirtualMachineRequest
+	66, // 81: aes.compute.v1.ComputeService.CreateVirtualMachineFromBackup:input_type -> aes.compute.v1.CreateVirtualMachineFromBackupRequest
+	15, // 82: aes.compute.v1.ComputeService.CreateVirtualMachine:output_type -> aes.compute.v1.CreateVirtualMachineResponse
+	17, // 83: aes.compute.v1.ComputeService.GetVirtualMachine:output_type -> aes.compute.v1.GetVirtualMachineResponse
+	19, // 84: aes.compute.v1.ComputeService.ListVirtualMachines:output_type -> aes.compute.v1.ListVirtualMachinesResponse
+	21, // 85: aes.compute.v1.ComputeService.ListDeletedVirtualMachines:output_type -> aes.compute.v1.ListDeletedVirtualMachinesResponse
+	28, // 86: aes.compute.v1.ComputeService.StartVirtualMachine:output_type -> aes.compute.v1.StartVirtualMachineResponse
+	30, // 87: aes.compute.v1.ComputeService.StopVirtualMachine:output_type -> aes.compute.v1.StopVirtualMachineResponse
+	32, // 88: aes.compute.v1.ComputeService.RestartVirtualMachine:output_type -> aes.compute.v1.RestartVirtualMachineResponse
+	36, // 89: aes.compute.v1.ComputeService.ResizeVirtualMachine:output_type -> aes.compute.v1.ResizeVirtualMachineResponse
+	35, // 90: aes.compute.v1.ComputeService.QuoteVirtualMachineResize:output_type -> aes.compute.v1.QuoteVirtualMachineResizeResponse
+	38, // 91: aes.compute.v1.ComputeService.SetVMAutorenew:output_type -> aes.compute.v1.SetVMAutorenewResponse
+	40, // 92: aes.compute.v1.ComputeService.RenewVMNow:output_type -> aes.compute.v1.RenewVMNowResponse
+	42, // 93: aes.compute.v1.ComputeService.ReimageVirtualMachine:output_type -> aes.compute.v1.ReimageVirtualMachineResponse
+	44, // 94: aes.compute.v1.ComputeService.EjectInstallMedia:output_type -> aes.compute.v1.EjectInstallMediaResponse
+	46, // 95: aes.compute.v1.ComputeService.OpenConsole:output_type -> aes.compute.v1.OpenConsoleResponse
+	50, // 96: aes.compute.v1.ComputeService.SnapshotVirtualMachine:output_type -> aes.compute.v1.SnapshotVirtualMachineResponse
+	52, // 97: aes.compute.v1.ComputeService.GetVmSnapshot:output_type -> aes.compute.v1.GetVmSnapshotResponse
+	54, // 98: aes.compute.v1.ComputeService.ListVmSnapshots:output_type -> aes.compute.v1.ListVmSnapshotsResponse
+	56, // 99: aes.compute.v1.ComputeService.DeleteVmSnapshot:output_type -> aes.compute.v1.DeleteVmSnapshotResponse
+	26, // 100: aes.compute.v1.ComputeService.DeleteVirtualMachine:output_type -> aes.compute.v1.DeleteVirtualMachineResponse
+	63, // 101: aes.compute.v1.ComputeService.GetVMMetrics:output_type -> aes.compute.v1.GetVMMetricsResponse
+	59, // 102: aes.compute.v1.ComputeService.ListVMUtilization:output_type -> aes.compute.v1.ListVMUtilizationResponse
+	65, // 103: aes.compute.v1.ComputeService.CloneVirtualMachine:output_type -> aes.compute.v1.CloneVirtualMachineResponse
+	67, // 104: aes.compute.v1.ComputeService.CreateVirtualMachineFromBackup:output_type -> aes.compute.v1.CreateVirtualMachineFromBackupResponse
+	82, // [82:105] is the sub-list for method output_type
+	59, // [59:82] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_aes_compute_v1_compute_proto_init() }
@@ -4827,14 +5532,14 @@ func file_aes_compute_v1_compute_proto_init() {
 	if File_aes_compute_v1_compute_proto != nil {
 		return
 	}
-	file_aes_compute_v1_compute_proto_msgTypes[7].OneofWrappers = []any{}
+	file_aes_compute_v1_compute_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_aes_compute_v1_compute_proto_rawDesc), len(file_aes_compute_v1_compute_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   72,
+			NumMessages:   80,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

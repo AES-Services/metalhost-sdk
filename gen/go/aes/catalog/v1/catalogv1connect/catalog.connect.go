@@ -48,6 +48,9 @@ const (
 	// CatalogServiceGetVMCapacityProcedure is the fully-qualified name of the CatalogService's
 	// GetVMCapacity RPC.
 	CatalogServiceGetVMCapacityProcedure = "/aes.catalog.v1.CatalogService/GetVMCapacity"
+	// CatalogServiceListImagesProcedure is the fully-qualified name of the CatalogService's ListImages
+	// RPC.
+	CatalogServiceListImagesProcedure = "/aes.catalog.v1.CatalogService/ListImages"
 )
 
 // CatalogServiceClient is a client for the aes.catalog.v1.CatalogService service.
@@ -71,6 +74,9 @@ type CatalogServiceClient interface {
 	// and GPU model. Public + unauthenticated — capacity is non-sensitive catalog data (same
 	// posture as GetRegionHealth).
 	GetVMCapacity(context.Context, *connect.Request[v1.GetVMCapacityRequest]) (*connect.Response[v1.GetVMCapacityResponse], error)
+	// ListImages returns the operating system images Metalhost installs, all in one answer. The list
+	// is the same for every datacenter and project.
+	ListImages(context.Context, *connect.Request[v1.ListImagesRequest]) (*connect.Response[v1.ListImagesResponse], error)
 }
 
 // NewCatalogServiceClient constructs a client for the aes.catalog.v1.CatalogService service. By
@@ -114,6 +120,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("GetVMCapacity")),
 			connect.WithClientOptions(opts...),
 		),
+		listImages: connect.NewClient[v1.ListImagesRequest, v1.ListImagesResponse](
+			httpClient,
+			baseURL+CatalogServiceListImagesProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListImages")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -124,6 +136,7 @@ type catalogServiceClient struct {
 	listMaintenanceWindows *connect.Client[v1.ListMaintenanceWindowsRequest, v1.ListMaintenanceWindowsResponse]
 	quoteVirtualMachine    *connect.Client[v1.QuoteVirtualMachineRequest, v1.QuoteVirtualMachineResponse]
 	getVMCapacity          *connect.Client[v1.GetVMCapacityRequest, v1.GetVMCapacityResponse]
+	listImages             *connect.Client[v1.ListImagesRequest, v1.ListImagesResponse]
 }
 
 // ListDatacenters calls aes.catalog.v1.CatalogService.ListDatacenters.
@@ -151,6 +164,11 @@ func (c *catalogServiceClient) GetVMCapacity(ctx context.Context, req *connect.R
 	return c.getVMCapacity.CallUnary(ctx, req)
 }
 
+// ListImages calls aes.catalog.v1.CatalogService.ListImages.
+func (c *catalogServiceClient) ListImages(ctx context.Context, req *connect.Request[v1.ListImagesRequest]) (*connect.Response[v1.ListImagesResponse], error) {
+	return c.listImages.CallUnary(ctx, req)
+}
+
 // CatalogServiceHandler is an implementation of the aes.catalog.v1.CatalogService service.
 type CatalogServiceHandler interface {
 	ListDatacenters(context.Context, *connect.Request[v1.ListDatacentersRequest]) (*connect.Response[v1.ListDatacentersResponse], error)
@@ -172,6 +190,9 @@ type CatalogServiceHandler interface {
 	// and GPU model. Public + unauthenticated — capacity is non-sensitive catalog data (same
 	// posture as GetRegionHealth).
 	GetVMCapacity(context.Context, *connect.Request[v1.GetVMCapacityRequest]) (*connect.Response[v1.GetVMCapacityResponse], error)
+	// ListImages returns the operating system images Metalhost installs, all in one answer. The list
+	// is the same for every datacenter and project.
+	ListImages(context.Context, *connect.Request[v1.ListImagesRequest]) (*connect.Response[v1.ListImagesResponse], error)
 }
 
 // NewCatalogServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -211,6 +232,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("GetVMCapacity")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceListImagesHandler := connect.NewUnaryHandler(
+		CatalogServiceListImagesProcedure,
+		svc.ListImages,
+		connect.WithSchema(catalogServiceMethods.ByName("ListImages")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/aes.catalog.v1.CatalogService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogServiceListDatacentersProcedure:
@@ -223,6 +250,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceQuoteVirtualMachineHandler.ServeHTTP(w, r)
 		case CatalogServiceGetVMCapacityProcedure:
 			catalogServiceGetVMCapacityHandler.ServeHTTP(w, r)
+		case CatalogServiceListImagesProcedure:
+			catalogServiceListImagesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -250,4 +279,8 @@ func (UnimplementedCatalogServiceHandler) QuoteVirtualMachine(context.Context, *
 
 func (UnimplementedCatalogServiceHandler) GetVMCapacity(context.Context, *connect.Request[v1.GetVMCapacityRequest]) (*connect.Response[v1.GetVMCapacityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.catalog.v1.CatalogService.GetVMCapacity is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ListImages(context.Context, *connect.Request[v1.ListImagesRequest]) (*connect.Response[v1.ListImagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aes.catalog.v1.CatalogService.ListImages is not implemented"))
 }

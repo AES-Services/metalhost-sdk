@@ -80,7 +80,10 @@ message PreviewEndBareMetalServiceResponse {
   string effective_date = 2;
   // What remains owed after any prepayment, before tax.
   int64 amount_owed_minor = 3;
+  // The prepayment set against charges, without what Metalhost keeps.
   int64 prepayment_applied_minor = 4;
+  // Credited to the wallet when the service ends. 0 while the prepayment is not paid: what is not
+  // used then comes off its invoice.
   int64 prepayment_refund_minor = 5;
   string currency = 6;
   // Ending now leaves an amount owed.
@@ -96,6 +99,8 @@ message PreviewEndBareMetalServiceResponse {
   // A plain sentence the app shows as written.
   string data_statement = 10;
   int64 version = 11;
+  // The part of the prepayment beyond the last month, which is neither used nor refunded.
+  int64 prepayment_retained_minor = 12;
 }
 
 message EndBareMetalServiceRequest {

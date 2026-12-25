@@ -143,12 +143,17 @@ func (x *ListMetricDescriptorsRequest) GetProjectName() string {
 }
 
 type ListMetricDescriptorsResponse struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	Metrics               []*MetricDescriptor    `protobuf:"bytes,1,rep,name=metrics,proto3" json:"metrics,omitempty"`
-	RetentionDays         int32                  `protobuf:"varint,2,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
-	SampleIntervalSeconds int32                  `protobuf:"varint,3,opt,name=sample_interval_seconds,json=sampleIntervalSeconds,proto3" json:"sample_interval_seconds,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The metrics of VMs that QueryVMMonitoring and alert rules take, by id.
+	Metrics               []*MetricDescriptor `protobuf:"bytes,1,rep,name=metrics,proto3" json:"metrics,omitempty"`
+	RetentionDays         int32               `protobuf:"varint,2,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
+	SampleIntervalSeconds int32               `protobuf:"varint,3,opt,name=sample_interval_seconds,json=sampleIntervalSeconds,proto3" json:"sample_interval_seconds,omitempty"`
+	// The series this server publishes for the project's load balancers: id is the metric's name in the
+	// scrape export and in Grafana. QueryVMMonitoring does not take them. Empty from a server that
+	// publishes none.
+	LoadBalancerMetrics []*MetricDescriptor `protobuf:"bytes,4,rep,name=load_balancer_metrics,json=loadBalancerMetrics,proto3" json:"load_balancer_metrics,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListMetricDescriptorsResponse) Reset() {
@@ -200,6 +205,13 @@ func (x *ListMetricDescriptorsResponse) GetSampleIntervalSeconds() int32 {
 		return x.SampleIntervalSeconds
 	}
 	return 0
+}
+
+func (x *ListMetricDescriptorsResponse) GetLoadBalancerMetrics() []*MetricDescriptor {
+	if x != nil {
+		return x.LoadBalancerMetrics
+	}
+	return nil
 }
 
 type ListVMMonitoringRequest struct {
@@ -1859,11 +1871,12 @@ const file_aes_monitoring_v1_monitoring_proto_rawDesc = "" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x16\n" +
 	"\x06source\x18\x05 \x01(\tR\x06source\"A\n" +
 	"\x1cListMetricDescriptorsRequest\x12!\n" +
-	"\fproject_name\x18\x01 \x01(\tR\vprojectName\"\xbd\x01\n" +
+	"\fproject_name\x18\x01 \x01(\tR\vprojectName\"\x96\x02\n" +
 	"\x1dListMetricDescriptorsResponse\x12=\n" +
 	"\ametrics\x18\x01 \x03(\v2#.aes.monitoring.v1.MetricDescriptorR\ametrics\x12%\n" +
 	"\x0eretention_days\x18\x02 \x01(\x05R\rretentionDays\x126\n" +
-	"\x17sample_interval_seconds\x18\x03 \x01(\x05R\x15sampleIntervalSeconds\"\xa1\x02\n" +
+	"\x17sample_interval_seconds\x18\x03 \x01(\x05R\x15sampleIntervalSeconds\x12W\n" +
+	"\x15load_balancer_metrics\x18\x04 \x03(\v2#.aes.monitoring.v1.MetricDescriptorR\x13loadBalancerMetrics\"\xa1\x02\n" +
 	"\x17ListVMMonitoringRequest\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
@@ -2067,44 +2080,45 @@ var file_aes_monitoring_v1_monitoring_proto_goTypes = []any{
 }
 var file_aes_monitoring_v1_monitoring_proto_depIdxs = []int32{
 	0,  // 0: aes.monitoring.v1.ListMetricDescriptorsResponse.metrics:type_name -> aes.monitoring.v1.MetricDescriptor
-	4,  // 1: aes.monitoring.v1.ListVMMonitoringResponse.vms:type_name -> aes.monitoring.v1.MonitoredVM
-	7,  // 2: aes.monitoring.v1.ListVMMonitoringResponse.overview:type_name -> aes.monitoring.v1.MonitoringOverview
-	6,  // 3: aes.monitoring.v1.MonitoringOverview.datacenters:type_name -> aes.monitoring.v1.MonitoringDatacenterSummary
-	27, // 4: aes.monitoring.v1.Series.dimensions:type_name -> aes.monitoring.v1.Series.DimensionsEntry
-	9,  // 5: aes.monitoring.v1.Series.samples:type_name -> aes.monitoring.v1.Sample
-	10, // 6: aes.monitoring.v1.QueryVMMonitoringResponse.series:type_name -> aes.monitoring.v1.Series
-	11, // 7: aes.monitoring.v1.QueryVMMonitoringResponse.quality:type_name -> aes.monitoring.v1.MetricQuality
-	13, // 8: aes.monitoring.v1.InstallGuestCollectorResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
-	13, // 9: aes.monitoring.v1.GetEnhancedMonitoringResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
-	13, // 10: aes.monitoring.v1.EnableEnhancedMonitoringResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
-	13, // 11: aes.monitoring.v1.SetEnhancedMonitoringPausedResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
-	28, // 12: aes.monitoring.v1.GetProjectTrafficAnalyticsRequest.start_time:type_name -> google.protobuf.Timestamp
-	28, // 13: aes.monitoring.v1.GetProjectTrafficAnalyticsRequest.end_time:type_name -> google.protobuf.Timestamp
-	26, // 14: aes.monitoring.v1.GetProjectTrafficAnalyticsResponse.days:type_name -> aes.monitoring.v1.ProjectTrafficDay
-	28, // 15: aes.monitoring.v1.ProjectTrafficDay.day:type_name -> google.protobuf.Timestamp
-	24, // 16: aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics:input_type -> aes.monitoring.v1.GetProjectTrafficAnalyticsRequest
-	14, // 17: aes.monitoring.v1.MonitoringService.InstallGuestCollector:input_type -> aes.monitoring.v1.InstallGuestCollectorRequest
-	1,  // 18: aes.monitoring.v1.MonitoringService.ListMetricDescriptors:input_type -> aes.monitoring.v1.ListMetricDescriptorsRequest
-	3,  // 19: aes.monitoring.v1.MonitoringService.ListVMMonitoring:input_type -> aes.monitoring.v1.ListVMMonitoringRequest
-	8,  // 20: aes.monitoring.v1.MonitoringService.QueryVMMonitoring:input_type -> aes.monitoring.v1.QueryVMMonitoringRequest
-	16, // 21: aes.monitoring.v1.MonitoringService.GetEnhancedMonitoring:input_type -> aes.monitoring.v1.GetEnhancedMonitoringRequest
-	18, // 22: aes.monitoring.v1.MonitoringService.EnableEnhancedMonitoring:input_type -> aes.monitoring.v1.EnableEnhancedMonitoringRequest
-	20, // 23: aes.monitoring.v1.MonitoringService.RevokeEnhancedMonitoring:input_type -> aes.monitoring.v1.RevokeEnhancedMonitoringRequest
-	22, // 24: aes.monitoring.v1.MonitoringService.SetEnhancedMonitoringPaused:input_type -> aes.monitoring.v1.SetEnhancedMonitoringPausedRequest
-	25, // 25: aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics:output_type -> aes.monitoring.v1.GetProjectTrafficAnalyticsResponse
-	15, // 26: aes.monitoring.v1.MonitoringService.InstallGuestCollector:output_type -> aes.monitoring.v1.InstallGuestCollectorResponse
-	2,  // 27: aes.monitoring.v1.MonitoringService.ListMetricDescriptors:output_type -> aes.monitoring.v1.ListMetricDescriptorsResponse
-	5,  // 28: aes.monitoring.v1.MonitoringService.ListVMMonitoring:output_type -> aes.monitoring.v1.ListVMMonitoringResponse
-	12, // 29: aes.monitoring.v1.MonitoringService.QueryVMMonitoring:output_type -> aes.monitoring.v1.QueryVMMonitoringResponse
-	17, // 30: aes.monitoring.v1.MonitoringService.GetEnhancedMonitoring:output_type -> aes.monitoring.v1.GetEnhancedMonitoringResponse
-	19, // 31: aes.monitoring.v1.MonitoringService.EnableEnhancedMonitoring:output_type -> aes.monitoring.v1.EnableEnhancedMonitoringResponse
-	21, // 32: aes.monitoring.v1.MonitoringService.RevokeEnhancedMonitoring:output_type -> aes.monitoring.v1.RevokeEnhancedMonitoringResponse
-	23, // 33: aes.monitoring.v1.MonitoringService.SetEnhancedMonitoringPaused:output_type -> aes.monitoring.v1.SetEnhancedMonitoringPausedResponse
-	25, // [25:34] is the sub-list for method output_type
-	16, // [16:25] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	0,  // 1: aes.monitoring.v1.ListMetricDescriptorsResponse.load_balancer_metrics:type_name -> aes.monitoring.v1.MetricDescriptor
+	4,  // 2: aes.monitoring.v1.ListVMMonitoringResponse.vms:type_name -> aes.monitoring.v1.MonitoredVM
+	7,  // 3: aes.monitoring.v1.ListVMMonitoringResponse.overview:type_name -> aes.monitoring.v1.MonitoringOverview
+	6,  // 4: aes.monitoring.v1.MonitoringOverview.datacenters:type_name -> aes.monitoring.v1.MonitoringDatacenterSummary
+	27, // 5: aes.monitoring.v1.Series.dimensions:type_name -> aes.monitoring.v1.Series.DimensionsEntry
+	9,  // 6: aes.monitoring.v1.Series.samples:type_name -> aes.monitoring.v1.Sample
+	10, // 7: aes.monitoring.v1.QueryVMMonitoringResponse.series:type_name -> aes.monitoring.v1.Series
+	11, // 8: aes.monitoring.v1.QueryVMMonitoringResponse.quality:type_name -> aes.monitoring.v1.MetricQuality
+	13, // 9: aes.monitoring.v1.InstallGuestCollectorResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
+	13, // 10: aes.monitoring.v1.GetEnhancedMonitoringResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
+	13, // 11: aes.monitoring.v1.EnableEnhancedMonitoringResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
+	13, // 12: aes.monitoring.v1.SetEnhancedMonitoringPausedResponse.monitoring:type_name -> aes.monitoring.v1.EnhancedMonitoring
+	28, // 13: aes.monitoring.v1.GetProjectTrafficAnalyticsRequest.start_time:type_name -> google.protobuf.Timestamp
+	28, // 14: aes.monitoring.v1.GetProjectTrafficAnalyticsRequest.end_time:type_name -> google.protobuf.Timestamp
+	26, // 15: aes.monitoring.v1.GetProjectTrafficAnalyticsResponse.days:type_name -> aes.monitoring.v1.ProjectTrafficDay
+	28, // 16: aes.monitoring.v1.ProjectTrafficDay.day:type_name -> google.protobuf.Timestamp
+	24, // 17: aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics:input_type -> aes.monitoring.v1.GetProjectTrafficAnalyticsRequest
+	14, // 18: aes.monitoring.v1.MonitoringService.InstallGuestCollector:input_type -> aes.monitoring.v1.InstallGuestCollectorRequest
+	1,  // 19: aes.monitoring.v1.MonitoringService.ListMetricDescriptors:input_type -> aes.monitoring.v1.ListMetricDescriptorsRequest
+	3,  // 20: aes.monitoring.v1.MonitoringService.ListVMMonitoring:input_type -> aes.monitoring.v1.ListVMMonitoringRequest
+	8,  // 21: aes.monitoring.v1.MonitoringService.QueryVMMonitoring:input_type -> aes.monitoring.v1.QueryVMMonitoringRequest
+	16, // 22: aes.monitoring.v1.MonitoringService.GetEnhancedMonitoring:input_type -> aes.monitoring.v1.GetEnhancedMonitoringRequest
+	18, // 23: aes.monitoring.v1.MonitoringService.EnableEnhancedMonitoring:input_type -> aes.monitoring.v1.EnableEnhancedMonitoringRequest
+	20, // 24: aes.monitoring.v1.MonitoringService.RevokeEnhancedMonitoring:input_type -> aes.monitoring.v1.RevokeEnhancedMonitoringRequest
+	22, // 25: aes.monitoring.v1.MonitoringService.SetEnhancedMonitoringPaused:input_type -> aes.monitoring.v1.SetEnhancedMonitoringPausedRequest
+	25, // 26: aes.monitoring.v1.MonitoringService.GetProjectTrafficAnalytics:output_type -> aes.monitoring.v1.GetProjectTrafficAnalyticsResponse
+	15, // 27: aes.monitoring.v1.MonitoringService.InstallGuestCollector:output_type -> aes.monitoring.v1.InstallGuestCollectorResponse
+	2,  // 28: aes.monitoring.v1.MonitoringService.ListMetricDescriptors:output_type -> aes.monitoring.v1.ListMetricDescriptorsResponse
+	5,  // 29: aes.monitoring.v1.MonitoringService.ListVMMonitoring:output_type -> aes.monitoring.v1.ListVMMonitoringResponse
+	12, // 30: aes.monitoring.v1.MonitoringService.QueryVMMonitoring:output_type -> aes.monitoring.v1.QueryVMMonitoringResponse
+	17, // 31: aes.monitoring.v1.MonitoringService.GetEnhancedMonitoring:output_type -> aes.monitoring.v1.GetEnhancedMonitoringResponse
+	19, // 32: aes.monitoring.v1.MonitoringService.EnableEnhancedMonitoring:output_type -> aes.monitoring.v1.EnableEnhancedMonitoringResponse
+	21, // 33: aes.monitoring.v1.MonitoringService.RevokeEnhancedMonitoring:output_type -> aes.monitoring.v1.RevokeEnhancedMonitoringResponse
+	23, // 34: aes.monitoring.v1.MonitoringService.SetEnhancedMonitoringPaused:output_type -> aes.monitoring.v1.SetEnhancedMonitoringPausedResponse
+	26, // [26:35] is the sub-list for method output_type
+	17, // [17:26] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_aes_monitoring_v1_monitoring_proto_init() }

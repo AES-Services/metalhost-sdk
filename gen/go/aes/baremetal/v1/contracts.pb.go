@@ -485,10 +485,13 @@ type PreviewEndBareMetalServiceResponse struct {
 	// than the preview.
 	EffectiveDate string `protobuf:"bytes,2,opt,name=effective_date,json=effectiveDate,proto3" json:"effective_date,omitempty"`
 	// What remains owed after any prepayment, before tax.
-	AmountOwedMinor        int64  `protobuf:"varint,3,opt,name=amount_owed_minor,json=amountOwedMinor,proto3" json:"amount_owed_minor,omitempty"`
-	PrepaymentAppliedMinor int64  `protobuf:"varint,4,opt,name=prepayment_applied_minor,json=prepaymentAppliedMinor,proto3" json:"prepayment_applied_minor,omitempty"`
-	PrepaymentRefundMinor  int64  `protobuf:"varint,5,opt,name=prepayment_refund_minor,json=prepaymentRefundMinor,proto3" json:"prepayment_refund_minor,omitempty"`
-	Currency               string `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
+	AmountOwedMinor int64 `protobuf:"varint,3,opt,name=amount_owed_minor,json=amountOwedMinor,proto3" json:"amount_owed_minor,omitempty"`
+	// The prepayment set against charges, without what Metalhost keeps.
+	PrepaymentAppliedMinor int64 `protobuf:"varint,4,opt,name=prepayment_applied_minor,json=prepaymentAppliedMinor,proto3" json:"prepayment_applied_minor,omitempty"`
+	// Credited to the wallet when the service ends. 0 while the prepayment is not paid: what is not
+	// used then comes off its invoice.
+	PrepaymentRefundMinor int64  `protobuf:"varint,5,opt,name=prepayment_refund_minor,json=prepaymentRefundMinor,proto3" json:"prepayment_refund_minor,omitempty"`
+	Currency              string `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
 	// Ending now leaves an amount owed.
 	RemainderRequired bool `protobuf:"varint,7,opt,name=remainder_required,json=remainderRequired,proto3" json:"remainder_required,omitempty"`
 	// For 12-month renewals: the last day to give notice for this term's end.
@@ -502,8 +505,10 @@ type PreviewEndBareMetalServiceResponse struct {
 	// A plain sentence the app shows as written.
 	DataStatement string `protobuf:"bytes,10,opt,name=data_statement,json=dataStatement,proto3" json:"data_statement,omitempty"`
 	Version       int64  `protobuf:"varint,11,opt,name=version,proto3" json:"version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The part of the prepayment beyond the last month, which is neither used nor refunded.
+	PrepaymentRetainedMinor int64 `protobuf:"varint,12,opt,name=prepayment_retained_minor,json=prepaymentRetainedMinor,proto3" json:"prepayment_retained_minor,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *PreviewEndBareMetalServiceResponse) Reset() {
@@ -609,6 +614,13 @@ func (x *PreviewEndBareMetalServiceResponse) GetDataStatement() string {
 func (x *PreviewEndBareMetalServiceResponse) GetVersion() int64 {
 	if x != nil {
 		return x.Version
+	}
+	return 0
+}
+
+func (x *PreviewEndBareMetalServiceResponse) GetPrepaymentRetainedMinor() int64 {
+	if x != nil {
+		return x.PrepaymentRetainedMinor
 	}
 	return 0
 }
@@ -988,7 +1000,7 @@ const file_aes_baremetal_v1_contracts_proto_rawDesc = "" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x81\x01\n" +
 	"!PreviewEndBareMetalServiceRequest\x12'\n" +
 	"\x0fcommitment_name\x18\x01 \x01(\tR\x0ecommitmentName\x123\n" +
-	"\x06timing\x18\x02 \x01(\x0e2\x1b.aes.baremetal.v1.EndTimingR\x06timing\"\x88\x04\n" +
+	"\x06timing\x18\x02 \x01(\x0e2\x1b.aes.baremetal.v1.EndTimingR\x06timing\"\xc4\x04\n" +
 	"\"PreviewEndBareMetalServiceResponse\x124\n" +
 	"\bend_kind\x18\x01 \x01(\x0e2\x19.aes.baremetal.v1.EndKindR\aendKind\x12%\n" +
 	"\x0eeffective_date\x18\x02 \x01(\tR\reffectiveDate\x12*\n" +
@@ -1001,7 +1013,8 @@ const file_aes_baremetal_v1_contracts_proto_rawDesc = "" +
 	"\x11power_off_at_unix\x18\t \x01(\x03R\x0epowerOffAtUnix\x12%\n" +
 	"\x0edata_statement\x18\n" +
 	" \x01(\tR\rdataStatement\x12\x18\n" +
-	"\aversion\x18\v \x01(\x03R\aversion\"\x8a\x02\n" +
+	"\aversion\x18\v \x01(\x03R\aversion\x12:\n" +
+	"\x19prepayment_retained_minor\x18\f \x01(\x03R\x17prepaymentRetainedMinor\"\x8a\x02\n" +
 	"\x1aEndBareMetalServiceRequest\x12'\n" +
 	"\x0fcommitment_name\x18\x01 \x01(\tR\x0ecommitmentName\x123\n" +
 	"\x06timing\x18\x02 \x01(\x0e2\x1b.aes.baremetal.v1.EndTimingR\x06timing\x12)\n" +

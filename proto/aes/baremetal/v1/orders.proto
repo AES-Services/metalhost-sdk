@@ -12,13 +12,14 @@ service BareMetalOrderService {
   rpc PlaceBareMetalOrder(PlaceBareMetalOrderRequest) returns (PlaceBareMetalOrderResponse);
   rpc GetBareMetalOrder(GetBareMetalOrderRequest) returns (GetBareMetalOrderResponse);
   rpc ListBareMetalOrders(ListBareMetalOrdersRequest) returns (ListBareMetalOrdersResponse);
-  // Cancels an order before it is confirmed. Any prepayment already paid goes back to the wallet.
+  // Cancels an order before it is confirmed. Everything paid for it goes back to the wallet, and a
+  // prepayment that is still open is no longer owed.
   // Once the order form is signed by both sides, the order can only be cancelled by contacting
   // support.
   rpc CancelBareMetalOrder(CancelBareMetalOrderRequest) returns (CancelBareMetalOrderResponse);
   // Cancels one server whose delivery is more than 10 business days later than estimated. Any
-  // prepayment for it is refunded in full. Not for a server built to order from chosen parts: its
-  // line's cancel_allowed_from_unix is always 0 and the call is refused, so do not offer it.
+  // prepayment for it is refunded in full. Offer it from the line's cancel_allowed_from_unix, for a
+  // server built to order from chosen parts too; while that is 0 the call is refused.
   rpc CancelDelayedBareMetalServer(CancelDelayedBareMetalServerRequest) returns (CancelDelayedBareMetalServerResponse);
   // Tries the order's prepayment again now, after funds were added.
   rpc RetryBareMetalOrderPayment(RetryBareMetalOrderPaymentRequest) returns (RetryBareMetalOrderPaymentResponse);
@@ -125,12 +126,14 @@ message BareMetalOrderWalletPreview {
   bool auto_top_up_enabled = 5;
   int64 auto_top_up_threshold_minor = 6;
   int64 auto_top_up_amount_minor = 7;
-  // Amount needed to leave a positive wallet balance after the prepayment and its estimated tax
-  // (the prepayment alone when no tax estimate is available). Zero if there is no prepayment or
-  // the wallet already covers it.
+  // Amount to add before the wallet can pay the prepayment and its estimated tax (the prepayment
+  // alone when no tax estimate is available) without promotional credit and stay above zero. Zero if
+  // there is no prepayment or the wallet already covers it.
   int64 prepayment_shortfall_minor = 8;
   // Estimated card charge for that shortfall, when automatic top-up is available and within its limit.
   int64 estimated_auto_top_up_minor = 9;
+  // The part of balance_minor that is promotional credit, which can't pay for servers.
+  int64 promotional_minor = 10;
 }
 
 message PlaceBareMetalOrderRequest {

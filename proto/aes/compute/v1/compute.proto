@@ -11,17 +11,20 @@ service ComputeService {
   rpc CreateVirtualMachine(CreateVirtualMachineRequest) returns (CreateVirtualMachineResponse);
   rpc GetVirtualMachine(GetVirtualMachineRequest) returns (GetVirtualMachineResponse);
   rpc ListVirtualMachines(ListVirtualMachinesRequest) returns (ListVirtualMachinesResponse);
+  // ListDeletedVirtualMachines lists a project's deleted VMs, the last deleted first, with what
+  // is still known about each: its shape, public addresses, disks and spend.
+  rpc ListDeletedVirtualMachines(ListDeletedVirtualMachinesRequest) returns (ListDeletedVirtualMachinesResponse);
   // StartVirtualMachine starts a stopped VM. Idempotent on already-running VMs.
   rpc StartVirtualMachine(StartVirtualMachineRequest) returns (StartVirtualMachineResponse);
   // StopVirtualMachine halts the VM (graceful shutdown). Disk is preserved.
   rpc StopVirtualMachine(StopVirtualMachineRequest) returns (StopVirtualMachineResponse);
   // RestartVirtualMachine reboots the guest OS.
   rpc RestartVirtualMachine(RestartVirtualMachineRequest) returns (RestartVirtualMachineResponse);
-  // ResizeVirtualMachine changes the configurator shape (vcpus / ram_gib / cpu_class). CPU and
+  // ResizeVirtualMachine changes the vCPUs and the RAM of a VM. CPU and
   // memory can't change on a running VM, so this is a stop → reshape → start sequence run as a
   // long-running Operation; the response carries the Operation so the client returns immediately
-  // and polls. Brief downtime. Disks, networks, and IP addresses survive. A cpu_class change
-  // requires capacity for the new class in the datacenter, or the operation fails.
+  // and polls. Brief downtime. Disks, networks, and IP addresses survive. The CPU class can't
+  // change: back up the VM and restore the backup with the class you want.
   rpc ResizeVirtualMachine(ResizeVirtualMachineRequest) returns (ResizeVirtualMachineResponse);
   // QuoteVirtualMachineResize prices a resize before it is applied. For a VM inside a monthly
   // term, growing the shape is allowed (never shrinking) and the difference for the remaining
@@ -48,6 +51,13 @@ service ComputeService {
   // → 26.04). Cheaper than create-new-and-migrate when the customer doesn't care about the
   // existing disk contents.
   rpc ReimageVirtualMachine(ReimageVirtualMachineRequest) returns (ReimageVirtualMachineResponse);
+  // EjectInstallMedia takes the disc out of the CD-ROM drive of a VM that was created to install
+  // from an ISO, and removes it for good: it cannot be inserted again. The VM keeps running, or
+  // stays stopped, and keeps an empty drive. Until then backups, snapshot schedules and clones
+  // of the VM are refused. If the VM's operating system holds on to the disc, the operation
+  // fails; unmount the disc in the VM, or stop the VM, and eject again. Ejecting an empty drive
+  // succeeds. An Idempotency-Key header makes the call safe to repeat.
+  rpc EjectInstallMedia(EjectInstallMediaRequest) returns (EjectInstallMediaResponse);
   // OpenConsole returns a short-lived token + WebSocket URL the client uses to connect to the
   // VM's serial or VNC console. The connection is proxied through the Metalhost endpoint.
   rpc OpenConsole(OpenConsoleRequest) returns (OpenConsoleResponse);
@@ -73,7 +83,7 @@ service ComputeService {
   // CloneVirtualMachine creates a new VM whose BOOT disk is a copy of an existing VM's boot
   // disk at the point of clone. Async, disk-first: snapshots the source boot disk, copies it,
   // and provisions the new VM from the copy; returns an Operation the caller polls like a
-  // create. The new VM gets a fresh name +
+  // create. The new VM keeps the logins of the copied disk, and gets a fresh name +
   // project-scoped resource ID. Custom firewall rules ARE copied; networks are NOT (clone is
   // per-VM, not per-stack). Boot disk only — any attached DATA disks on the source are NOT
   // cloned (tracked as a follow-on, mirrors CreateVirtualMachineFromBackup).
@@ -177,15 +187,16 @@ message VirtualMachine {
   // carried the address directly on a second, public interface; such VMs can no longer be
   // created.
   string public_ipv4 = 22;
-  // The VM's IPv6 address, statically configured and pinned for the VM's lifetime. On a
+  // The VM's IPv6 address, pinned for the VM's lifetime. cloud-init configures it in the guest,
+  // except in a system installed from an ISO: enter it there by hand (VmGuestNetworkConfig). On a
   // PRIVATE_NAT VM it is on the same interface as private_ipv4; every such VM has one, at
   // no extra charge and with no request flag, and whether it can reach or be reached from
   // the internet is the VM's internet policy (see VMNetworkSpec.private_only) and its
   // firewall rules. On a LEGACY_DIRECT record it was on the separate public interface.
   string public_ipv6 = 23;
   // Routed IPv6 /64 (CIDR form) dedicated to this VM at no extra charge. The whole prefix
-  // routes to the VM: the first address (<prefix>::1) is preconfigured in the guest; bind
-  // any others directly. Pinned for the VM's lifetime. Empty when the datacenter doesn't
+  // routes to the VM: the first address (<prefix>::1) is preconfigured in the guest, except in
+  // a system installed from an ISO; bind any others directly. Pinned for the VM's lifetime. Empty when the datacenter doesn't
   // offer routed prefixes.
   string public_ipv6_prefix = 37;
   // The Disk resource bound as the VM's boot device (`projects/{p}/disks/{id}`). Set on every
@@ -219,7 +230,9 @@ message VirtualMachine {
   string mtd_spend_minor_decimal = 29;
   // Linux login user cloud-init created for SSH access (`ssh <linux_username>@<public_ipv4>`).
   // Set from CreateVirtualMachineRequest.linux_username. Empty on VMs created with a raw
-  // user_data cloud-config (the customer's YAML owns user creation) or on pre-feature rows.
+  // user_data cloud-config (the customer's YAML owns user creation), on VMs whose system was
+  // installed from an ISO, also when they got it with their disk (the installer creates the
+  // users), or on pre-feature rows.
   string linux_username = 30;
   // Internal security groups attached to this VM's private NIC
   // (`organizations/{org}/projects/{p}/securityGroups/{id}`). Empty = the VM is open to the
@@ -246,6 +259,22 @@ message VirtualMachine {
   // An empty or unrecognized value means unknown; clients must not infer the model
   // from address presence or use it to select a mutating network workflow.
   string network_model = 39;
+  // The ISO this VM was created to install from. Unset on every other VM.
+  VMInstallMedia install_media = 40;
+}
+
+// VMInstallMedia is the disc of a VM created with VMBootSpec.install_iso.
+message VMInstallMedia {
+  // The library ISO the disc was made from. The disc is the VM's own copy: deleting the ISO from
+  // the library afterwards does not change it.
+  string object_key = 1;
+  string filename = 2;
+  // 0 until the disc is made.
+  int64 size_bytes = 3;
+  // PREPARING (waiting for the VM's boot disk, or being copied for the VM) / INSERTED (in the VM's
+  // CD-ROM drive) / EJECTING (being taken out; also after an EjectInstallMedia that failed, which
+  // can be repeated) / EJECTED (the drive is empty) / FAILED (the disc could not be made).
+  string state = 4;
 }
 
 // ───────────────────────────── Declarative VM manifest ─────────────────────────────
@@ -277,7 +306,7 @@ message VirtualMachineSpec {
   string region = 1;
   // Configurator shape. Required.
   VMComputeSpec compute = 2;
-  // Boot source. Required (one of image / image_url / disk_name).
+  // Boot source. Required (one of image / image_url / disk_name / install_iso).
   VMBootSpec boot = 3;
   // Network attachment + public IP choice.
   VMNetworkSpec network = 4;
@@ -315,11 +344,20 @@ message VMBootSpec {
   // Raw streamable image URL — escape hatch for non-catalog images. Mutually exclusive with
   // image/disk_name.
   string image_url = 2;
-  // Boot disk size GiB (1..1024). Required when image/image_url is set.
+  // Boot disk size GiB (1..1024). Required when image/image_url/install_iso is set.
   int32 disk_gib = 3;
   // Bind a pre-existing Disk as boot instead of importing an image (`projects/{p}/disks/{id}`).
   // The disk must be AVAILABLE, same project+DC, unattached. Mutually exclusive with image/image_url.
+  // A disk that a VM already used, or that was restored from a snapshot, keeps its logins: users,
+  // passwords and sshd's password setting stay as they are. spec.users adds keys and users to it,
+  // and sets a password only where it names one.
   string disk_name = 4;
+  // Install the OS from an ISO in the organization's library: the object_key ListBareMetalISOs
+  // returns. The VM gets a blank boot disk of disk_gib and the ISO in its CD-ROM drive, and the
+  // OS is installed from the console. Mutually exclusive with image/image_url/disk_name. Refused
+  // with FAILED_PRECONDITION in a datacenter that cannot serve ISOs. spec.users and
+  // spec.cloud_init apply only if the installed OS runs cloud-init.
+  string install_iso = 5;
 }
 
 message VMNetworkSpec {
@@ -433,6 +471,70 @@ message ListVirtualMachinesResponse {
   string next_page_token = 2;
 }
 
+message ListDeletedVirtualMachinesRequest {
+  string project_name = 1;
+  // Default 25, at most 100.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListDeletedVirtualMachinesResponse {
+  repeated DeletedVirtualMachine virtual_machines = 1;
+  string next_page_token = 2;
+}
+
+// DeletedVirtualMachine is what is still known about a VM that was deleted.
+message DeletedVirtualMachine {
+  // Resource name, e.g. `virtual-machines/{id}`.
+  string name = 1;
+  string hostname = 2;
+  string datacenter_name = 3;
+  int32 vcpus = 4;
+  int32 ram_gib = 5;
+  string cpu_class = 6;
+  string gpu_model = 7;
+  int32 gpu_count = 8;
+  int64 create_time_unix = 9;
+  int64 delete_time_unix = 10;
+  // The public addresses the VM had. Another customer may have one of them now.
+  repeated DeletedVmAddress addresses = 11;
+  // The disks that were attached when the VM was deleted.
+  repeated DeletedVmDisk disks = 12;
+  // What the VM cost since spend_from_unix, before tax, in whole minor units of currency: its
+  // hourly usage, also what is metered but not billed yet, and its prepaid terms. Hourly usage is
+  // of the VM alone: disks, public IPs and backups are charged under their own names and are not
+  // part of it. A prepaid term is the price paid for the whole term, which includes the boot disk
+  // and public IPv4 it covers. Empty when the VM was deleted before the oldest usage records
+  // still kept.
+  string spend_minor_decimal = 13;
+  string currency = 14;
+  // The day the spend counts from: the VM's creation, or a later day when older usage records
+  // are no longer kept. Zero when spend_minor_decimal is empty.
+  int64 spend_from_unix = 15;
+  // True while some of the VM's usage is not metered or not billed yet, as for a day or so after
+  // its deletion. The spend can still change until then.
+  bool spend_pending = 16;
+}
+
+message DeletedVmAddress {
+  // An IPv4 address, an IPv6 address or an IPv6 range such as `2001:db8:1::/64`.
+  string address = 1;
+  // When the VM had it. Zero when that was not recorded.
+  int64 from_unix = 2;
+  int64 to_unix = 3;
+}
+
+message DeletedVmDisk {
+  // Resource name of the disk.
+  string name = 1;
+  string display_name = 2;
+  int32 size_gib = 3;
+  // True for the disk the VM started from.
+  bool boot = 4;
+  // False while the disk still exists and can be used.
+  bool deleted = 5;
+}
+
 message DeleteVirtualMachineRequest {
   // Resource name, e.g. `virtual-machines/{id}`.
   string name = 1;
@@ -497,15 +599,14 @@ message ResizeVirtualMachineRequest {
   // recompute consistently). Same 1–16 GiB RAM-per-vCPU ratio bounds as Create.
   int32 vcpus = 3;
   int32 ram_gib = 4;
-  // CPU class. Required — changing class is allowed but the datacenter must have capacity for
-  // the new class or the VM won't restart.
+  // CPU class of the VM. Required, and must be the class the VM has: another class is refused with
+  // FAILED_PRECONDITION. CreateVirtualMachineFromBackup can place a copy on another class.
   string cpu_class = 5;
 }
 
 message QuoteVirtualMachineResizeRequest {
   string name = 1;
-  // Target shape, same semantics as ResizeVirtualMachineRequest. cpu_class cannot change
-  // while a monthly term is active.
+  // Target shape, same semantics as ResizeVirtualMachineRequest. The CPU class can't change.
   int32 vcpus = 2;
   int32 ram_gib = 3;
 }
@@ -570,6 +671,15 @@ message ReimageVirtualMachineResponse {
   VirtualMachine virtual_machine = 1;
   // Poll until terminal. The VM remains stopped; only its boot disk is replaced.
   aes.ops.v1.Operation operation = 2;
+}
+
+message EjectInstallMediaRequest {
+  string name = 1;
+}
+
+message EjectInstallMediaResponse {
+  // Poll until terminal. VirtualMachine.install_media.state is then EJECTED.
+  aes.ops.v1.Operation operation = 1;
 }
 
 // ConsoleType picks which console the proxy bridges to.
@@ -784,8 +894,21 @@ message CreateVirtualMachineFromBackupRequest {
   // Same lifecycle / billing knobs as CreateVirtualMachine.
   BillingMode billing_mode = 8;
   bool autorenew = 9;
+  // Also adds the firewall rule of a new VM: inbound SSH (TCP 22) from anywhere over IPv4 and IPv6.
+  // It can be removed later. Without a public IPv4 the new VM has no firewall rule, and its firewall
+  // lets nothing in from the internet. The rules of the original VM are not copied. Ignored when the
+  // backed-up VM was private-only.
   bool assign_public_ipv4 = 10;
+  // Keys to add for the login user of the backed-up VM, who also gets passwordless sudo. With or
+  // without keys, the new VM keeps the logins of the backup: passwords and sshd's password setting
+  // stay as they are. Refused when the backup has none on record, for
+  // example because the VM was installed from an ISO, its own cloud_init made its users, or it was
+  // created from an image URL or an existing disk without users.
   repeated string ssh_key_names = 11;
+  // Raw cloud-init userdata for the new VM. The keys are added to it. What it says about users and
+  // sshd is applied. A MIME multipart document can't be combined with keys, and is used exactly as it
+  // is: cloud-init then locks the password of the image's default user, unless the document has
+  // `users: []`.
   string user_data = 12;
   reserved 13;
   reserved "user_data_snippet_names";

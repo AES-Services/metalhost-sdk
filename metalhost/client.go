@@ -21,7 +21,9 @@ func (c Config) Client() *http.Client {
 	if c.HTTPClient != nil {
 		return c.HTTPClient
 	}
-	return &http.Client{Timeout: 30 * time.Second}
+	// A card charge, an order and a disk attach can take up to 90 seconds. Who stops waiting earlier
+	// does not learn whether they were done.
+	return &http.Client{Timeout: 100 * time.Second}
 }
 
 func (c Config) BaseURL() string {

@@ -580,6 +580,9 @@ message CreateStripeTopUpIntentRequest {
   // Saved payment method (optional). When empty, the response carries a client_secret the
   // browser uses to confirm a one-shot card without saving it.
   string payment_method_name = 4;
+  // Required with payment_method_name, whose card is charged by this request: repeating a
+  // request with the same key returns the top-up it started and does not charge the card again.
+  // Use a new key for another top-up, and after a declined card.
   string idempotency_key = 5;
 }
 

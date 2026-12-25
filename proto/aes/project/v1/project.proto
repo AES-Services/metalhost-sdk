@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package aes.project.v1;
 
+import "aes/iam/v1/iam.proto";
+
 // ProjectService is the tenancy slice of the control plane.
 //
 // Removed surfaces (not exposed on the customer API):
@@ -14,8 +16,10 @@ service ProjectService {
   rpc GetOrganization(GetOrganizationRequest) returns (GetOrganizationResponse);
   rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse);
   rpc UpdateOrganization(UpdateOrganizationRequest) returns (UpdateOrganizationResponse);
-  // DeleteOrganization soft-deletes the org. Fails when the org still has projects/billing
-  // accounts under it — clean those up first.
+  // DeleteOrganization soft-deletes the organization and closes its billing account.
+  // PRECONDITION_FAILED while it has projects, an open bare-metal order, contract or invoice, money
+  // in its wallet or owed by it, or a payment without an outcome. The message says what has to be
+  // settled first. Promotional credit alone is no reason: it ends with the organization.
   rpc DeleteOrganization(DeleteOrganizationRequest) returns (DeleteOrganizationResponse);
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
   rpc GetProject(GetProjectRequest) returns (GetProjectResponse);
@@ -24,6 +28,9 @@ service ProjectService {
   // DeleteProject soft-deletes the project. Cascading FKs on compute_instances / tenant_networks /
   // service_accounts wipe project resources via ON DELETE CASCADE; compact billing history keeps the project_name
   // as history (FK is ON DELETE SET NULL).
+  // Refused with PRECONDITION_FAILED while something in the project is unfinished. The message says
+  // what; the error's metadata "blocked_by" lists the kinds, separated by commas: resources, orders,
+  // contracts, invoices, charges (of ended contracts, not on an invoice yet).
   rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse);
 
   // ListOrgActivity returns a humanized stream of recent events across the org — VM created,
@@ -174,6 +181,8 @@ message UpdateOrganizationResponse {
 
 message DeleteOrganizationRequest {
   string name = 1;
+  // Optional. Why the customer leaves. Only Metalhost's staff read it, not the other members.
+  aes.iam.v1.LeavingReason leaving_reason = 2;
 }
 
 message DeleteOrganizationResponse {}
@@ -246,13 +255,13 @@ message CheckSlugAvailableResponse {
 message ActivityEvent {
   string id = 1;
   int64 timestamp_unix = 2;
-  // Actor principal (users/alice, serviceAccounts/bot, etc.).
+  // Actor principal (users/alice, serviceAccounts/bot, etc.). "Metalhost" for a message it sent.
   string actor = 3;
   // Humanized action label, e.g. "Created VM web-01" or "Refunded $10.00 top-up".
   string summary = 4;
   // Resource the action touched (e.g. virtual-machines/...).
   string resource_name = 5;
-  // SUCCESS / FAILURE / WARNING.
+  // SUCCESS / FAILURE / WARNING, and INFO for a message that asks nothing of the customer.
   string outcome = 6;
   // When true, this event is customer-notable and should appear in the portal's bell-icon
   // notification feed (top-up succeeded, VM operation completed, spending alert triggered,
