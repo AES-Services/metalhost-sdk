@@ -1,0 +1,396 @@
+syntax = "proto3";
+
+package metalhost.baremetal.v1;
+
+import "metalhost/baremetal/v1/sales_types.proto";
+
+// Order bare-metal servers, follow the orders, and accept or save quotes.
+service BareMetalOrderService {
+  // Show what an order would cost, how soon the server can be delivered, which terms apply, and what would stop the
+  // order. Nothing is ordered. Do this before you place an order, because the order repeats what you saw here.
+  rpc PreviewBareMetalOrder(PreviewBareMetalOrderRequest) returns (PreviewBareMetalOrderResponse);
+  // Order one server. A prepayment is taken from your wallet at once or put on an invoice, and the monthly price is
+  // charged from the day you get the server until the contract ends. The order is refused when the price or delivery
+  // is no longer what you send as expected. Only an admin of the organization can do this. The header Idempotency-Key
+  // is required.
+  rpc PlaceBareMetalOrder(PlaceBareMetalOrderRequest) returns (PlaceBareMetalOrderResponse);
+  // Read an order: its servers, how far each one is, and what has to happen next.
+  rpc GetBareMetalOrder(GetBareMetalOrderRequest) returns (GetBareMetalOrderResponse);
+  // List the orders of an organization, the newest first. You see those of the projects you can read.
+  rpc ListBareMetalOrders(ListBareMetalOrdersRequest) returns (ListBareMetalOrdersResponse);
+  // Cancel an order that is not confirmed yet. What you paid for it goes back to your wallet, and an open prepayment
+  // is no longer owed. An order form that both sides have signed can only be cancelled by support. Only an admin of
+  // the organization can do this. The header Idempotency-Key is required.
+  rpc CancelBareMetalOrder(CancelBareMetalOrderRequest) returns (CancelBareMetalOrderResponse);
+  // Cancel one server of a confirmed order because its delivery is late. What you prepaid for it goes back to your
+  // wallet in full. This is possible from the server's cancelAllowedFrom on, which is 10 business days after the first
+  // delivery estimate. Only an admin of the organization can do this. The header Idempotency-Key is required.
+  rpc CancelDelayedBareMetalServer(CancelDelayedBareMetalServerRequest) returns (CancelDelayedBareMetalServerResponse);
+  // Try to take the order's prepayment from your wallet again, after you added funds. Only an admin of the
+  // organization can do this.
+  rpc RetryBareMetalOrderPayment(RetryBareMetalOrderPaymentRequest) returns (RetryBareMetalOrderPaymentResponse);
+  // List the quotes that Metalhost sent to an organization, the newest first. You see those of the projects you can
+  // read.
+  rpc ListBareMetalQuotes(ListBareMetalQuotesRequest) returns (ListBareMetalQuotesResponse);
+  // Read a quote that Metalhost sent you, with what is in stock now.
+  rpc GetBareMetalQuote(GetBareMetalQuoteRequest) returns (GetBareMetalQuoteResponse);
+  // Show what would stop you from accepting a quote, and which terms you accept with it. Nothing is ordered.
+  rpc PreviewBareMetalQuoteAcceptance(PreviewBareMetalQuoteAcceptanceRequest) returns (PreviewBareMetalQuoteAcceptanceResponse);
+  // Accept a quote. It becomes an order, and you are charged as the quote says. Only an admin of the organization can
+  // do this. The header Idempotency-Key is required.
+  rpc AcceptBareMetalQuote(AcceptBareMetalQuoteRequest) returns (AcceptBareMetalQuoteResponse);
+  // Save a server you put together from parts, with today's price. The price is held until validUntil, and you can
+  // order the server for it until then. No server is reserved. An organization can keep 20 saved quotes that are still
+  // open. Only an admin of the organization can do this. The header Idempotency-Key is required.
+  rpc SaveBareMetalBuildQuote(SaveBareMetalBuildQuoteRequest) returns (SaveBareMetalBuildQuoteResponse);
+  // List the saved quotes of an organization, the newest first. You see those of the projects you can read.
+  rpc ListBareMetalBuildQuotes(ListBareMetalBuildQuotesRequest) returns (ListBareMetalBuildQuotesResponse);
+  // Read a saved quote.
+  rpc GetBareMetalBuildQuote(GetBareMetalBuildQuoteRequest) returns (GetBareMetalBuildQuoteResponse);
+  // Delete a saved quote. One that was ordered cannot be deleted. Only an admin of the organization can do this.
+  rpc DeleteBareMetalBuildQuote(DeleteBareMetalBuildQuoteRequest) returns (DeleteBareMetalBuildQuoteResponse);
+}
+
+message PreviewBareMetalOrderRequest {
+  string project_name = 1;
+  // Required, unless build_quote_name is set.
+  string sku_name = 2;
+  // The contract length in months, 1 to 36. The configuration has to offer it. 1 runs month to month. Required, unless
+  // build_quote_name is set.
+  int32 term_months = 3;
+  // How many public IPv4 addresses, as a prefix length: 32 is 1, 31 is 2, 30 is 4, 29 is 8 and 28 is 16. The default
+  // is 32.
+  int32 public_ipv4_prefix_len = 4;
+  // How the server is set up. Leave it out to see the price only. When it is there, the answer says what is wrong with
+  // it.
+  BareMetalServerConfig server = 5;
+  // The parts of a server that is built to order. Required for a configuration whose configurable is true, and refused
+  // for any other. Not used with build_quote_name.
+  repeated BareMetalBuildSelection build_selections = 6;
+  // Order a saved quote for its price. The configuration, contract length, addresses and parts then come from the
+  // quote.
+  string build_quote_name = 7;
+  // `WALLET` takes every charge from your wallet, `INVOICE` sends you invoices. Leave it out for the wallet, or for an
+  // invoice when the order needs one and your account can pay by invoice. An order with a prepayment or monthly total
+  // of more than 10,000 dollars needs an invoice.
+  CollectionMethod collection_method = 8;
+  // Leave it out. Only `PUBLIC_ONLY` is accepted.
+  BareMetalNetworkAttachment network_attachment = 9;
+}
+
+message PreviewBareMetalOrderResponse {
+  BareMetalSku sku = 1;
+  // How soon the server can be delivered. For an order that Metalhost reviews first, this is an estimate that is
+  // confirmed with the review.
+  BareMetalStockInfo stock = 2;
+  BareMetalPriceBreakdown price = 3;
+  // The contract length in months. 1 runs month to month.
+  int32 term_months = 4;
+  // What happens when the term ends. `MONTH_TO_MONTH` goes on at the same price until you end it. `RENEW_12_MONTHS`
+  // renews for 12 months unless you give notice.
+  RenewalPolicy renewal_policy = 5;
+  // How many days before the end of the term you have to give notice. 0 when no notice is needed.
+  int32 notice_days = 6;
+  // True when Metalhost reviews the order before it goes on, because of its monthly total.
+  bool approval_required = 7;
+  // `CLICK` when you agree by accepting the service terms, `SIGNED` when an order form has to be signed.
+  AgreementPath agreement_path = 8;
+  // How this order would be paid: `WALLET` or `INVOICE`.
+  CollectionMethod collection_method = 9;
+  // The service terms you accept with the order. Send it as acceptedTermsVersion. Empty when there are none to accept.
+  string terms_version = 10;
+  // Where to read those terms.
+  string terms_url = 11;
+  // What would stop the order now. An empty list means that it can be placed.
+  repeated BareMetalOrderBlocker blockers = 12;
+  // The parts of a server that is built to order, each with its price. Null for any other server.
+  BareMetalBuild build = 13;
+  // The price list that the parts were priced from. Send it as expectedPriceListNumber. 0 for a server that is not
+  // built to order.
+  int32 price_list_number = 14;
+  // The ways you can choose to pay this order.
+  repeated CollectionMethod eligible_collection_methods = 15;
+  // The wallet that would pay. Null when you cannot read the organization's billing.
+  BareMetalOrderWalletPreview wallet = 16;
+  // True only in a test environment, where invoices are not really paid.
+  bool test_invoice_mode = 17;
+  // The way to pay that fits this order: `INVOICE` when it needs one, otherwise `WALLET`.
+  CollectionMethod default_collection_method = 18;
+  // Why default_collection_method is what it is. `WALLET`: the amount is small enough for the wallet. `ORDER_TOTAL`:
+  // the amount needs an invoice. `INVOICE_UNAVAILABLE`: the amount needs an invoice, and your account is not set up
+  // for that yet. Contact us then.
+  CollectionDefaultReason collection_default_reason = 19;
+  // `INVOICE` when the order can only be paid that way, otherwise null.
+  CollectionMethod required_collection_method = 20;
+  // True when a master agreement has to be signed. That is so for a contract worth more than 50,000 dollars.
+  bool msa_required = 21;
+  // Which of our rules decided how the order is agreed.
+  string agreement_policy_version = 22;
+  // Always `PUBLIC_ONLY`.
+  BareMetalNetworkAttachment network_attachment = 23;
+  // Always empty.
+  repeated BareMetalRoutedNetworkOption eligible_routed_networks = 24;
+}
+
+message BareMetalRoutedNetworkOption {
+  // How the server would be connected.
+  BareMetalNetworkAttachment attachment = 1;
+  // The name of the VPC.
+  string vpc_display_name = 2;
+  // The name of the network in the datacenter.
+  string physical_pool_display_name = 3;
+}
+
+enum CollectionDefaultReason {
+  COLLECTION_DEFAULT_REASON_UNSPECIFIED = 0;
+  // Neither the prepayment nor the monthly total exceeds the invoice threshold.
+  COLLECTION_DEFAULT_REASON_WALLET = 1;
+  // The amount requires invoice collection and the account can pay by invoice.
+  COLLECTION_DEFAULT_REASON_ORDER_TOTAL = 2;
+  // The amount requires invoice collection and the account needs invoice approval.
+  COLLECTION_DEFAULT_REASON_INVOICE_UNAVAILABLE = 3;
+}
+
+// The wallet that pays for an order, and whether it holds enough.
+message BareMetalOrderWalletPreview {
+  string name = 1;
+  // What is in the wallet now, with promotional credit.
+  int64 balance_minor = 2;
+  // The smallest amount you can add at once.
+  int64 minimum_top_up_minor = 3;
+  // The largest amount you can add at once.
+  int64 maximum_top_up_minor = 4;
+  // Whether your card is charged by itself when the wallet runs low. An order paid from the wallet needs this.
+  bool auto_top_up_enabled = 5;
+  // The balance below which your card is charged.
+  int64 auto_top_up_threshold_minor = 6;
+  // How much is added each time.
+  int64 auto_top_up_amount_minor = 7;
+  // What you have to add before the wallet can pay the prepayment with its estimated tax. `0.00` when it can.
+  int64 prepayment_shortfall_minor = 8;
+  // What your card would be charged for that shortfall. `0.00` when it would not be charged.
+  int64 estimated_auto_top_up_minor = 9;
+  // The part of balance_minor that is promotional credit. It cannot pay for servers.
+  int64 promotional_minor = 10;
+}
+
+message PlaceBareMetalOrderRequest {
+  string project_name = 1;
+  // Required, unless build_quote_name is set.
+  string sku_name = 2;
+  // The contract length in months, 1 to 36. The configuration has to offer it. 1 runs month to month. Required, unless
+  // build_quote_name is set.
+  int32 term_months = 3;
+  // How many public IPv4 addresses, as a prefix length: 32 is 1, 31 is 2, 30 is 4, 29 is 8 and 28 is 16. The default
+  // is 32.
+  int32 public_ipv4_prefix_len = 4;
+  // How the server is set up. Required.
+  BareMetalServerConfig server = 5;
+  // Your purchase order number, up to 64 characters.
+  string po_number = 6;
+  // A note to Metalhost about the order, up to 2000 characters.
+  string customer_note = 7;
+  // The termsVersion from the preview, to accept those service terms. Required when the preview has one.
+  string accepted_terms_version = 8;
+  // The state of the stock in the preview. The order is refused when it changed since. Not checked for an order that
+  // Metalhost reviews first.
+  StockState expected_stock_state = 9;
+  // The etaBusinessDays of the stock in the preview. The order is refused when it changed since. Not checked for an
+  // order that Metalhost reviews first.
+  int32 expected_eta_business_days = 10;
+  // The monthlyTotal of the price in the preview. Required, and the order is refused when it changed since.
+  int64 expected_monthly_total_minor = 11;
+  // The prepayment of the price in the preview. The order is refused when it changed since. Leave it out only when
+  // there is no prepayment.
+  int64 expected_prepayment_minor = 12;
+  // 1 to 128 characters. Sending the same request again with the same key returns the same order.
+  string idempotency_key = 13;
+  // The parts of a server that is built to order. Required for a configuration whose configurable is true, and refused
+  // for any other. Not used with build_quote_name.
+  repeated BareMetalBuildSelection build_selections = 14;
+  // The priceListNumber from the preview, for a server that is built to order. The order is refused when a newer list
+  // was published since. Not used with build_quote_name.
+  int32 expected_price_list_number = 15;
+  // Order a saved quote for its price. The configuration, contract length, addresses and parts then come from the
+  // quote. It has to be still valid, and each quote can be ordered once.
+  string build_quote_name = 16;
+  // `WALLET` takes every charge from your wallet, which needs automatic top-up. `INVOICE` sends you invoices, which
+  // your account has to be approved for. Leave it out for the wallet, or for an invoice when the order needs one and
+  // your account is approved. An order with a prepayment or monthly total of more than 10,000 dollars needs an
+  // invoice.
+  CollectionMethod collection_method = 17;
+  // Leave it out. Only `PUBLIC_ONLY` is accepted.
+  BareMetalNetworkAttachment network_attachment = 18;
+}
+
+message PlaceBareMetalOrderResponse {
+  BareMetalOrder order = 1;
+}
+
+message GetBareMetalOrderRequest {
+  string name = 1;
+}
+
+message GetBareMetalOrderResponse {
+  BareMetalOrder order = 1;
+}
+
+message ListBareMetalOrdersRequest {
+  string organization_name = 1;
+  // Set it to true for only the orders that are waiting for review, for signature or payment, or for delivery.
+  bool open_only = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+  // Only orders of this project. Leave it out for all.
+  string project_name = 5;
+}
+
+message ListBareMetalOrdersResponse {
+  repeated BareMetalOrder orders = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message CancelBareMetalOrderRequest {
+  string name = 1;
+  // Required.
+  int64 expected_version = 2;
+  string idempotency_key = 3;
+}
+
+message CancelBareMetalOrderResponse {
+  BareMetalOrder order = 1;
+}
+
+message CancelDelayedBareMetalServerRequest {
+  string order_name = 1;
+  string line_id = 2;
+  // Required. This is the version of the server's line in the order, not that of the order.
+  int64 expected_version = 3;
+  string idempotency_key = 4;
+}
+
+message CancelDelayedBareMetalServerResponse {
+  BareMetalOrder order = 1;
+}
+
+message RetryBareMetalOrderPaymentRequest {
+  string name = 1;
+}
+
+message RetryBareMetalOrderPaymentResponse {
+  BareMetalOrder order = 1;
+}
+
+message ListBareMetalQuotesRequest {
+  string organization_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListBareMetalQuotesResponse {
+  repeated BareMetalQuote quotes = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetBareMetalQuoteRequest {
+  string name = 1;
+}
+
+message GetBareMetalQuoteResponse {
+  BareMetalQuote quote = 1;
+}
+
+message PreviewBareMetalQuoteAcceptanceRequest {
+  string name = 1;
+}
+
+message PreviewBareMetalQuoteAcceptanceResponse {
+  BareMetalQuote quote = 1;
+  // What would stop you from accepting the quote now. An empty list means that you can accept it.
+  repeated BareMetalOrderBlocker blockers = 2;
+  // The service terms you accept with the quote. Send it as acceptedTermsVersion. Empty when there are none to accept.
+  string terms_version = 3;
+  // Where to read those terms.
+  string terms_url = 4;
+}
+
+message AcceptBareMetalQuoteRequest {
+  string name = 1;
+  // Required.
+  int64 expected_version = 2;
+  // The beginning of the new servers' IDs. With `web` they are `web-1`, `web-2` and so on. The IDs must never have
+  // been used before. Required, unless the quote is only for servers you already have.
+  string server_name_prefix = 3;
+  // How each new server is set up. Its id is not used. Leave it out for the default operating system without SSH keys.
+  BareMetalServerConfig server_template = 4;
+  // The termsVersion from the preview, to accept those service terms. Required when the preview has one.
+  string accepted_terms_version = 5;
+  // The state of the stock that the preview shows for each line of the quote, in the order of the lines. Required.
+  // Nothing is ordered when one of them changed since.
+  repeated StockState expected_stock_states = 6;
+  string idempotency_key = 7;
+}
+
+message AcceptBareMetalQuoteResponse {
+  BareMetalOrder order = 1;
+}
+
+message SaveBareMetalBuildQuoteRequest {
+  string project_name = 1;
+  // Required. Only a configuration whose configurable is true can be saved.
+  string sku_name = 2;
+  // The contract length in months, up to 36. The configuration has to offer it. Required.
+  int32 term_months = 3;
+  // How many public IPv4 addresses, as a prefix length: 32 is 1, 31 is 2, 30 is 4, 29 is 8 and 28 is 16. The default
+  // is 32.
+  int32 public_ipv4_prefix_len = 4;
+  // The parts you chose. Required.
+  repeated BareMetalBuildSelection build_selections = 5;
+  // The priceListNumber that you saw in the configurator. Required. Nothing is saved when a newer list was published
+  // since.
+  int32 expected_price_list_number = 6;
+  // 1 to 128 characters. Sending the same request again with the same key returns the same quote.
+  string idempotency_key = 7;
+  // Leave it out. Only `PUBLIC_ONLY` is accepted.
+  BareMetalNetworkAttachment network_attachment = 8;
+}
+
+message SaveBareMetalBuildQuoteResponse {
+  BareMetalBuildQuote quote = 1;
+}
+
+message ListBareMetalBuildQuotesRequest {
+  string organization_name = 1;
+  // Set it to true to also list the quotes that have expired or were ordered.
+  bool include_closed = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListBareMetalBuildQuotesResponse {
+  repeated BareMetalBuildQuote quotes = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetBareMetalBuildQuoteRequest {
+  string name = 1;
+}
+
+message GetBareMetalBuildQuoteResponse {
+  BareMetalBuildQuote quote = 1;
+}
+
+message DeleteBareMetalBuildQuoteRequest {
+  string name = 1;
+}
+
+message DeleteBareMetalBuildQuoteResponse {}

@@ -13,10 +13,3 @@ plugins:
     out: gen/go
     opt:
       - paths=source_relative
-  - local: protoc-gen-connect-openapi
-    out: gen/openapi
-    strategy: all
-    opt:
-      - format=yaml
-      - features=connectrpc
-      - path=metalhost.openapi.yaml

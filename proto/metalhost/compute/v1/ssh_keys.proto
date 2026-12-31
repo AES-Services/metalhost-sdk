@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package metalhost.compute.v1;
+
+// There is no rename: a key can be deleted and added again.
+
+// SSH keys that a project keeps, so that a new VM or server can name them.
+service SSHKeysService {
+  // Save a public SSH key in the project. New VMs and servers can then name it by its ID. A project holds each key
+  // only once.
+  rpc CreateSSHKey(CreateSSHKeyRequest) returns (CreateSSHKeyResponse);
+  // List the SSH keys of a project.
+  rpc ListSSHKeys(ListSSHKeysRequest) returns (ListSSHKeysResponse);
+  // Delete a saved SSH key. Machines that already have the key keep it. A key that does not exist counts as deleted.
+  rpc DeleteSSHKey(DeleteSSHKeyRequest) returns (DeleteSSHKeyResponse);
+}
+
+message SSHKey {
+  string name = 1;
+  string display_name = 2;
+  string project_name = 3;
+  // The public key on one line, as in a `.pub` file.
+  string public_key = 4;
+  // The type of the key, such as `ssh-ed25519`.
+  string algorithm = 5;
+  // The key's SHA-256 fingerprint, such as `SHA256:abc…`.
+  string fingerprint = 6;
+  int64 create_time_unix = 7;
+  int64 update_time_unix = 8;
+  // Your own key and value pairs.
+  map<string, string> labels = 9;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 10;
+}
+
+message CreateSSHKeyRequest {
+  string project_name = 1;
+  // The ID of the key. The ID of a deleted key can be used again, but for another public key only when no bare-metal
+  // server or order still uses the deleted one.
+  string ssh_key_id = 2;
+  // The name you see in lists.
+  string display_name = 3;
+  // The public key on one line, as in your `.pub` file. It has to be an ssh-ed25519, ssh-rsa or ecdsa key.
+  string public_key = 4;
+  // Your own key and value pairs.
+  map<string, string> labels = 5;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 6;
+  string idempotency_key = 7;
+}
+
+message CreateSSHKeyResponse {
+  SSHKey ssh_key = 1;
+}
+
+message ListSSHKeysRequest {
+  string project_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListSSHKeysResponse {
+  repeated SSHKey ssh_keys = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message DeleteSSHKeyRequest {
+  string name = 1;
+}
+
+message DeleteSSHKeyResponse {}

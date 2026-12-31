@@ -1,0 +1,286 @@
+syntax = "proto3";
+
+package metalhost.ops.v1;
+
+// Read-only for customers. Cancelling is not offered, because a clean way back in the middle needs work of its own for
+// every kind of operation.
+
+// An operation is work that goes on after a call has answered, such as making a VM.
+service OperationsService {
+  // Read one operation. Read it again every few seconds until its state is `SUCCEEDED`, `FAILED` or `CANCELLED`.
+  rpc GetOperation(GetOperationRequest) returns (GetOperationResponse);
+  // List the operations of a project, the newest first.
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse);
+}
+
+message CreateOperationRequest {
+  // Operation kind for audit, e.g. `noop`, `vm_provision`, `vm_delete`, `vm_resize`.
+  string kind = 1;
+  // Datacenter resource name (`datacenters/...`) for datacenter-scoped operations.
+  string datacenter_name = 2;
+  // For VM provisioning, required: VM placement (see ComputeService.CreateVirtualMachine).
+  // Pricing + shape come from vm_vcpus/vm_ram_gib/vm_cpu_class below.
+  string vm_project_name = 3;
+  string vm_datacenter_name = 4;
+  reserved 5;
+  reserved "vm_instance_type";
+  // For VM deletion, required: VM resource name to destroy.
+  string vm_name = 6;
+  // For host provisioning, required: the host to add as a worker and the datacenter it joins.
+  string host_name = 7;
+  // Reserved — was the legacy multi-network list. Replaced by `vm_network_name`
+  // (field 21) below.
+  reserved 8, 9, 10;
+  reserved "vm_network_names", "vm_disk_size_gib", "vm_boot_image_url";
+  // Optional SSH public key for cloud-init injection. Empty = no inbound SSH on the VM.
+  string vm_ssh_pubkey = 11;
+  // Optional raw cloud-config userdata (full `#cloud-config` document). Supersedes ssh_pubkey
+  // when both are set.
+  string vm_user_data = 12;
+  // Billing intent for VM provisioning. The customer is charged at the API edge BEFORE
+  // provisioning starts (prepaid-on-create); these fields snapshot that charge so the
+  // recorded term doesn't re-query rates that could have changed since the API call.
+  // Empty vm_billing_mode = HOURLY (no upfront charge happened).
+  string vm_billing_mode = 13;          // "HOURLY" | "MONTHLY_1" | "MONTHLY_3" | "MONTHLY_6" | "MONTHLY_12"
+  bool vm_autorenew = 14;
+  int64 vm_prepaid_amount_minor = 15;
+  int64 vm_hourly_rate_minor = 16;
+  // Wallet journal entry id for the prepayment, so refund/cancellation flows can locate it.
+  string vm_prepay_journal_entry_id = 17;
+  // Term-end timestamp computed at charge time.
+  int64 vm_commitment_end_at_unix = 18;
+  // Wallet + billing account snapshots so the workflow doesn't have to re-resolve them.
+  string vm_wallet_name = 19;
+  string vm_billing_account_name = 20;
+  // Tenant Network the VM attaches to (resource name). Resolved at the CreateVM API edge.
+  string vm_network_name = 21;
+  // Internal network-segment identifier the VM is created in, derived from the resolved Network.
+  string vm_namespace = 22;
+  // User-facing hostname (DNS-1123 label, ≤63 chars). Used as the guest's cloud-init hostname.
+  // When empty, falls back to the VM's resource id slug.
+  string vm_hostname = 23;
+  // Allocate a public IPv4 from the DC's pool and bind it to the VM's private address.
+  // Default false; the VM has an IPv6 address either way.
+  bool vm_assign_public_ipv4 = 24;
+  // User-facing labels stamped at create time so GetVM/ListVMs surface them. Same merge
+  // semantics as VM label updates for later mutations.
+  map<string, string> vm_labels = 25;
+  // Operator notes / non-indexed metadata. Same shape as labels.
+  map<string, string> vm_annotations = 26;
+  // Pre-resolved boot disk for VM provisioning (`projects/{p}/disks/{id}`). The compute API
+  // edge resolves boot_disk_name (existing) or BootDiskSpec (inline create + readiness wait)
+  // to a concrete Disk before provisioning begins. Empty = ephemeral boot fallback (lab/CI
+  // only). The boot disk is owned by the project, not the VM — DeleteVirtualMachine detaches
+  // it but does not delete it.
+  string vm_boot_disk_name = 27;
+  // Removed when the configurator landed: hard non-cancel makes early-cancel + later-reuse
+  // structurally impossible, so the REUSABLE-credit field has no callers.
+  reserved 28;
+  reserved "vm_reuse_existing_term_id";
+  // Configurator shape stamped onto the operation so provisioning records the same
+  // vcpus / ram_gib / cpu_class on the VM.
+  int32 vm_vcpus = 29;
+  int32 vm_ram_gib = 30;
+  string vm_cpu_class = 31;
+  // Inline boot-disk spec for VM provisioning. When set (and vm_boot_disk_name is empty),
+  // provisioning creates the disk and waits for it to become AVAILABLE before the VM is
+  // created. Mirrors compute.v1.BootDiskSpec field-for-field.
+  int32 vm_boot_disk_size_gib = 32;
+  string vm_boot_disk_from_image_url = 33;
+  string vm_boot_disk_from_image_name = 34;
+  reserved 35;
+  reserved "vm_boot_disk_from_snapshot";
+  string vm_boot_disk_storage_class = 36;
+  string vm_boot_disk_display_name = 37;
+  // Decommission-specific. Passed alongside host_name + datacenter_name.
+  //   decommission_skip_wipe: skip the disk wipe (default false; only set true when the
+  //                           disk is known to be wiped already).
+  //   decommission_reason: operator-supplied audit string.
+  bool decommission_skip_wipe = 38;
+  string decommission_reason = 39;
+  // Clone-specific (VM provisioning driven by CloneVirtualMachine). When
+  // vm_boot_disk_clone_source is set, the boot disk is created by copying that source Disk
+  // instead of importing from a URL, so CloneVirtualMachine returns an Operation quickly.
+  //   vm_boot_disk_clone_source: source Disk resource name to copy.
+  //   vm_clone_source_vm_name:  source VM resource name — used to copy the source's custom
+  //                             firewall rules onto the clone after its public IP is allocated.
+  string vm_boot_disk_clone_source = 40;
+  string vm_clone_source_vm_name = 41;
+  // Delete-specific. When true, deletes the VM's attached disks (boot + data) instead of
+  // detaching them back to AVAILABLE.
+  bool vm_delete_attached_disks = 42;
+  // Linux login user (VM provisioning). Threaded from
+  // compute.CreateVirtualMachineRequest.linux_username so it can be persisted and displayed
+  // (the Access-panel / `ssh <user>@<ip>` user). The user is ALSO baked into the cloud-config
+  // (vm_user_data) at the API edge; this field is purely for the persisted/displayed value.
+  // Empty when the VM was created with raw vm_user_data.
+  string vm_linux_username = 43;
+  // VirtualMachine.login_users of the new VM.
+  repeated string vm_login_users = 98;
+  // GPU passthrough for VM provisioning. vm_gpu_model selects a GPU model; vm_gpu_count is
+  // the number of whole GPUs. Empty/0 = CPU-only VM.
+  string vm_gpu_model = 44;
+  int32 vm_gpu_count = 45;
+  // Bare-metal ISO URL import (kind=bm_iso_import). The object key and source URL are
+  // validated and quota-checked by BareMetalService; import byte-progress is surfaced on
+  // the Operation metadata and ListBareMetalISOs.
+  string iso_project_name = 46;
+  string iso_source_url = 47;
+  string iso_object_key = 48;
+  string iso_filename = 49;
+  // VM networking at provision time. vm_security_groups: security groups to attach at
+  // create; vm_private_only: no public IPv4, no default SSH rule, IPv6 internet access off.
+  repeated string vm_security_groups = 50;
+  bool vm_private_only = 51;
+  // Live-migration-specific (kind=vm_migrate). Passed alongside vm_name. Empty target =
+  // any eligible node in the VM's cpu-class pool is chosen automatically.
+  string vm_migrate_target_node = 52;
+  // Drain-specific (kind=host_drain). Passed alongside host_name + datacenter_name.
+  // host_node_name identifies the node being drained and is resolved by DrainHost.
+  string drain_reason = 53;
+  string host_node_name = 54;
+  // Former host conversion, bench and defrag kinds.
+  reserved 55 to 59;
+  reserved "fleet_proposal_name", "convert_target_role", "bench_power_action", "defrag_plan_json", "defrag_budget";
+  // Requested runtime state for this lifecycle operation.
+  string vm_runtime_target_state = 60;
+  // Internal restore source, validated against project/DC before dispatch.
+  string vm_backup_name = 61;
+  // Internal provisioning opt-in; admitted by ComputeService.
+  bool vm_install_guest_collector = 62;
+  // Existing reservation selection captured in the durable VM create command.
+  string vm_public_ip_name = 63;
+  int64 vm_expected_public_ip_generation = 64;
+  // VM create: add the default inbound SSH firewall rule (VMNetworkSpec.allow_ssh).
+  bool vm_allow_ssh = 65;
+  // VM create: add a firewall rule for these TCP ports (VMNetworkSpec.allow_tcp_ports).
+  repeated uint32 vm_allow_tcp_ports = 95;
+  // Operator maintenance context for host_drain; persisted with its receipt.
+  string maintenance_window = 66;
+  // Reserved for the in-process admin deletion boundary. Public Operations
+  // callers cannot supply this policy, including platform-admin callers.
+  AdminVMDeletePolicy admin_vm_delete_policy = 67;
+  // Explicit customer stop opt-in, validated and pinned at durable acceptance.
+  bool vm_release_public_ipv4 = 68;
+  string vm_expected_public_ipv4_etag = 69;
+  // vm_provision: library object key of the ISO to install from. Admitted by ComputeService, which
+  // checks that the ISO is the organization's own.
+  string vm_install_iso = 70;
+  // vm_provision, vm_reimage: image of the organization's own library that the boot disk is made from.
+  // Admitted by ComputeService, which checks that the image is the organization's own.
+  string vm_boot_image = 75;
+  // image_create: the image whose file is imported or checked. Admitted by ImageService only.
+  string image_name = 76;
+  string image_project_name = 77;
+  // Reads the image from a disk of the platform, as services/vmimages recorded it. Only for image_create.
+  bool image_capture = 78;
+  // vm_resize: "live_only" never restarts the VM, "live" restarts it only when it can't grow while it
+  // runs. Empty = stop, change and start. Decided by ComputeService.
+  string vm_resize_mode = 86;
+}
+
+// Part of the immutable canonical command/outbox payload and request hash.
+message AdminVMDeletePolicy {
+  bool zero_grace = 1;
+  int64 expected_version = 2;
+  string reason = 3;
+  string request_id = 4;
+}
+
+message CreateOperationResponse {
+  Operation operation = 1;
+}
+
+message GetOperationRequest {
+  // Resource name, e.g. `operations/{operation_id}`.
+  string name = 1;
+}
+
+message GetOperationResponse {
+  Operation operation = 1;
+}
+
+message ListOperationsRequest {
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 1;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 2;
+  // Only the operations of this project. Required, unless the path names the project.
+  string project_name = 3;
+  // Only operations in this state. Leave it out for all.
+  State state = 4;
+  // Only operations of this kind, exactly as an operation shows it. Leave it out for all.
+  string kind = 5;
+  // Only operations on this resource, such as `vms/<id>`. A resource that belongs to a project needs its full path,
+  // such as `organizations/acme/projects/web/disks/<id>`.
+  string resource_name = 6;
+  // Only what this user or service account started, such as `users/<id>`.
+  string principal = 7;
+  // Only operations in this datacenter.
+  string datacenter_name = 8;
+  // `principal` for what a person or a service account started, `system` for what Metalhost started by itself. Leave
+  // it out for all.
+  string started_by_class = 9;
+}
+
+message ListOperationsResponse {
+  repeated Operation operations = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+  // Always 0.
+  int64 total_count = 3;
+  // Always null.
+  int64 computed_at_unix = 4;
+}
+
+message CancelOperationRequest {
+  string name = 1;
+}
+
+message CancelOperationResponse {
+  Operation operation = 1;
+}
+
+enum State {
+  STATE_UNSPECIFIED = 0;
+  STATE_PENDING = 1;
+  STATE_RUNNING = 2;
+  STATE_SUCCEEDED = 3;
+  STATE_FAILED = 4;
+  STATE_CANCELLED = 5;
+}
+
+// Work that goes on after a call has answered.
+message Operation {
+  string name = 1;
+  // `PENDING` before it starts and `RUNNING` while it goes on. `SUCCEEDED`, `FAILED` and `CANCELLED` are final.
+  State state = 2;
+  int64 create_time_unix = 3;
+  int64 update_time_unix = 4;
+  // Why it failed or was cancelled, as a sentence. Empty otherwise.
+  string error_message = 5;
+  // What kind of work it is, such as `vm_provision` for a new VM.
+  string kind = 6;
+  // Opaque workflow correlation identifiers for this operation (if any).
+  string temporal_workflow_id = 7;
+  string temporal_run_id = 8;
+  // Details of the work, such as the resource it is about. For a new VM it names the VM as soon as the operation is
+  // accepted. Which keys there are depends on the kind.
+  map<string, string> metadata = 9;
+  // Who started it: a member or a service account, or `Metalhost`. Null when it started by itself or when that person
+  // has left the project.
+  string principal = 10;
+  // Why it failed or was cancelled, as one stable word to decide by, such as `CAPACITY_UNAVAILABLE`. Empty otherwise.
+  string failure_reason = 11;
+  // Operator diagnostic detail. Always empty for customer callers.
+  string internal_error = 12;
+  // Effective policy deadline for Temporal operations. Zero for controller-owned
+  // network work, which does not run under the generic timeout worker.
+  int64 deadline_unix = 13;
+  // Admin diagnostics: successors already inserted for this retry chain,
+  // including failed starts. Not populated in the customer projection.
+  int32 retry_count_used = 14;
+  // Current configured chain budget; zero disables generic retries. A positive
+  // budget does not override kind/owner-specific recovery restrictions.
+  int32 retry_limit = 15;
+}

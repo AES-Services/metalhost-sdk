@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package metalhost.baremetal.v1;
+
+import "metalhost/baremetal/v1/sales_types.proto";
+
+// Only published configurations are listed. Answers never include machine counts or names.
+
+// The bare-metal configurations for sale, and waitlists for those that are sold out.
+service BareMetalCatalogService {
+  // List the server configurations for sale, with their prices, contract lengths and delivery times. It needs no key.
+  rpc ListBareMetalSkus(ListBareMetalSkusRequest) returns (ListBareMetalSkusResponse);
+  // Read one server configuration. It needs no key.
+  rpc GetBareMetalSku(GetBareMetalSkuRequest) returns (GetBareMetalSkuResponse);
+  // Read the parts you can choose for a server that is built to order, with their prices and the rules between them.
+  // Only for a configuration whose configurable is true. It needs no key.
+  rpc GetBareMetalConfigurator(GetBareMetalConfiguratorRequest) returns (GetBareMetalConfiguratorResponse);
+  // Put your organization on the waitlist of a sold-out configuration. Its admins get a message once the configuration
+  // can be ordered again. Refused while it can be ordered.
+  rpc JoinBareMetalWaitlist(JoinBareMetalWaitlistRequest) returns (JoinBareMetalWaitlistResponse);
+  // Take your organization off the waitlist of a configuration.
+  rpc LeaveBareMetalWaitlist(LeaveBareMetalWaitlistRequest) returns (LeaveBareMetalWaitlistResponse);
+  // List the waitlists your organization is on.
+  rpc ListBareMetalWaitlistEntries(ListBareMetalWaitlistEntriesRequest) returns (ListBareMetalWaitlistEntriesResponse);
+}
+
+message ListBareMetalSkusRequest {
+  // Only configurations in this datacenter. Leave it out for all.
+  string datacenter_name = 1;
+  // Set it to true for only the configurations with GPUs.
+  bool gpu_only = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListBareMetalSkusResponse {
+  repeated BareMetalSku skus = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetBareMetalSkuRequest {
+  string name = 1;
+}
+
+message GetBareMetalSkuResponse {
+  BareMetalSku sku = 1;
+}
+
+message GetBareMetalConfiguratorRequest {
+  string sku_name = 1;
+}
+
+message GetBareMetalConfiguratorResponse {
+  BareMetalConfigurator configurator = 1;
+}
+
+message BareMetalWaitlistEntry {
+  string sku_name = 1;
+  string organization_name = 2;
+  // When your organization joined.
+  int64 joined_at_unix = 3;
+  // True once your organization was told that the configuration can be ordered again. Join again if it sells out
+  // before you order.
+  bool notified = 4;
+}
+
+message JoinBareMetalWaitlistRequest {
+  string organization_name = 1;
+  string sku_name = 2;
+}
+
+message JoinBareMetalWaitlistResponse {
+  BareMetalWaitlistEntry entry = 1;
+}
+
+message LeaveBareMetalWaitlistRequest {
+  string organization_name = 1;
+  string sku_name = 2;
+}
+
+message LeaveBareMetalWaitlistResponse {}
+
+message ListBareMetalWaitlistEntriesRequest {
+  string organization_name = 1;
+}
+
+message ListBareMetalWaitlistEntriesResponse {
+  repeated BareMetalWaitlistEntry entries = 1;
+}

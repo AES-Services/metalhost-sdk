@@ -1,0 +1,254 @@
+syntax = "proto3";
+
+package metalhost.project.v1;
+
+import "metalhost/iam/v1/iam.proto";
+
+// Not customer calls: creating an organization by name (sign-up and CreateWorkspace do it), moving projects or
+// resources between organizations, and recovering what was deleted, which only staff can do.
+
+// Organizations, their projects, and who may use a project.
+service ProjectService {
+  // Read an organization you belong to.
+  rpc GetOrganization(GetOrganizationRequest) returns (GetOrganizationResponse);
+  rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse);
+  // Rename an organization, or require two-factor authentication of its members. Only an admin of the organization can
+  // do this. What you leave out stays as it is.
+  rpc UpdateOrganization(UpdateOrganizationRequest) returns (UpdateOrganizationResponse);
+  // Delete an organization and close its billing account. Only an admin of the organization can do this, and you
+  // cannot undo it yourself.
+  //
+  // It is refused while the organization has projects, open bare-metal orders, contracts or invoices, money in its
+  // wallet or owed by it, or a payment still under way. The error's message names all of it. Promotional credit does
+  // not stop it and ends with the organization.
+  rpc DeleteOrganization(DeleteOrganizationRequest) returns (DeleteOrganizationResponse);
+  // List the projects of an organization that you can open. An admin of the organization sees all of them, other
+  // members the ones they have a role in.
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+  // Read one project.
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse);
+  // Create a project. Only an admin of the organization can do this, and the organization's quota limits how many
+  // there can be.
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
+  // Rename a project. Its ID stays the same. Needs the owner role in the project.
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse);
+
+  // A soft delete: the rows of the project's settings stay for RecoverProject, and nothing cascades. That is why it
+  // refuses while anything billed is left.
+
+  // Delete a project, its networks and its project keys. Only an admin of the organization can do this, and you cannot
+  // undo it yourself.
+  //
+  // It is refused while the project still holds VMs, servers, disks, snapshots, images, public IPs, load balancers,
+  // private networks, or open bare-metal orders and invoices. The error's message names what is left.
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse);
+
+  // List what happened in an organization in plain words, the newest first. Use the audit log for every detail. Events
+  // of projects that you have no role in are left out.
+  rpc ListOrgActivity(ListOrgActivityRequest) returns (ListOrgActivityResponse);
+
+  // List who has a role in this project. Admins of the organization can use every project and are not listed.
+  rpc ListProjectMembers(ListProjectMembersRequest) returns (ListProjectMembersResponse);
+  // Give a user or service account a role in the project, or change it. They have to be a member of the organization
+  // already. Needs the owner role in the project.
+  rpc SetProjectMember(SetProjectMemberRequest) returns (SetProjectMemberResponse);
+  // Take away the role that a user or service account has in the project, and revoke their project keys. Admins of the
+  // organization keep their access. Needs the owner role in the project.
+  rpc RemoveProjectMember(RemoveProjectMemberRequest) returns (RemoveProjectMemberResponse);
+}
+
+message Organization {
+  string name = 1;
+  string display_name = 2;
+  // Whether every member needs two-factor authentication. Members without it are refused until they set it up.
+  bool require_mfa = 3;
+
+  // SUSPENDED is the staff's lockout of the whole organization, and not the suspension of a billing account for
+  // non-payment.
+
+  // `ACTIVE` or `SUSPENDED`. When Metalhost suspends an organization, its members cannot use it and can only write to
+  // support.
+  string state = 4;
+}
+
+message GetOrganizationRequest {
+  string name = 1;
+}
+
+message GetOrganizationResponse {
+  Organization organization = 1;
+}
+
+message Project {
+  string name = 1;
+  string display_name = 2;
+  string parent = 3;
+  // (field 4 reserved — previously folder when folder nesting was supported)
+  reserved 4;
+  reserved "folder";
+  // (field 5 reserved — previously preferred_wallet_name when multi-wallet was supported)
+  reserved 5;
+  reserved "preferred_wallet_name";
+  int64 create_time_unix = 6;
+}
+
+message ListProjectsRequest {
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 1;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 2;
+  // When set, list only projects with this parent organization.
+  string parent = 3;
+}
+
+message ListProjectsResponse {
+  repeated Project projects = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetProjectRequest {
+  string name = 1;
+}
+
+message GetProjectResponse {
+  Project project = 1;
+}
+
+// A role that was given in one project.
+message ProjectMember {
+  // Who has the role: a user or a service account.
+  string principal = 1;
+  // `owner`, `editor` or `viewer`. A viewer reads, an editor also creates, changes and deletes, and an owner also
+  // decides who has a role.
+  string role = 2;
+  int64 create_time_unix = 3;
+  // The person's email address. Empty for a service account.
+  string email = 4;
+  string display_name = 5;
+}
+
+message ListProjectMembersRequest {
+  // Project resource name, `organizations/{org}/projects/{slug}`.
+  string project_name = 1;
+}
+message ListProjectMembersResponse {
+  repeated ProjectMember members = 1;
+}
+
+message SetProjectMemberRequest {
+  string project_name = 1;
+  // User to grant; must already be a member of the project's organization.
+  string principal = 2;
+  // `viewer` to read, `editor` to also create, change and delete, `owner` to also decide who has a role in the
+  // project.
+  string role = 3;
+}
+message SetProjectMemberResponse {
+  ProjectMember member = 1;
+}
+
+message RemoveProjectMemberRequest {
+  string project_name = 1;
+  string principal = 2;
+}
+message RemoveProjectMemberResponse {}
+
+// Org CRUD.
+
+message CreateOrganizationRequest {
+  // Resource name, e.g. `organizations/acme`.
+  string name = 1;
+  string display_name = 2;
+}
+
+message CreateOrganizationResponse {
+  Organization organization = 1;
+}
+
+message UpdateOrganizationRequest {
+  string name = 1;
+  // The new name. Leave it out to keep the current one.
+  optional string display_name = 2;
+  // With true, members need two-factor authentication to use the organization. You have to have it yourself first.
+  // Leave it out to keep the current setting.
+  optional bool require_mfa = 3;
+}
+
+message UpdateOrganizationResponse {
+  Organization organization = 1;
+}
+
+message DeleteOrganizationRequest {
+  string name = 1;
+  // Why you leave, if you want to tell us. The other members do not see it.
+  metalhost.iam.v1.LeavingReason leaving_reason = 2;
+}
+
+message DeleteOrganizationResponse {}
+
+// Project CRUD.
+
+message CreateProjectRequest {
+  // The ID of the new project, which its paths have: 3 to 30 lowercase letters, digits and single hyphens. It begins
+  // with a letter, does not end with a hyphen, and is unique in the organization. It cannot be changed later. Leave it
+  // out and Metalhost makes one from the name. One that is taken is refused.
+  string name = 1;
+  // Required. The name you see in lists. You can change it later.
+  string display_name = 2;
+  // Parent organization `organizations/{org}`. Must exist.
+  string parent = 3;
+}
+
+message CreateProjectResponse {
+  Project project = 1;
+}
+
+message UpdateProjectRequest {
+  string name = 1;
+  // The new name. Leave it out to keep the current one.
+  optional string display_name = 2;
+}
+
+message UpdateProjectResponse {
+  Project project = 1;
+}
+
+message DeleteProjectRequest {
+  string name = 1;
+}
+
+message DeleteProjectResponse {}
+
+message ListOrgActivityRequest {
+  string organization_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListOrgActivityResponse {
+  repeated ActivityEvent events = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message ActivityEvent {
+  string id = 1;
+  // When it happened.
+  int64 timestamp_unix = 2;
+  // Who did it: a user, a service account, or `Metalhost`.
+  string actor = 3;
+  // What happened, such as `Creating VM web-01`.
+  string summary = 4;
+  // What it happened to.
+  string resource_name = 5;
+  // `SUCCESS`, `WARNING` or `FAILURE`. A message from Metalhost that asks nothing of you is `INFO`.
+  string outcome = 6;
+
+  // Decided here (notifyInApp in services/project/activity.go) so that it can change without a release of the app.
+
+  // True for the events that are also among your notifications.
+  bool notify_in_app = 7;
+}

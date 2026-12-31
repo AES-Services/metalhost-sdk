@@ -1,0 +1,1119 @@
+syntax = "proto3";
+
+package metalhost.baremetal.v1;
+
+import "metalhost/agreements/v1/agreements.proto";
+import "metalhost/invoicing/v1/invoicing.proto";
+
+// Messages and enums shared by the bare-metal catalog, orders, contracts and handover services.
+// Money is in minor units (cents) of currency; calendar dates are YYYY-MM-DD in UTC; instants are
+// Unix seconds.
+
+// Whether a server configuration can be ordered now and how soon it can be delivered.
+enum StockState {
+  STOCK_STATE_UNSPECIFIED = 0;
+  // Ready to install now.
+  STOCK_STATE_IN_STOCK = 1;
+  // Sold ahead of delivery: available in about eta_business_days (an estimate).
+  STOCK_STATE_SOLD_AHEAD = 2;
+  // Built for the order: about eta_business_days (an estimate).
+  STOCK_STATE_BUILT_TO_ORDER = 3;
+  // Sold out. Join the waitlist to hear when it is available again.
+  STOCK_STATE_SOLD_OUT = 4;
+}
+
+// How much is paid in advance when an order is signed.
+enum DepositKind {
+  DEPOSIT_KIND_UNSPECIFIED = 0;
+  // Nothing is paid in advance.
+  DEPOSIT_KIND_NONE = 1;
+  // A number of months of the monthly price, applied to the last months of the term.
+  DEPOSIT_KIND_MONTHS = 2;
+  // A share of the contract value, applied evenly across the term.
+  DEPOSIT_KIND_PERCENT = 3;
+}
+
+// How charges are collected.
+enum CollectionMethod {
+  COLLECTION_METHOD_UNSPECIFIED = 0;
+  // Taken from the organization's wallet, which must have automatic top-up turned on.
+  COLLECTION_METHOD_WALLET = 1;
+  // Billed by invoice, paid by bank transfer.
+  COLLECTION_METHOD_INVOICE = 2;
+}
+
+// How the customer agrees to the order.
+enum AgreementPath {
+  AGREEMENT_PATH_UNSPECIFIED = 0;
+  // Accepting the current service terms with a click.
+  AGREEMENT_PATH_CLICK = 1;
+  // Signing a master agreement and an order form.
+  AGREEMENT_PATH_SIGNED = 2;
+}
+
+enum OrderState {
+  ORDER_STATE_UNSPECIFIED = 0;
+  // Waiting for Metalhost to approve the order.
+  ORDER_STATE_AWAITING_REVIEW = 1;
+  // Waiting for the customer to accept or sign and to pay any prepayment.
+  ORDER_STATE_SIGN_AND_PAY = 2;
+  // Agreed and paid; servers are being delivered.
+  ORDER_STATE_CONFIRMED = 3;
+  // Every server of the order was delivered or cancelled.
+  ORDER_STATE_COMPLETED = 4;
+  // Metalhost declined the order; decline_reason says why.
+  ORDER_STATE_DECLINED = 5;
+  ORDER_STATE_CANCELLED = 6;
+  // The order was not completed in time.
+  ORDER_STATE_EXPIRED = 7;
+}
+
+// Who can move the order forward now.
+enum OrderNextActor {
+  ORDER_NEXT_ACTOR_UNSPECIFIED = 0;
+  ORDER_NEXT_ACTOR_NONE = 1;
+  ORDER_NEXT_ACTOR_CUSTOMER = 2;
+  ORDER_NEXT_ACTOR_METALHOST = 3;
+}
+
+// What moves the order forward now.
+enum OrderNextAction {
+  ORDER_NEXT_ACTION_UNSPECIFIED = 0;
+  ORDER_NEXT_ACTION_NONE = 1;
+  ORDER_NEXT_ACTION_REVIEW_ORDER = 2;
+  ORDER_NEXT_ACTION_PREPARE_AGREEMENT = 3;
+  ORDER_NEXT_ACTION_SIGN_AGREEMENT = 4;
+  ORDER_NEXT_ACTION_COUNTERSIGN_AGREEMENT = 5;
+  ORDER_NEXT_ACTION_PREPARE_INVOICE = 6;
+  ORDER_NEXT_ACTION_PAY_INVOICE = 7;
+  ORDER_NEXT_ACTION_FUND_WALLET = 8;
+  ORDER_NEXT_ACTION_PROCESS_PAYMENT = 9;
+  ORDER_NEXT_ACTION_DELIVER_SERVERS = 10;
+  ORDER_NEXT_ACTION_ACCEPT_SERVER = 11;
+}
+
+// The state of one server of an order.
+enum OrderLineState {
+  ORDER_LINE_STATE_UNSPECIFIED = 0;
+  // Reserved for the order.
+  ORDER_LINE_STATE_HELD = 1;
+  // Waiting for a machine to become available.
+  ORDER_LINE_STATE_WAITING_FOR_HOST = 2;
+  // The operating system is being installed.
+  ORDER_LINE_STATE_INSTALLING = 3;
+  // The installation failed; Metalhost is looking at it.
+  ORDER_LINE_STATE_INSTALL_FAILED = 4;
+  // Metalhost is testing the server before handing it over.
+  ORDER_LINE_STATE_TESTING = 5;
+  // Ready for the customer to accept.
+  ORDER_LINE_STATE_READY = 6;
+  ORDER_LINE_STATE_RUNNING = 7;
+  ORDER_LINE_STATE_ENDED = 8;
+  ORDER_LINE_STATE_CANCELLED = 9;
+  // Part of an order waiting for approval; nothing is reserved yet.
+  ORDER_LINE_STATE_IN_REVIEW = 10;
+}
+
+// How a server of an order is delivered.
+enum FulfilmentClass {
+  FULFILMENT_CLASS_UNSPECIFIED = 0;
+  FULFILMENT_CLASS_IN_STOCK = 1;
+  FULFILMENT_CLASS_SOLD_AHEAD = 2;
+  FULFILMENT_CLASS_BUILD_TO_ORDER = 3;
+  // A server the customer already has, moved onto a contract.
+  FULFILMENT_CLASS_EXISTING_SERVER = 4;
+}
+
+// The status trail shown to the customer.
+enum OrderStep {
+  ORDER_STEP_UNSPECIFIED = 0;
+  ORDER_STEP_PLACED = 1;
+  ORDER_STEP_REVIEW = 2;
+  ORDER_STEP_SIGN_AND_PAY = 3;
+  ORDER_STEP_PROCURE = 4;
+  ORDER_STEP_INSTALL_AND_TEST = 5;
+  ORDER_STEP_READY_NOTICE = 6;
+  ORDER_STEP_ACCEPTED = 7;
+  ORDER_STEP_RUNNING = 8;
+}
+
+enum StepStatus {
+  STEP_STATUS_UNSPECIFIED = 0;
+  STEP_STATUS_PENDING = 1;
+  STEP_STATUS_CURRENT = 2;
+  STEP_STATUS_DONE = 3;
+  STEP_STATUS_SKIPPED = 4;
+  STEP_STATUS_PROBLEM = 5;
+}
+
+enum CommitmentState {
+  COMMITMENT_STATE_UNSPECIFIED = 0;
+  // The contract has not started: the server is not delivered or not accepted yet.
+  COMMITMENT_STATE_NOT_STARTED = 1;
+  COMMITMENT_STATE_ACTIVE = 2;
+  // Notice to end was given; the contract ends on end_effective_date.
+  COMMITMENT_STATE_ENDING = 3;
+  COMMITMENT_STATE_ENDED = 4;
+  COMMITMENT_STATE_CANCELLED = 5;
+}
+
+// What happens when a contract term ends.
+enum RenewalPolicy {
+  RENEWAL_POLICY_UNSPECIFIED = 0;
+  // Continues month to month at the same price.
+  RENEWAL_POLICY_MONTH_TO_MONTH = 1;
+  // Renews for 12 months unless either side gives notice.
+  RENEWAL_POLICY_RENEW_12_MONTHS = 2;
+}
+
+// Where a contract's monthly periods start.
+enum BillingPeriodBasis {
+  BILLING_PERIOD_BASIS_UNSPECIFIED = 0;
+  // The 1st of each month; the first and last months are charged by the day.
+  BILLING_PERIOD_BASIS_CALENDAR = 1;
+  // The commencement date's day of each month; every month costs the same.
+  BILLING_PERIOD_BASIS_ANNIVERSARY = 2;
+}
+
+// How a contract ends.
+enum EndKind {
+  END_KIND_UNSPECIFIED = 0;
+  END_KIND_AT_TERM_END = 1;
+  END_KIND_MONTH_END = 2;
+  // Before the term is over; the rest of the term is owed.
+  END_KIND_EARLY = 3;
+  // Ended by Metalhost because a payment is overdue.
+  END_KIND_NONPAYMENT = 4;
+  // Ended by Metalhost.
+  END_KIND_ADMIN = 5;
+}
+
+// The kind of one entry of a contract's payment schedule.
+enum ScheduleLineKind {
+  SCHEDULE_LINE_KIND_UNSPECIFIED = 0;
+  // Paid in advance at signing.
+  SCHEDULE_LINE_KIND_PREPAYMENT = 1;
+  // One month's (or a part month's) charge, paid in advance.
+  SCHEDULE_LINE_KIND_MONTHLY_CHARGE = 2;
+  // The prepayment applied to a monthly charge.
+  SCHEDULE_LINE_KIND_PREPAYMENT_DRAWDOWN = 3;
+  // The rest of the term, owed when a contract ends early.
+  SCHEDULE_LINE_KIND_EARLY_TERMINATION = 4;
+  // Prepayment returned to the wallet.
+  SCHEDULE_LINE_KIND_PREPAYMENT_REFUND = 5;
+  // A credit for a problem with the server or a wrong charge: taken off the contract's unpaid
+  // invoice first, the rest returned to the wallet.
+  SCHEDULE_LINE_KIND_SERVICE_CREDIT = 6;
+  // Prepayment not yet applied, set against what an early end leaves owed.
+  SCHEDULE_LINE_KIND_PREPAYMENT_RELEASE = 7;
+}
+
+enum ScheduleLineState {
+  SCHEDULE_LINE_STATE_UNSPECIFIED = 0;
+  // Not due yet.
+  SCHEDULE_LINE_STATE_PLANNED = 1;
+  // Due and waiting to be charged or invoiced.
+  SCHEDULE_LINE_STATE_DUE = 2;
+  // On an invoice that is not paid yet.
+  SCHEDULE_LINE_STATE_INVOICED = 3;
+  SCHEDULE_LINE_STATE_PAID = 4;
+  SCHEDULE_LINE_STATE_CANCELLED = 5;
+}
+
+// The result of the tests Metalhost ran on a server before handing it over.
+enum BurnInResult {
+  BURN_IN_RESULT_UNSPECIFIED = 0;
+  BURN_IN_RESULT_NOT_RECORDED = 1;
+  BURN_IN_RESULT_PASSED = 2;
+  BURN_IN_RESULT_FAILED = 3;
+  // The automatic checks of the installation passed; no separate test was run.
+  BURN_IN_RESULT_AUTOMATIC = 4;
+}
+
+// Why the contract started on its commencement date.
+enum CommencementReason {
+  COMMENCEMENT_REASON_UNSPECIFIED = 0;
+  // The customer accepted the server.
+  COMMENCEMENT_REASON_ACCEPTED = 1;
+  // The acceptance window ended without acceptance or a reported problem.
+  COMMENCEMENT_REASON_WINDOW_EXPIRED = 2;
+  // The server was put into production use.
+  COMMENCEMENT_REASON_FIRST_USE = 3;
+  // Set by Metalhost.
+  COMMENCEMENT_REASON_ADMIN = 4;
+  // A server the customer already had was moved onto a contract.
+  COMMENCEMENT_REASON_CONVERSION = 5;
+  // The server was handed over ready to use.
+  COMMENCEMENT_REASON_HANDOVER = 6;
+}
+
+enum HandoverProblemCategory {
+  HANDOVER_PROBLEM_CATEGORY_UNSPECIFIED = 0;
+  // The hardware is not what was ordered.
+  HANDOVER_PROBLEM_CATEGORY_HARDWARE_MISMATCH = 1;
+  HANDOVER_PROBLEM_CATEGORY_NOT_REACHABLE = 2;
+  HANDOVER_PROBLEM_CATEGORY_PERFORMANCE = 3;
+  HANDOVER_PROBLEM_CATEGORY_OTHER = 4;
+}
+
+enum HandoverProblemResolution {
+  HANDOVER_PROBLEM_RESOLUTION_UNSPECIFIED = 0;
+  HANDOVER_PROBLEM_RESOLUTION_FIXED = 1;
+  // The customer was credited for the problem.
+  HANDOVER_PROBLEM_RESOLUTION_CREDITED = 2;
+  // The server was found to be as ordered.
+  HANDOVER_PROBLEM_RESOLUTION_NO_FAULT = 3;
+}
+
+enum BareMetalQuoteState {
+  BARE_METAL_QUOTE_STATE_UNSPECIFIED = 0;
+  BARE_METAL_QUOTE_STATE_DRAFT = 1;
+  // Sent to the customer and open for acceptance until valid_until_unix.
+  BARE_METAL_QUOTE_STATE_SENT = 2;
+  BARE_METAL_QUOTE_STATE_ACCEPTED = 3;
+  BARE_METAL_QUOTE_STATE_EXPIRED = 4;
+  BARE_METAL_QUOTE_STATE_WITHDRAWN = 5;
+}
+
+// How the choices of one group of a configurable server are picked.
+enum BuildGroupKind {
+  BUILD_GROUP_KIND_UNSPECIFIED = 0;
+  // Exactly one choice, for example the processors.
+  BUILD_GROUP_KIND_ONE = 1;
+  // A quantity of each choice, for example drives, limited by the group's totals.
+  BUILD_GROUP_KIND_COUNTED = 2;
+}
+
+// What a group of choices is, so a build can be described in the same words as a fixed configuration.
+enum BuildGroupRole {
+  BUILD_GROUP_ROLE_UNSPECIFIED = 0;
+  BUILD_GROUP_ROLE_PROCESSORS = 1;
+  BUILD_GROUP_ROLE_MEMORY = 2;
+  BUILD_GROUP_ROLE_STORAGE = 3;
+  BUILD_GROUP_ROLE_OTHER = 4;
+}
+
+// One part of a server that is built to order.
+message BareMetalBuildSelection {
+  // The key of the group in the configurator, such as the one for processors.
+  string group_key = 1;
+  // The key of the option in that group. Send each option only once.
+  string option_key = 2;
+  // How many of it. In a group where you choose exactly one, leave it out or send 1.
+  int32 quantity = 3;
+}
+
+// One part of a server that is built to order, with what it adds to the monthly price.
+message BareMetalBuildPart {
+  // The key of its group in the configurator.
+  string group_key = 1;
+  // What the group is called.
+  string group_name = 2;
+  // What kind of part it is.
+  BuildGroupRole role = 3;
+  // The key of the option in the configurator.
+  string option_key = 4;
+  // What the part is called.
+  string label = 5;
+  // How many of it the server has.
+  int32 quantity = 6;
+  // What one of it costs a month, for the contract length of the order.
+  int64 unit_monthly_minor = 7;
+  // What all of them cost a month.
+  int64 monthly_minor = 8;
+}
+
+// Stored with the quote or order as agreed, and never changed by later catalog or price changes.
+
+// The parts of a server that is built to order, as agreed. They do not change when prices change later.
+message BareMetalBuild {
+  // The model that the parts are for.
+  string server_line_name = 1;
+  string display_name = 2;
+  // The whole server in one line.
+  string summary = 3;
+  // The processors in words.
+  string cpu_summary = 4;
+  // The cores of all processors together.
+  int32 cpu_cores = 5;
+  // The threads of all processors together.
+  int32 cpu_threads = 6;
+  // Memory in GiB.
+  int32 memory_gib = 7;
+  // The memory in words.
+  string memory_summary = 8;
+  // The drives in words.
+  string storage_summary = 9;
+  // All drives together in GB, before any RAID.
+  int64 storage_gb = 10;
+  // The network ports in words.
+  string network_summary = 11;
+  // Every part with its price.
+  repeated BareMetalBuildPart parts = 12;
+  // The price list that the parts were priced from.
+  int32 price_list_number = 13;
+  // What all parts cost a month by that price list. The agreed price is the serverMonthly of the order, which differs
+  // only when Metalhost quoted you another one.
+  int64 list_monthly_minor = 14;
+}
+
+// A monthly price for one contract length.
+message BareMetalTermPrice {
+  // The contract length in months.
+  int32 term_months = 1;
+  int64 monthly_minor = 2;
+}
+
+// What an option needs in another group.
+message BareMetalBuildRequirement {
+  // The key of the other group.
+  string group_key = 1;
+  // One of these options has to be chosen there.
+  repeated string option_keys = 2;
+}
+
+// A part you can choose.
+message BareMetalBuildOption {
+  // Send it as optionKey to choose this part.
+  string key = 1;
+  // What the part is called.
+  string label = 2;
+  // More about it. May be empty.
+  string detail = 3;
+  // The cores that one of it adds. 0 when it adds none.
+  int32 cpu_cores = 4;
+  // The threads that one of it adds. 0 when it adds none.
+  int32 cpu_threads = 5;
+  // The memory that one of it adds, in GiB. 0 when it adds none.
+  int32 memory_gib = 6;
+  // The storage that one of it adds, in GB. 0 when it adds none.
+  int64 capacity_gb = 7;
+  // What has to be chosen in other groups to choose this one. Empty when it goes with everything.
+  repeated BareMetalBuildRequirement requires = 8;
+  // How many of it the standard server has.
+  int32 default_quantity = 9;
+  // The most of it that one server can have. 0 when only the group sets a limit.
+  int32 max_quantity = 10;
+  // What one of it costs a month, for each contract length.
+  repeated BareMetalTermPrice prices = 11;
+}
+
+// A group of parts to choose from, such as processors or drives.
+message BareMetalBuildGroup {
+  // Send it as groupKey with the part you choose.
+  string key = 1;
+  string name = 2;
+  // `ONE` means choose exactly one option. `COUNTED` means choose how many of each option.
+  BuildGroupKind kind = 3;
+  // What kind of parts the group has.
+  BuildGroupRole role = 4;
+  // For `COUNTED`: the fewest parts you have to choose in the group.
+  int32 min_total = 5;
+  // For `COUNTED`: the most parts the group can have, such as the number of drive bays.
+  int32 max_total = 6;
+  repeated BareMetalBuildOption options = 7;
+}
+
+// The monthly price of a build is the sum of its parts' prices for the contract length. Only the public IPv4 block is
+// added to it.
+
+// Everything you need to put together a server that is built to order. The monthly price is the sum of the prices of
+// its parts for the contract length, plus the public IPv4 addresses.
+message BareMetalConfigurator {
+  BareMetalSku sku = 1;
+  // Send it as expectedPriceListNumber when you order the server or save a quote. A server that was priced from an
+  // older list is refused.
+  int32 price_list_number = 2;
+  // When these prices were published.
+  int64 published_at_unix = 3;
+  // The model in one sentence.
+  string tagline = 4;
+  // The chassis and mainboard in words.
+  string platform_summary = 5;
+  // The size of the server, such as `2U`.
+  string form_factor = 6;
+  // The power supplies in words.
+  string power_summary = 7;
+  // The parts to choose from.
+  repeated BareMetalBuildGroup groups = 8;
+}
+
+// A server you put together from parts and saved with its price. Until valid_until_unix you can order it for this
+// price, even when prices went up since.
+message BareMetalBuildQuote {
+  string name = 1;
+  string organization_name = 2;
+  string project_name = 3;
+  string sku_name = 4;
+  // What the configuration is called.
+  string sku_display_name = 5;
+  string datacenter_name = 6;
+  // The contract length in months.
+  int32 term_months = 7;
+  // The parts you chose.
+  BareMetalBuild build = 8;
+  // The price that is held for you.
+  BareMetalPriceBreakdown price = 9;
+  int64 created_at_unix = 10;
+  // Until when you can order the server for this price.
+  int64 valid_until_unix = 11;
+  // Null when the quote was not ordered. It is null again when that order was cancelled, declined or expired before it
+  // was confirmed, and you can then order the quote once more.
+  string order_name = 12;
+  string created_by = 13;
+  // The number to name when you talk to us, such as `QUO-2026-000123`.
+  string reference = 14;
+  // Always `PUBLIC_ONLY`.
+  BareMetalNetworkAttachment network_attachment = 15;
+}
+
+// What a configuration costs for one contract length.
+message BareMetalSkuOffer {
+  // The contract length in months. 1 runs month to month.
+  int32 term_months = 1;
+  // The server alone, a month. For a server that is built to order, this is the standard one.
+  int64 monthly_price_minor = 2;
+  // Always `USD`.
+  string currency = 3;
+  // What one GPU costs an hour, in dollars with four decimals, for a month of 730 hours. Empty for a server without
+  // GPUs. It is only for comparing, and is not how you are billed.
+  string gpu_hour_price = 4;
+  // For a server that is built to order: how much less every part costs with this contract length, in hundredths of a
+  // percent. 500 is 5%.
+  int32 discount_basis_points = 5;
+  // The server and one public IPv4 address, a month before tax.
+  optional int64 default_monthly_total_minor = 6;
+}
+
+// Not named BareMetalAvailability, which is an enum of this package.
+
+// Whether a configuration can be ordered now, and how soon it is delivered.
+message BareMetalStockInfo {
+  // `IN_STOCK` is ready to be installed. `SOLD_AHEAD` and `BUILT_TO_ORDER` are delivered in about eta_business_days.
+  // `SOLD_OUT` cannot be ordered now, but you can join its waitlist.
+  StockState state = 1;
+  // About how many business days the delivery takes. 0 when it is in stock.
+  int32 eta_business_days = 2;
+}
+
+// What you pay in advance.
+message BareMetalDepositRule {
+  // `NONE` is nothing. `MONTHS` is a number of monthly prices, which pay the last months of the term. `PERCENT` is a
+  // share of the contract value, which is taken off every month of the term.
+  DepositKind kind = 1;
+  // For `MONTHS`: how many.
+  int32 months = 2;
+  // For `PERCENT`: the share, in hundredths of a percent. 100 is 1%.
+  int32 percent_basis_points = 3;
+}
+
+// Whether Metalhost can open a remote console (screen and keyboard) on a server's hardware.
+enum RemoteConsole {
+  // Not said. Show nothing about it.
+  REMOTE_CONSOLE_UNSPECIFIED = 0;
+  REMOTE_CONSOLE_AVAILABLE = 1;
+  // The hardware has none Metalhost can open. A customer who locks themselves out can only
+  // reinstall the server, which erases it: say so before it is ordered.
+  REMOTE_CONSOLE_NONE = 2;
+}
+
+// A server configuration for sale in one datacenter.
+message BareMetalSku {
+  string name = 1;
+  string datacenter_name = 2;
+  string display_name = 3;
+  string description = 4;
+  // The processors in words.
+  string cpu_summary = 5;
+  // The cores of all processors together.
+  int32 cpu_cores = 6;
+  // Memory in GiB.
+  int32 memory_gib = 7;
+  // The drives in words.
+  string storage_summary = 8;
+  // The network ports in words.
+  string network_summary = 9;
+  // The GPU, empty when the server has none.
+  string gpu_model = 10;
+  // How many GPUs it has.
+  int32 gpu_count = 11;
+  // The contract lengths you can choose, each with its price.
+  repeated BareMetalSkuOffer offers = 12;
+  // Whether it can be ordered now, and how soon it is delivered.
+  BareMetalStockInfo stock = 13;
+  // What you pay in advance.
+  BareMetalDepositRule deposit = 14;
+  // What the datacenter is called.
+  string datacenter_display_name = 15;
+  // True for a server that is built to order from parts you choose. Read them with the configurator call. The other
+  // fields then describe the standard server.
+  bool configurable = 16;
+  // `NONE` means that the hardware has no remote console. If you lock yourself out of such a server, you can only
+  // reinstall it, which erases its system drive. Null when nothing is known.
+  RemoteConsole remote_console = 17;
+}
+
+// How a new server is set up.
+message BareMetalServerConfig {
+  // The ID of the new server: up to 63 lowercase letters, digits and hyphens, with a letter or digit at both ends.
+  // Nobody can have used it for a server before. Required.
+  string name = 1;
+  // The ID of the operating system from the list of images, such as `ubuntu-24-04`, or `none` for a server without
+  // one. Not every datacenter offers `none`. Leave it out for the first image on the list.
+  string os_image = 2;
+  // Your own image to install instead of os_image, a public HTTP or HTTPS URL. Not every datacenter takes one.
+  string custom_image_url = 3;
+  // The host name: up to 63 lowercase letters, digits and hyphens, with a letter or digit at both ends. The default is
+  // the server's ID.
+  string hostname = 4;
+  // The user to sign in as: up to 32 lowercase letters, digits, hyphens and underscores, and not `root`. The default
+  // is `ubuntu`, whatever the operating system.
+  string linux_username = 5;
+  // The keys that can sign in, from the project of the server. Without a key you can only sign in when user_data sets
+  // up another way.
+  repeated string ssh_key_names = 6;
+  // A setup script for the first start (cloud-init user data) of up to 64 KB. It is never shown again. Every reinstall
+  // runs it again.
+  string user_data = 7;
+}
+
+// How an ordered server is set up.
+message BareMetalServerSetup {
+  // The cloud-init user data is never shown, so it may hold secrets.
+  reserved 7;
+  reserved "user_data";
+
+  string name = 1;
+  // The operating system, by its image ID. Empty for the default one.
+  string os_image = 2;
+  // Your own image that is installed instead of os_image. Empty when there is none.
+  string custom_image_url = 3;
+  // The host name. Empty when it is the server's ID.
+  string hostname = 4;
+  // The user to sign in as. Empty for the default one.
+  string linux_username = 5;
+  // The keys that can sign in.
+  repeated string ssh_key_names = 6;
+  // True when you sent a setup script. The script itself is never shown.
+  bool user_data_set = 8;
+}
+
+// One step of an order, from placing it to a running server.
+message BareMetalOrderStep {
+  // Which step it is. They follow each other in the order of this list.
+  OrderStep step = 1;
+  // `SKIPPED` is a step that this order does not need. `PROBLEM` is one that went wrong, and Metalhost works on it.
+  StepStatus status = 2;
+  // When the step was reached or done. Null when it was not.
+  int64 at_unix = 3;
+  // A sentence about the step. May be empty.
+  string detail = 4;
+}
+
+// Something that happened to an order.
+message BareMetalOrderEvent {
+  // When it happened.
+  int64 at_unix = 1;
+  // The step it belongs to. Null when it belongs to none.
+  OrderStep step = 2;
+  // What happened, in words.
+  string message = 3;
+}
+
+// One server of an order.
+message BareMetalOrderLine {
+  // Use it as `{line}` to cancel this server when it is late.
+  string id = 1;
+  // Its position in the order, from 1.
+  int32 line_no = 2;
+  // Null for a server that you already had.
+  string sku_name = 3;
+  // What the configuration is called.
+  string sku_display_name = 4;
+  string datacenter_name = 5;
+  // The contract length in months. 1 runs month to month.
+  int32 term_months = 6;
+  // The server alone, a month.
+  int64 server_monthly_minor = 7;
+  // The size of the public IPv4 block, as a prefix length: 32 is 1 address, 28 is 16.
+  int32 public_ipv4_prefix_len = 8;
+  // The public IPv4 addresses, a month.
+  int64 ipv4_monthly_minor = 9;
+  // The server and its addresses, a month before tax.
+  int64 line_monthly_minor = 10;
+  // How the prepayment is worked out: `MONTHS` is a number of monthly prices, `PERCENT` a share of the contract value.
+  DepositKind prepayment_kind = 11;
+  // What is paid in advance for this server.
+  int64 prepayment_minor = 12;
+  // Where the server comes from. `EXISTING_SERVER` is one that you already have and that moves to a contract. Null
+  // while the order is reviewed.
+  FulfilmentClass fulfilment_class = 13;
+  // About how many business days the delivery takes, counted from the confirmation of the order. 0 when it is in
+  // stock.
+  int32 eta_business_days = 14;
+  // `HELD` is set aside for you until the order is confirmed. `WAITING_FOR_HOST` waits for a machine. `READY` waits
+  // for you to accept it. `IN_REVIEW` belongs to an order that Metalhost still reviews, and nothing is set aside yet.
+  OrderLineState state = 15;
+  // How the server is set up.
+  BareMetalServerSetup server = 16;
+  // Null until a machine is assigned.
+  string lease_name = 17;
+  string commitment_name = 18;
+  // How far this server is, from getting the machine to running.
+  repeated BareMetalOrderStep steps = 19;
+  // A sentence about how it goes. May be empty.
+  string status_message = 20;
+  // What happens when the term ends. `MONTH_TO_MONTH` goes on at the same price until you end it. `RENEW_12_MONTHS`
+  // renews for 12 months unless you give notice.
+  RenewalPolicy renewal_policy = 21;
+  // How many days before the end of the term you have to give notice. 0 when no notice is needed.
+  int32 notice_days = 22;
+  // When the server should be delivered. Metalhost may update it. Null until the order is confirmed.
+  int64 estimate_due_unix = 23;
+  // From when you can cancel this server for a full refund because it is late. This is 10 business days after the
+  // first estimate, and does not move when the estimate is updated. Null until the order is confirmed, and for a
+  // server that cannot be cancelled this way.
+  int64 cancel_allowed_from_unix = 24;
+  int64 version = 25;
+  // What the first term costs in all and when it ends, if billing starts on the day we expect. Null once the contract
+  // has started.
+  BareMetalMinimumCommitment minimum_commitment = 26;
+  // The parts of a server that is built to order. Null for any other.
+  BareMetalBuild build = 27;
+  // Why the server was cancelled, as one word: `CUSTOMER_CANCELLATION`, `DELIVERY_FAILURE`, `OPERATOR_CORRECTION`,
+  // `OPERATOR_RETAINED`, `EXPIRED`, `DECLINED` or `CONVERSION_CHANGED`. Empty when it was not.
+  string cancellation_reason_code = 28;
+  // Always `PUBLIC_ONLY`.
+  BareMetalNetworkAttachment network_attachment = 29;
+  // True when the server is installed and Metalhost still checks its network. The state is `INSTALLING` until then,
+  // but from cancel_allowed_from_unix on you can cancel it.
+  bool awaiting_network_check = 30;
+  // `NONE` means that the hardware has no remote console. Null when nothing is known.
+  RemoteConsole remote_console = 31;
+}
+
+// An order for one or more servers.
+message BareMetalOrder {
+  string name = 1;
+  string organization_name = 2;
+  string project_name = 3;
+  // `AWAITING_REVIEW` waits for Metalhost. `SIGN_AND_PAY` waits for the signature or the prepayment. `CONFIRMED` is
+  // agreed and paid, and the servers are being delivered. `COMPLETED` means that every server was delivered or
+  // cancelled. `EXPIRED` was not signed or paid in time.
+  OrderState state = 4;
+  // True when Metalhost has to review the order, because of its monthly total.
+  bool approval_required = 5;
+  // `CLICK` when you agreed by accepting the service terms, `SIGNED` when an order form has to be signed.
+  AgreementPath agreement_path = 6;
+  // `WALLET` when charges are taken from your wallet, `INVOICE` when you get invoices.
+  CollectionMethod collection_method = 7;
+  // All servers and their addresses, a month before tax.
+  int64 monthly_total_minor = 8;
+  // What is paid in advance for all servers, before tax.
+  int64 prepayment_total_minor = 9;
+  // Always `USD`.
+  string currency = 10;
+  // Your purchase order number. Empty when you sent none.
+  string po_number = 11;
+  // The servers of the order.
+  repeated BareMetalOrderLine lines = 12;
+  // How far the order is.
+  repeated BareMetalOrderStep steps = 13;
+  // What happened so far.
+  repeated BareMetalOrderEvent events = 14;
+  // Why Metalhost declined the order. Empty when it did not.
+  string decline_reason = 15;
+  // Why the order was cancelled or expired. Empty when it was not.
+  string cancel_reason = 16;
+  // Null when nothing has to be signed.
+  string agreement_name = 17;
+  // Null when there is no invoice for the prepayment.
+  string prepayment_invoice_name = 18;
+  int64 placed_at_unix = 19;
+  // Until when the current step has to be done. An order that is not signed and paid by then expires. Null when there
+  // is no deadline.
+  int64 state_deadline_unix = 20;
+  // Null when the order did not come from a quote that Metalhost sent you.
+  string quote_name = 21;
+  int64 version = 22;
+  // True when your wallet does not hold enough for the prepayment. Add funds, then retry the payment.
+  bool prepayment_waiting_for_funds = 23;
+  // The service terms you accepted with the order. Empty when you signed a master agreement instead.
+  string accepted_terms_version = 24;
+  // When you accepted them. Null when you did not.
+  int64 terms_accepted_at_unix = 25;
+  // The number to name when you talk to us, such as `ORD-2026-000123`.
+  string reference = 26;
+  // Who has to do something now: `CUSTOMER` is you.
+  OrderNextActor next_actor = 27;
+  // What has to be done now. `FUND_WALLET` means that you add funds to your wallet.
+  OrderNextAction next_action = 28;
+  // How far the signing is. Null when nothing has to be signed.
+  metalhost.agreements.v1.AgreementState agreement_state = 29;
+  // Whether the invoice for the prepayment is paid. Null when there is none.
+  metalhost.invoicing.v1.InvoiceStatus prepayment_invoice_status = 30;
+  // True when a master agreement has to be signed.
+  bool msa_required = 31;
+  // Which of our rules decided how the order is agreed.
+  string agreement_policy_version = 32;
+  // Why the order ended early, as one word: `CUSTOMER_CANCELLATION`, `DELIVERY_FAILURE`, `OPERATOR_CORRECTION`,
+  // `OPERATOR_RETAINED`, `EXPIRED`, `DECLINED` or `CONVERSION_CHANGED`. Empty when it did not.
+  string cancellation_reason_code = 33;
+}
+
+// One line of a quote: one or more servers of the same kind.
+message BareMetalQuoteLine {
+  // Its position in the quote, from 1.
+  int32 line_no = 1;
+  // Null for a server that you already have.
+  string sku_name = 2;
+  // What the configuration is called.
+  string sku_display_name = 3;
+  string datacenter_name = 4;
+  // Set when the line moves a server that you already have to a contract. Otherwise null.
+  string existing_lease_name = 5;
+  // How many servers.
+  int32 quantity = 6;
+  // The contract length in months. 1 runs month to month.
+  int32 term_months = 7;
+  // One server alone, a month.
+  int64 server_monthly_minor = 8;
+  // The size of each server's public IPv4 block, as a prefix length: 32 is 1 address, 28 is 16.
+  int32 public_ipv4_prefix_len = 9;
+  // The public IPv4 addresses of one server, a month.
+  int64 ipv4_monthly_minor = 10;
+  // How the prepayment is worked out: `MONTHS` is a number of monthly prices, `PERCENT` a share of the contract value.
+  DepositKind prepayment_kind = 11;
+  // What is paid in advance for one server.
+  int64 prepayment_minor = 12;
+  // How soon the first server of the line can be delivered. Send its state in expectedStockStates when you accept the
+  // quote. A quote does not set servers aside.
+  BareMetalStockInfo stock = 13;
+  // What happens when the term ends. `MONTH_TO_MONTH` goes on at the same price until you end it. `RENEW_12_MONTHS`
+  // renews for 12 months unless you give notice.
+  RenewalPolicy renewal_policy = 14;
+  // How many days before the end of the term you have to give notice. 0 when no notice is needed.
+  int32 notice_days = 15;
+  // What the first term of one server costs in all and when it ends, if billing starts on the day we expect. For the
+  // whole line, multiply it by the quantity. Null once the quote is closed.
+  BareMetalMinimumCommitment minimum_commitment = 16;
+  // The parts of a server that is built to order. Null for any other.
+  BareMetalBuild build = 17;
+  // Always `PUBLIC_ONLY`.
+  BareMetalNetworkAttachment network_attachment = 18;
+  // How many of the servers are in stock now.
+  int32 in_stock_quantity = 19;
+  // About how many business days the delivery of the others takes. 0 when there are none.
+  int32 later_eta_business_days = 20;
+  // How many of the servers cannot be ordered now. The quote can only be accepted when this is 0 for every line.
+  int32 unavailable_quantity = 21;
+  // `NONE` means that the hardware has no remote console. Null when nothing is known.
+  RemoteConsole remote_console = 22;
+}
+
+// An offer that Metalhost made you.
+message BareMetalQuote {
+  string name = 1;
+  string organization_name = 2;
+  string project_name = 3;
+  // `SENT` can be accepted until valid_until_unix. `WITHDRAWN` was taken back by Metalhost.
+  BareMetalQuoteState state = 4;
+  // `CLICK` when you agree by accepting the service terms, `SIGNED` when an order form has to be signed.
+  AgreementPath agreement_path = 5;
+  // `WALLET` when charges are taken from your wallet, `INVOICE` when you get invoices.
+  CollectionMethod collection_method = 6;
+  // Your purchase order number. Empty when there is none.
+  string po_number = 7;
+  // A note from Metalhost to you. May be empty.
+  string note_to_customer = 8;
+  // What is offered.
+  repeated BareMetalQuoteLine lines = 9;
+  // All servers and their addresses, a month before tax.
+  int64 monthly_total_minor = 10;
+  // What is paid in advance for all servers, before tax.
+  int64 prepayment_total_minor = 11;
+  // Always `USD`.
+  string currency = 12;
+  // When Metalhost sent the quote.
+  int64 sent_at_unix = 13;
+  // Until when you can accept it.
+  int64 valid_until_unix = 14;
+  // Null until you accept the quote.
+  string order_name = 15;
+  int64 version = 16;
+  // The number to name when you talk to us, such as `QUO-2026-000123`.
+  string reference = 17;
+  // True when the terms were negotiated with you. Such a quote is always signed.
+  bool negotiated_deal = 18;
+  // True when a master agreement has to be signed.
+  bool msa_required = 19;
+  // Which of our rules decided how the quote is agreed.
+  string agreement_policy_version = 20;
+}
+
+// The contract of a server in short.
+message BareMetalCommitmentSummary {
+  string commitment_name = 1;
+  // `NOT_STARTED` until the server is handed over or accepted. `ENDING` has a date on which it ends.
+  CommitmentState state = 2;
+  // The length of the first term in months.
+  int32 term_months = 3;
+  // True when the contract runs month to month now.
+  bool month_to_month = 4;
+  // The day the current term ends, as `2026-12-31`, at 00:00 UTC. Empty until the contract has started.
+  string term_end_date = 5;
+  // The server and its public IPv4 addresses, a month before tax.
+  int64 monthly_price_minor = 6;
+  // Always `USD`.
+  string currency = 7;
+  // The day the contract ends, as `2026-12-31`, once notice was given. Otherwise empty.
+  string end_effective_date = 8;
+}
+
+// The contract of one server.
+message BareMetalCommitment {
+  string name = 1;
+  string organization_name = 2;
+  string lease_name = 3;
+  string order_name = 4;
+  // `NOT_STARTED` until the server is handed over or accepted. `ENDING` has a date on which it ends, see
+  // end_effective_date.
+  CommitmentState state = 5;
+  // `CLICK` when you agreed by accepting the service terms, `SIGNED` when you signed an order form.
+  AgreementPath agreement_path = 6;
+  // `WALLET` when charges are taken from your wallet, `INVOICE` when you get invoices.
+  CollectionMethod collection_method = 7;
+  // The length of the first term in months.
+  int32 term_months = 8;
+  // True when the contract runs month to month now. You can then end it at the end of any month.
+  bool month_to_month = 9;
+  // The server and its public IPv4 addresses, a month before tax.
+  int64 monthly_price_minor = 10;
+  // Always `USD`.
+  string currency = 11;
+  // What happens when the term ends. `MONTH_TO_MONTH` goes on at the same price until you end it. `RENEW_12_MONTHS`
+  // renews for 12 months unless you give notice.
+  RenewalPolicy renewal_policy = 12;
+  // How many days before the end of the term you have to give notice. 0 when no notice is needed.
+  int32 notice_days = 13;
+  // The day billing started, as `2026-12-31` in UTC. Empty until then.
+  string commencement_date = 14;
+  // The first day of the current term.
+  string term_start_date = 15;
+  // The day the current term ends, at 00:00 UTC.
+  string term_end_date = 16;
+  // The last day to give notice for term_end_date. Empty for a contract that does not renew for 12 months.
+  string notice_deadline_date = 17;
+  // What you pay in advance.
+  int64 prepayment_minor = 18;
+  // How much of the prepayment is paid and not used yet.
+  int64 prepayment_remaining_minor = 19;
+  // The day the contract ends or ended. Empty when no end is set.
+  string end_effective_date = 20;
+  // Why it ends: `AT_TERM_END` and `MONTH_END` after a notice, `EARLY` before the term is over, `NONPAYMENT` because a
+  // payment was missing, `ADMIN` by Metalhost. Null when no end is set.
+  EndKind end_kind = 21;
+  // What you would still owe if you ended the contract today, after any prepayment and before tax.
+  int64 remaining_commitment_minor = 22;
+  // True while the server is kept powered off because a payment is overdue or your account is suspended.
+  bool payment_hold = 23;
+  // Null when nothing was signed.
+  string agreement_name = 24;
+  int64 version = 25;
+  // What is overdue for this server now: charges your wallet could not pay, and what is still open on invoices past
+  // their due date. Charges to the wallet count before tax.
+  int64 overdue_minor = 26;
+  // The overdue invoices.
+  repeated string overdue_invoice_names = 27;
+  // `CALENDAR` bills from the first of each month, and the first and last month by the day. `ANNIVERSARY` bills whole
+  // months from the day the contract started.
+  BillingPeriodBasis billing_period_basis = 28;
+  // True when Metalhost manages the server. It is then not powered off for an overdue payment, and you cannot end the
+  // contract at once.
+  bool provider_managed = 29;
+  // From when Metalhost may end the contract because a payment is still missing. Null while none is missing.
+  int64 termination_allowed_from_unix = 30;
+}
+
+// One charge or credit of a contract.
+message BareMetalScheduleLine {
+  string id = 1;
+  // `MONTHLY_CHARGE` is a month or part of one, paid in advance. `PREPAYMENT` is what you pay when the order is
+  // agreed, `PREPAYMENT_DRAWDOWN` what of it pays a month, and `PREPAYMENT_REFUND` what goes back to your wallet.
+  // `EARLY_TERMINATION` is the rest of the term after an early end, and `PREPAYMENT_RELEASE` the prepayment that pays
+  // for it. `SERVICE_CREDIT` is a credit from Metalhost.
+  ScheduleLineKind kind = 2;
+  // The first day that a monthly charge is for, as `2026-12-01`. Empty for other kinds.
+  string period_start_date = 3;
+  // The day after the last one that a monthly charge is for. Empty for other kinds.
+  string period_end_date = 4;
+  // Before tax. Negative when it is in your favor.
+  int64 amount_minor = 5;
+  // Always `USD`.
+  string currency = 6;
+  // The day it is charged or invoiced, as `2026-12-01`.
+  string due_date = 7;
+  // `PLANNED` is not due yet. `DUE` is about to be charged or invoiced. `INVOICED` is on an invoice that is not paid
+  // yet.
+  ScheduleLineState state = 8;
+  // Null when it is on no invoice.
+  string invoice_name = 9;
+  // The number printed on that invoice.
+  string invoice_number = 10;
+}
+
+// One test that a server went through before you got it.
+message BurnInCheck {
+  // What was tested.
+  string name = 1;
+  bool passed = 2;
+  // The result in words. May be empty.
+  string detail = 3;
+}
+
+// A problem that you reported with a new server.
+message BareMetalHandoverReport {
+  string id = 1;
+  // What kind of problem it is.
+  HandoverProblemCategory category = 2;
+  // What you wrote.
+  string description = 3;
+  // When you reported it.
+  int64 reported_at_unix = 4;
+  // True when Metalhost has settled it.
+  bool resolved = 5;
+  // When it was settled. Null until then.
+  int64 resolved_at_unix = 6;
+  // What Metalhost found and did.
+  string resolution_note = 7;
+  // `NO_FAULT` means that the server was as ordered. Null until it is settled.
+  HandoverProblemResolution resolution = 8;
+  // What was credited to you for it.
+  int64 credit_minor = 9;
+}
+
+// How a new server is handed over to you.
+message BareMetalHandover {
+  string lease_name = 1;
+  string order_name = 2;
+  // The server's line in the order.
+  string order_line_id = 3;
+  // The result of the tests before the handover. `AUTOMATIC` means that the checks of the installation passed and no
+  // longer test was run. `NOT_RECORDED` means that there is no result.
+  BurnInResult burn_in_result = 4;
+  // The single tests. Empty when none were recorded.
+  repeated BurnInCheck burn_in_checks = 5;
+  // True when there is a test report to download.
+  bool burn_in_report_available = 6;
+  // When Metalhost told you that the server is ready.
+  int64 ready_notice_at_unix = 7;
+  // How many times you were told so. Send it as expectedReadyNoticeCount to accept the server.
+  int32 ready_notice_count = 8;
+  // Until when you can accept the server or report a problem. After that it counts as accepted, and billing starts.
+  // Null when there is nothing to accept, and while the time is stopped.
+  int64 acceptance_deadline_unix = 9;
+  // True while the time to accept is stopped, because a problem you reported is open.
+  bool clock_paused = 10;
+  // When you accepted the server. Null when you did not.
+  int64 accepted_at_unix = 11;
+  // The day the contract and billing started, as `2026-12-31` in UTC. Empty until then.
+  string commencement_date = 12;
+  // Why they started that day: `ACCEPTED` by you, `WINDOW_EXPIRED` because the time to accept ran out, `FIRST_USE`
+  // because you put the server into use, `HANDOVER` because it was ready, `CONVERSION` for a server you already had,
+  // `ADMIN` when Metalhost set the day.
+  CommencementReason commencement_reason = 13;
+  // The problems you reported.
+  repeated BareMetalHandoverReport reports = 14;
+  // `SIGNED` servers have to be accepted. `CLICK` servers start by themselves when they are ready.
+  AgreementPath agreement_path = 15;
+  // For a `CLICK` server: until when you can report a problem here. After that, open a ticket.
+  int64 report_until_unix = 16;
+  // True when you can accept the server now.
+  bool can_accept = 17;
+  // True when you can report a problem now.
+  bool can_report = 18;
+  int64 version = 19;
+}
+
+// A reason why an order cannot be placed now.
+message BareMetalOrderBlocker {
+  // One stable word, such as `AUTO_TOP_UP_REQUIRED`. Placing the order fails with the same one.
+  string reason = 1;
+  // What to do about it, in words.
+  string message = 2;
+  // More about the reason. The keys depend on it.
+  map<string, string> metadata = 3;
+}
+
+// What the first term of one server costs you in all, worked out for the day we expect billing to start. The real
+// dates are set on the day it does.
+message BareMetalMinimumCommitment {
+  // The day these figures count from, as `2026-12-31`. For a server that is not in stock, that is the estimated
+  // delivery.
+  string assumed_start_date = 1;
+  // The day the first term ends, at 00:00 UTC. Month to month ends with a calendar month, and not before one full
+  // month.
+  string end_date = 2;
+  // Every charge of the first term together, before tax.
+  int64 total_minor = 3;
+  // The first charge: what is left of the first month, or all of it when billing starts on the 1st.
+  int64 first_charge_minor = 4;
+  // The same in plain sentences, with dates and amounts.
+  string explanation = 5;
+}
+
+// What a server costs.
+message BareMetalPriceBreakdown {
+  // The server alone, a month.
+  int64 server_monthly_minor = 1;
+  // Its public IPv4 addresses, a month.
+  int64 ipv4_monthly_minor = 2;
+  // How many public IPv4 addresses that is.
+  int32 ipv4_count = 3;
+  // The server and its addresses, a month before tax.
+  int64 monthly_total_minor = 4;
+  // monthly_total_minor times the months of the contract. For month to month this is one month. See minimum_commitment
+  // for what the first term really costs.
+  int64 contract_value_minor = 5;
+  // What you pay in advance, before tax.
+  int64 prepayment_minor = 6;
+  // What the prepayment is for and how it is used, in a sentence.
+  string prepayment_explanation = 7;
+  // The estimated tax for one month. It says something only when tax_estimate_available is true.
+  int64 monthly_tax_estimate_minor = 8;
+  // True when the tax could be estimated.
+  bool tax_estimate_available = 9;
+  // Always `USD`.
+  string currency = 10;
+  // What the first term costs in all and when it ends, if billing starts on the day we expect.
+  BareMetalMinimumCommitment minimum_commitment = 11;
+  // The estimated tax on the prepayment. Null when it could not be estimated.
+  optional int64 prepayment_tax_estimate_minor = 12;
+}
+
+// The zero value preserves the original public-only service. Only an
+// explicit version 1 selection can ever request a VPC attachment.
+enum BareMetalNetworkMode {
+  BARE_METAL_NETWORK_MODE_UNSPECIFIED = 0;
+  BARE_METAL_NETWORK_MODE_PUBLIC_ONLY = 1;
+  BARE_METAL_NETWORK_MODE_PRIVATE_ONLY = 2;
+  BARE_METAL_NETWORK_MODE_DUAL = 3;
+}
+
+// A server gets a public IPv4 block. pkg/bmnetwork refuses both VPC modes: PRIVATE_ONLY wants no public prefix, and
+// both want version 1, the project's VPC, the routed physical pool and the datacenter.
+
+// How a server is connected. Every server has public addresses. Private networks for servers are not available yet,
+// and asking for one is refused.
+message BareMetalNetworkAttachment {
+  // The version of this form. Leave it out, or send 1.
+  int32 version = 1;
+  // Only `PUBLIC_ONLY` is accepted now, which is also the default.
+  BareMetalNetworkMode mode = 2;
+  // The VPC to connect to. It cannot be used yet, so leave it out.
+  string vpc_id = 3;
+  // It cannot be used yet, so leave it out.
+  string datacenter_name = 4;
+  // The network in the datacenter. It cannot be used yet, so leave it out.
+  string physical_pool_id = 5;
+}

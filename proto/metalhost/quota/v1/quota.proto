@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package metalhost.quota.v1;
+
+// Quotas are the limits on how much an organization or a project can have.
+service QuotaService {
+  // List the quotas of a project, with how much of each is used.
+  rpc GetMyQuotas(GetMyQuotasRequest) returns (GetMyQuotasResponse);
+  // Ask Metalhost to raise a quota of the organization. A person looks at it. Needs the editor role in the
+  // organization. While a request for the same quota is open, you get that one back unchanged.
+  rpc RequestQuotaIncrease(RequestQuotaIncreaseRequest) returns (RequestQuotaIncreaseResponse);
+  // List the organization's requests to raise a quota, the newest first, up to 200.
+  rpc ListMyQuotaRequests(ListMyQuotaRequestsRequest) returns (ListMyQuotaRequestsResponse);
+}
+
+// A request to raise a quota.
+message QuotaRequest {
+  string name = 1;
+  string organization_name = 2;
+  // The quota to raise, such as `compute.vm.vcpus`.
+  string quota_key = 3;
+  // The limit when the request was made.
+  int64 from_value = 4;
+  // The limit you asked for.
+  int64 to_value = 5;
+  // The reason you gave.
+  string reason = 6;
+  // Who asked.
+  string requested_by = 7;
+  int64 requested_at_unix = 8;
+  // `PENDING`, `APPROVED` or `DENIED`.
+  string status = 9;
+  // When Metalhost decided. Null until then.
+  int64 decided_at_unix = 10;
+  // What Metalhost says about the decision.
+  string decision_note = 11;
+  string linked_ticket = 12;
+  // Always empty.
+  string decided_by = 13;
+  // The new limit, which can differ from to_value. 0 unless the request was approved.
+  int64 approved_limit = 14;
+  // Always null.
+  optional int64 configured_limit_at_decision = 15;
+  // Always null.
+  optional int64 effective_limit_at_decision = 16;
+}
+
+message RequestQuotaIncreaseRequest {
+  string organization_name = 1;
+  // The quota to raise, one of those that the quotas of a project list, such as `compute.vm.vcpus`. Required.
+  string quota_key = 2;
+  // The new limit. It has to be higher than the current one. Required.
+  int64 to_value = 3;
+  // What you need it for. The person who decides reads it. Required.
+  string reason = 4;
+  string idempotency_key = 5;
+}
+
+message RequestQuotaIncreaseResponse {
+  QuotaRequest request = 1;
+}
+
+message ListMyQuotaRequestsRequest {
+  string organization_name = 1;
+  // Only requests with this status: `PENDING`, `APPROVED` or `DENIED`. Leave it out for all.
+  string status = 2;
+}
+
+message ListMyQuotaRequestsResponse {
+  repeated QuotaRequest requests = 1;
+}
+
+// One quota and how much of it is used.
+message ProjectQuotaUsage {
+  // What is limited, such as `compute.vm.count` or `storage.disk.count`.
+  string quota_key = 1;
+  // The limit that counts. When both the project and the organization have one, it is the one with less room left.
+  int64 effective_limit = 2;
+  // How much is used, in the project or in the whole organization, wherever the limit is from. -1 when it could not be
+  // counted.
+  int64 current_usage = 3;
+  // Where the limit is from: `project`, `org`, `default` for the limit that every organization starts with, or
+  // `trust_tier` for the lower limit until your first top-up has arrived.
+  string limit_source = 4;
+}
+
+message GetMyQuotasRequest {
+  string project_name = 1;
+}
+
+message GetMyQuotasResponse {
+  string project_name = 1;
+  string organization_name = 2;
+  repeated ProjectQuotaUsage quotas = 3;
+}

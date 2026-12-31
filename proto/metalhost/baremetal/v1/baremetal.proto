@@ -1,0 +1,708 @@
+syntax = "proto3";
+
+package metalhost.baremetal.v1;
+
+import "metalhost/baremetal/v1/sales_types.proto";
+import "metalhost/compute/v1/compute.proto";
+import "metalhost/ops/v1/operations.proto";
+
+// Whole servers rented to customers. The older per-host browse, quote and create calls are deprecated; servers are
+// ordered from the catalog (BareMetalOrderService). Rules for what a customer can do with a server are in
+// services/baremetal/controls.go.
+
+// Your bare-metal servers: power, console, reinstall, ISOs and returns.
+service BareMetalService {
+  // List the proofs that Metalhost erased the drives of servers you returned, the newest first. A server is on the
+  // list once its erase was checked.
+  rpc ListSanitizationCertificates(ListSanitizationCertificatesRequest) returns (ListSanitizationCertificatesResponse);
+
+  // Deprecated: replaced by BareMetalCatalogService.ListBareMetalSkus. BMC addresses and serial numbers are never
+  // shown.
+
+  // List the servers that can be rented now.
+  rpc ListAvailableBareMetal(ListAvailableBareMetalRequest) returns (ListAvailableBareMetalResponse) {
+    option deprecated = true;
+  }
+
+  // Public and without sign-in: never project the lessee, the BMC or serial numbers here. Replaced by
+  // BareMetalCatalogService.ListBareMetalSkus.
+
+  // List the servers in our datacenters, free and rented, with their hardware and price. It is an older list and needs
+  // no key. To order a server, use the list of configurations at `/v1/bare-metal/skus`.
+  rpc ListBareMetalInventory(ListBareMetalInventoryRequest) returns (ListBareMetalInventoryResponse) {
+    option deprecated = true;
+  }
+
+  // Replaced by BareMetalOrderService.PreviewBareMetalOrder.
+
+  // Show what one free server of the older list costs by the hour or for a prepaid term. For a server you want to
+  // order, preview an order instead.
+  rpc QuoteBareMetal(QuoteBareMetalRequest) returns (QuoteBareMetalResponse) {
+    option deprecated = true;
+  }
+
+  // It orders nothing whatever the configuration (services/baremetal/server.go).
+
+  // No longer available, and always refused. Order a server from the catalog with `POST
+  // /v1/projects/{project}/bare-metal/orders`.
+  rpc CreateBareMetalInstance(CreateBareMetalInstanceRequest) returns (CreateBareMetalInstanceResponse) {
+    option deprecated = true;
+  }
+  // Read one server, with its addresses, its billing and what you can do with it right now.
+  rpc GetBareMetalInstance(GetBareMetalInstanceRequest) returns (GetBareMetalInstanceResponse);
+  // List the servers of a project. A returned server is not on the list.
+  rpc ListBareMetalInstances(ListBareMetalInstancesRequest) returns (ListBareMetalInstancesResponse);
+  // Return a server that has no contract. It is powered off and disconnected at once, and its drives are erased before
+  // anybody else gets it. This cannot be undone. A server in a prepaid term can only be returned after the term, and
+  // one with a contract is ended through its contract.
+  rpc ReleaseBareMetalInstance(ReleaseBareMetalInstanceRequest) returns (ReleaseBareMetalInstanceResponse);
+  // Pay the next term of a server that is prepaid by the month. Your wallet is charged at once, and the new term
+  // begins when the current one ends. Refused for a server that is billed by the hour or has a contract.
+  rpc RenewBareMetalNow(RenewBareMetalNowRequest) returns (RenewBareMetalNowResponse);
+
+  // Turn a server on or off, or restart it. A server that is off costs the same as one that is on.
+  rpc SetBareMetalPower(SetBareMetalPowerRequest) returns (SetBareMetalPowerResponse);
+  // Install the operating system of a server again. This erases the drive that the system is on. The server keeps its
+  // addresses and its billing. It takes a while: the state is `PROVISIONING` until the server is ready.
+  rpc ReinstallBareMetal(ReinstallBareMetalRequest) returns (ReinstallBareMetalResponse);
+
+  // Open the screen and keyboard of a server. The answer holds either a consoleUrl or a viewerUrl. Each works once and
+  // for 60 seconds.
+  rpc GetBareMetalConsoleURL(GetBareMetalConsoleURLRequest) returns (GetBareMetalConsoleURLResponse);
+
+  // Virtual media with a one-time boot override, then a forced restart (services/baremetal/rescue.go).
+
+  // Restart a server into a rescue system, to repair it when its own system does not start. The server is restarted at
+  // once, without a shutdown. Work in the rescue system through the console.
+  rpc EnterBareMetalRescueMode(EnterBareMetalRescueModeRequest) returns (EnterBareMetalRescueModeResponse);
+  // Leave the rescue system. The server is restarted at once and starts from its own drive.
+  rpc ExitBareMetalRescueMode(ExitBareMetalRescueModeRequest) returns (ExitBareMetalRescueModeResponse);
+
+  // Get a URL to upload an ISO to. Send the file with an HTTP PUT within 2 hours. All projects of your organization
+  // share the ISOs, and the organization can keep a limited number of them. An ISO with the same file name is
+  // replaced.
+  rpc CreateBareMetalISOUploadURL(CreateBareMetalISOUploadURLRequest) returns (CreateBareMetalISOUploadURLResponse);
+  // List the ISOs of your organization, also those that are still being imported.
+  rpc ListBareMetalISOs(ListBareMetalISOsRequest) returns (ListBareMetalISOsResponse);
+  // Import an ISO from a URL. Metalhost downloads it, and the answer holds an operation to follow. An ISO with the
+  // same file name is replaced. Your organization needs a verified card for this.
+  rpc CreateBareMetalISOFromURL(CreateBareMetalISOFromURLRequest) returns (CreateBareMetalISOFromURLResponse);
+  // Delete an ISO for the whole organization. This cannot be undone.
+  rpc DeleteBareMetalISO(DeleteBareMetalISORequest) returns (DeleteBareMetalISOResponse);
+
+  // The BMC boots from a copy on its own datacenter's mirror. A first attach is only recorded, and
+  // services/baremetal/iso_replication.go inserts the media once the copy is verified.
+
+  // Put an ISO into the server's virtual CD drive. The first time an ISO is used in a datacenter it is copied there,
+  // which takes a few minutes: ask for the attached ISO until it is there. Then start from it with the boot device
+  // `CDROM`.
+  rpc AttachBareMetalISO(AttachBareMetalISORequest) returns (AttachBareMetalISOResponse);
+  // Show which ISO is in the server's virtual CD drive.
+  rpc GetBareMetalVirtualMedia(GetBareMetalVirtualMediaRequest) returns (GetBareMetalVirtualMediaResponse);
+  // Take the ISO out of the server's virtual CD drive. The ISO itself is kept.
+  rpc DetachBareMetalISO(DetachBareMetalISORequest) returns (DetachBareMetalISOResponse);
+  // Choose what the server starts from, and restart it right away. `CDROM` and `PXE` count for this one start, after
+  // that the server starts from its drive again.
+  rpc SetBareMetalBootDevice(SetBareMetalBootDeviceRequest) returns (SetBareMetalBootDeviceResponse);
+}
+
+message BareMetalInstance {
+  string name = 1;
+  string project_name = 2;
+  string datacenter_name = 3;
+  // The hardware in short, such as `2x Intel Xeon Platinum 8268 · 48c · 384GiB`.
+  string instance_type = 4;
+  // The machine your server runs on. It changes when Metalhost moves the server to another machine.
+  string host_name = 5;
+  // `PROVISIONING` while the operating system is installed, `ACTIVE` when the server is ready, `FAILED` when the last
+  // installation failed.
+  string state = 6;
+  // Always empty. It used to carry the host's Redfish endpoint, which is the BMC's address on
+  // the datacenter's management network. The BMC is reached only through Metalhost:
+  // SetBareMetalPower, GetBareMetalConsoleURL, SetBareMetalBootDevice and the ISO calls.
+  string redfish_endpoint = 7 [deprecated = true];
+  int64 create_time_unix = 8;
+  int64 update_time_unix = 9;
+  // Your own key and value pairs.
+  map<string, string> labels = 10;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 11;
+  // `COMMITTED` is a server with a contract, and billed by it. `HOURLY` is billed by the hour. `MONTHLY_1` to
+  // `MONTHLY_12` are prepaid for that many months.
+  metalhost.compute.v1.BillingMode billing_mode = 12;
+  // When the prepaid term ends. Null for a server that is billed by the hour or has a contract.
+  int64 commitment_end_at_unix = 13;
+  // Whether the next term is paid from your wallet when the prepaid one ends. It means nothing for a server with a
+  // contract.
+  bool autorenew = 14;
+  // The server's price a month, without its addresses. A server that is billed by the hour costs 1/730 of it each
+  // hour.
+  int64 monthly_price_minor = 15;
+  // Always `USD`.
+  string currency = 16;
+  // The operating system that is installed, by its image ID such as `ubuntu-24-04`, or `none`.
+  string os_image = 17;
+  // Your own image that is installed instead of os_image. Empty when there is none.
+  string custom_image_url = 18;
+  // The host name in the operating system.
+  string hostname = 19;
+  // The user to sign in as.
+  string linux_username = 20;
+  // The server's public IPv4 addresses, such as `203.0.113.8/29`.
+  string public_ipv4_cidr = 21;
+  // The first address of public_ipv4_cidr, and the one to use for SSH.
+  string primary_ipv4 = 22;
+  // `On` or `Off`, as last seen. Empty when it is not known.
+  string power_state = 23;
+  // The IPv4 gateway, for a system whose network you set up yourself. It is only filled when you read one server, and
+  // empty in a list.
+  string public_gateway = 24;
+  // The prefix length that belongs to the public addresses, for a system whose network you set up yourself. It is only
+  // filled when you read one server, and 0 in a list.
+  int32 public_prefix_len = 25;
+  // Identifies this rental for good, also after the server was returned.
+  string lease_id = 26;
+  // True when the machine was already running when it was brought under Metalhost.
+  bool adopted = 27;
+  // What you can do with the server right now.
+  BareMetalControls controls = 28;
+  // The server's contract in short. Null when it has none.
+  BareMetalCommitmentSummary commitment = 29;
+  // Null for a server that did not come from an order.
+  string order_name = 30;
+  string sku_name = 31;
+  // True while the server is kept powered off because a payment is overdue or your account is suspended.
+  // payment_hold_cause says which.
+  bool payment_hold = 32;
+  // The day the server was powered off for that, or will be if nothing changes, as `2026-12-31` in UTC. Empty when
+  // neither.
+  string payment_hold_date = 33;
+  // True while the server is set to run the rescue system.
+  bool rescue_active = 34;
+  // How the server is connected. It is always `PUBLIC_ONLY`.
+  BareMetalNetworkAttachment network_attachment = 35;
+  // The address with prefix that the server's network card needs beside its public ones, such as `100.64.0.4/29`. The
+  // public_gateway is in this network, and each public address is set up with the length in public_prefix_len. Empty
+  // when the server needs none, and in a list.
+  string public_link_address = 36;
+  // Your public IPv6 network, a /64. The installed system answers on its first address, and the others are yours to
+  // use. Empty when the server has none, and in a list.
+  string public_ipv6_prefix = 37;
+  // The address with prefix that the network card needs beside those of public_ipv6_prefix, such as
+  // `fd00:0:0:1::4/64`. Set up each public address as a /128.
+  string public_ipv6_link_address = 38;
+  // The IPv6 gateway, in the network of public_ipv6_link_address.
+  string public_ipv6_gateway = 39;
+  // A sentence to show when the server was not seen on its network after a reinstall. It goes away once the server is
+  // seen, is installed again, or after a day. Otherwise empty.
+  string network_notice = 40;
+  // The keys that were installed. A reinstall uses them again unless you choose others.
+  repeated string ssh_key_names = 41;
+  // True when the server has a setup script. Every reinstall runs it again unless you replace or remove it. The script
+  // itself is never shown.
+  bool user_data_set = 42;
+  // A sentence to show for a day when a reinstall did not start and nothing was changed. Otherwise empty.
+  string reinstall_notice = 43;
+  // True when Metalhost keeps the hardware controls: you cannot reinstall or return the server yourself, attach ISOs
+  // or start the rescue system.
+  bool provider_managed = 44;
+  // For a server with provider_managed: you can still open its console.
+  bool customer_console = 45;
+  // For a server with provider_managed: you can still turn it on and off and restart it.
+  bool customer_power = 46;
+  // Why payment_hold or payment_hold_date is set. After `PAYMENT` the server is turned back on once you paid, after
+  // `SUSPENSION` once your account is active again, and otherwise both have to happen. A server that was off when the
+  // hold began stays off.
+  PaymentHoldCause payment_hold_cause = 47;
+}
+
+// Why a server is powered off, or will be.
+enum PaymentHoldCause {
+  PAYMENT_HOLD_CAUSE_UNSPECIFIED = 0;
+  // A payment is overdue. The server is turned back on once it is received.
+  PAYMENT_HOLD_CAUSE_PAYMENT = 1;
+  // The account is suspended and nothing is overdue for the server, so there is nothing to pay. The
+  // server is turned back on once the account is active again.
+  PAYMENT_HOLD_CAUSE_SUSPENSION = 2;
+  // Both, and both have to end.
+  PAYMENT_HOLD_CAUSE_PAYMENT_AND_SUSPENSION = 3;
+}
+
+// What you can do with a server right now. A call for something that is false here is refused.
+message BareMetalControls {
+  // Turn it on and off and restart it. While paymentHold is true you can only turn it off.
+  bool power = 1;
+  // Open its console.
+  bool console = 2;
+  // Attach an ISO.
+  bool virtual_media = 3;
+  // Choose what it starts from.
+  bool boot_device = 4;
+  // Start the rescue system.
+  bool rescue = 5;
+  // Install its operating system again.
+  bool reinstall = 6;
+  // Return it with `DELETE /v1/projects/{project}/servers/{server}`.
+  bool release = 7;
+  // End its contract.
+  bool end_service = 8;
+  // A sentence that says why controls are off for now, such as while the server is prepared. Empty when there is
+  // nothing to explain.
+  string limited_reason = 9;
+  // Turn off the automatic renewal of a prepaid server. It cannot be turned on again.
+  bool autorenew_toggle = 10;
+  // A sentence that says why the server cannot be reinstalled. Empty when it can, or when limited_reason says it
+  // already.
+  string reinstall_unavailable_reason = 11;
+  // A sentence that says that the server's hardware has no console. Empty otherwise.
+  string console_unavailable_reason = 12;
+}
+
+// BareMetalPowerAction selects the BMC power operation.
+enum BareMetalPowerAction {
+  BARE_METAL_POWER_ACTION_UNSPECIFIED = 0;
+  BARE_METAL_POWER_ACTION_ON = 1;
+  BARE_METAL_POWER_ACTION_OFF = 2;     // off at once; the operating system is not asked to shut down
+  BARE_METAL_POWER_ACTION_REBOOT = 3;
+}
+
+// How quickly a listed server can be handed over after an order.
+enum BareMetalFulfillment {
+  BARE_METAL_FULFILLMENT_UNSPECIFIED = 0;
+  // Ready now — provisioning starts immediately.
+  BARE_METAL_FULFILLMENT_IMMEDIATE = 1;
+  // Prepared on order; see provisioning_eta_minutes for the expected wait.
+  BARE_METAL_FULFILLMENT_CONVERT_JIT = 2;
+}
+
+message AvailableBareMetal {
+  // Host resource name to lease (`hosts/{slug}`).
+  string host_name = 1;
+  string datacenter_name = 2;
+  // Derived display label, e.g. "cascadelake · 48c · 384GiB".
+  string spec_label = 3;
+  string cpu_model = 4;
+  string cpu_generation = 5;
+  int32 total_cores = 6;
+  int32 ram_gib = 7;
+  int32 storage_gib = 8;
+  // Per-server price the operator set; the hourly rate is monthly_price_minor/730.
+  int64 monthly_price_minor = 9;
+  string currency = 10;
+  // Fulfillment speed. IMMEDIATE unless stated otherwise.
+  BareMetalFulfillment fulfillment = 11;
+  // Expected minutes until handover for non-immediate fulfillment.
+  int32 provisioning_eta_minutes = 12;
+}
+
+message ListAvailableBareMetalRequest {
+  // Optional filter to one datacenter.
+  string datacenter_name = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListAvailableBareMetalResponse {
+  repeated AvailableBareMetal hosts = 1;
+  string next_page_token = 2;
+}
+
+// Availability of a published bare-metal host in the public inventory.
+enum BareMetalAvailability {
+  BARE_METAL_AVAILABILITY_UNSPECIFIED = 0;
+  BARE_METAL_AVAILABILITY_AVAILABLE = 1;  // in the bookable pool (leasable now)
+  BARE_METAL_AVAILABILITY_LEASED = 2;     // currently leased to a customer
+  // In the pool but the control plane can't currently reach its BMC, so it's not leasable until
+  // it recovers. The browse view shows it as unavailable (not bookable); ListAvailableBareMetal
+  // omits it entirely.
+  BARE_METAL_AVAILABILITY_UNAVAILABLE = 3;
+}
+
+// One server of the older public list.
+message BareMetalNode {
+  // Use it as `{host}` to ask for the price.
+  string host_name = 1;
+  string datacenter_name = 2;
+  // The hardware in short, such as `2x Intel Xeon Platinum 8268 · 48c · 384GiB`.
+  string spec_label = 3;
+  // The processor, as its maker calls it.
+  string cpu_model = 4;
+  // The processor's generation, such as `cascadelake`.
+  string cpu_generation = 5;
+  // The cores of all processors together.
+  int32 total_cores = 6;
+  // Memory in GiB.
+  int32 ram_gib = 7;
+  // Storage of all drives together, in GiB.
+  int32 storage_gib = 8;
+  // The price a month. By the hour it costs 1/730 of it. `0.00` when the server has no price yet.
+  int64 monthly_price_minor = 9;
+  // Always `USD`.
+  string currency = 10;
+  // `UNAVAILABLE` is a free server that Metalhost cannot reach at the moment.
+  BareMetalAvailability availability = 11;
+  // The GPU, empty when the server has none.
+  string gpu_model = 12;
+  // How many GPUs it has.
+  int32 gpu_count = 13;
+  // How soon it can be handed over. It is always `IMMEDIATE`.
+  BareMetalFulfillment fulfillment = 14;
+  // Always 0.
+  int32 provisioning_eta_minutes = 15;
+}
+
+message ListBareMetalInventoryRequest {
+  // Only servers in this datacenter. Leave it out for all.
+  string datacenter_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListBareMetalInventoryResponse {
+  repeated BareMetalNode nodes = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+  // How many servers there are on all pages.
+  int32 total = 3;
+  // How many of them can be rented.
+  int32 available = 4;
+  // How many of them are rented.
+  int32 leased = 5;
+}
+
+message QuoteBareMetalRequest {
+  // Host to quote (must be available/priced).
+  string host_name = 1;
+  // `HOURLY`, or a prepaid term of 1, 3, 6 or 12 months. The default is `HOURLY`. `COMMITTED` is refused.
+  metalhost.compute.v1.BillingMode billing_mode = 2;
+  // Has no effect. Prices are in US dollars.
+  string currency = 3;
+  // How many public IPv4 addresses, as a prefix length: 32 is 1, 31 is 2, 30 is 4, 29 is 8 and 28 is 16. The default
+  // is 32.
+  int32 public_ipv4_prefix_len = 4;
+  // Leave it out. Only `PUBLIC_ONLY` is accepted.
+  BareMetalNetworkAttachment network_attachment = 5;
+}
+
+message QuoteBareMetalResponse {
+  // The server alone, a month.
+  int64 monthly_price_minor = 1;
+  // The server alone, an hour: 1/730 of the monthly price.
+  int64 hourly_rate_minor = 2;
+  // How much less a prepaid term costs, in percent.
+  int32 discount_pct = 3;
+  // What a prepaid term costs at once, for the server and its addresses. `0.00` for `HOURLY`.
+  int64 prepay_due_minor = 4;
+  // Always `USD`.
+  string currency = 5;
+  // How many public IPv4 addresses the quote includes.
+  int32 ipv4_count = 6;
+  // One address, a month.
+  int64 ipv4_monthly_minor = 7;
+  // Always `PUBLIC_ONLY`.
+  BareMetalNetworkAttachment network_attachment = 8;
+}
+
+message CreateBareMetalInstanceRequest {
+  // The ID of the new server.
+  string name = 1;
+  string project_name = 2;
+  // The machine to rent.
+  string host_name = 3;
+  // Your own key and value pairs.
+  map<string, string> labels = 4;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 5;
+  string idempotency_key = 6;
+  // `HOURLY` or a prepaid term.
+  metalhost.compute.v1.BillingMode billing_mode = 7;
+  // Whether a prepaid term is renewed when it ends.
+  bool autorenew = 8;
+  // The ID of the operating system to install.
+  string os_image = 9;
+  // Your own image, instead of os_image.
+  string custom_image_url = 10;
+  // The host name in the operating system.
+  string hostname = 11;
+  // The user to create.
+  string linux_username = 12;
+  // The keys to install.
+  repeated string ssh_key_names = 13;
+  // A setup script for the first start.
+  string user_data = 14;
+  // The size of the public IPv4 block, as a prefix length.
+  int32 public_ipv4_prefix_len = 15;
+  // The server's network.
+  BareMetalNetworkAttachment network_attachment = 16;
+}
+
+message CreateBareMetalInstanceResponse {
+  BareMetalInstance instance = 1;
+}
+
+message GetBareMetalInstanceRequest {
+  string name = 1;
+}
+
+message GetBareMetalInstanceResponse {
+  BareMetalInstance instance = 1;
+}
+
+message ListBareMetalInstancesRequest {
+  // Required. Scopes results to the given project (`projects/{slug}`).
+  string project_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListBareMetalInstancesResponse {
+  repeated BareMetalInstance bare_metal_instances = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message ReleaseBareMetalInstanceRequest {
+  string name = 1;
+  string idempotency_key = 2;
+}
+
+message ReleaseBareMetalInstanceResponse {}
+
+message RenewBareMetalNowRequest {
+  string name = 1;
+}
+
+message RenewBareMetalNowResponse {
+  BareMetalInstance instance = 1;
+  // Identifies the term that was paid.
+  string new_term_id = 2;
+  // Identifies the charge in your wallet.
+  string journal_entry_id = 3;
+  // What was taken from your wallet.
+  int64 charged_amount_minor = 4;
+}
+
+message SetBareMetalPowerRequest {
+  string name = 1;
+  // `ON`, `OFF` or `REBOOT`. `OFF` and `REBOOT` act at once and do not shut the operating system down first, so
+  // unsaved data can be lost.
+  BareMetalPowerAction action = 2;
+}
+
+message SetBareMetalPowerResponse {
+  BareMetalInstance instance = 1;
+}
+
+message ReinstallBareMetalRequest {
+  string name = 1;
+  // The image ID of the operating system to install, such as `ubuntu-24-04`. It replaces a custom image. Leave it out
+  // to install the same one again.
+  string os_image = 2;
+  // Your own image to install instead, a public HTTP or HTTPS URL. Servers that take only systems from the catalog
+  // refuse it.
+  string custom_image_url = 3;
+  // A new host name: up to 63 lowercase letters, digits and hyphens, with a letter or digit at both ends. Leave it out
+  // to keep the current one.
+  string hostname = 4;
+  // A new user to sign in as: up to 32 lowercase letters, digits, hyphens and underscores, and not `root`. Leave it
+  // out to keep the current one.
+  string linux_username = 5;
+  // The keys to install, from the server's project. They replace the current ones. Leave it out to keep those, which
+  // is refused when one of them was deleted since.
+  repeated string ssh_key_names = 6;
+  // A new setup script (cloud-init user data) of up to 64 KB. Leave it out to run the current one again.
+  string user_data = 7;
+  // Set it to true to delete the current setup script, so that none runs. It cannot be combined with user_data.
+  bool remove_user_data = 8;
+}
+
+message ReinstallBareMetalResponse {
+  BareMetalInstance instance = 1;
+}
+
+message GetBareMetalConsoleURLRequest {
+  string name = 1;
+}
+
+message GetBareMetalConsoleURLResponse {
+  // The path of a WebSocket on this API that carries the console as VNC. Open it with your API key or browser session.
+  // Empty when viewer_url is set.
+  string console_url = 1;
+  // Open the console before this time.
+  int64 expires_at_unix = 2;
+  // The password that the VNC connection asks for. It is new for each session.
+  string vnc_password = 3;
+  // A web page with the console, for servers that bring their own. Open it in a new window. It cannot be shown inside
+  // another page. Empty when console_url is set.
+  string viewer_url = 4;
+}
+
+message EnterBareMetalRescueModeRequest {
+  string name = 1;
+  // Your own rescue system: the public HTTP or HTTPS URL of an ISO. Leave it out for the one that Metalhost provides.
+  string rescue_image_url = 2;
+}
+
+message EnterBareMetalRescueModeResponse {
+  BareMetalInstance instance = 1;
+}
+
+message ExitBareMetalRescueModeRequest {
+  string name = 1;
+}
+
+message ExitBareMetalRescueModeResponse {
+  BareMetalInstance instance = 1;
+}
+
+// --- Bring-your-own-OS virtual media ---
+
+message CreateBareMetalISOUploadURLRequest {
+  // Project whose ORG owns the library. The ISO is stored org-scoped (shared across the org's
+  // projects); the caller must have access to this project.
+  string project_name = 1;
+  // The file name, such as `proxmox-ve-8.iso`. Only letters, digits, dots, hyphens and underscores are kept. The
+  // default is `install.iso`.
+  string filename = 2;
+}
+
+message CreateBareMetalISOUploadURLResponse {
+  // Send the file here with an HTTP PUT. An ISO can have at most 16 GiB.
+  string upload_url = 1;
+  // Identifies the ISO when you attach or delete it.
+  string object_key = 2;
+  // Begin the upload before this time.
+  int64 expires_at_unix = 3;
+}
+
+// An ISO that your organization keeps, or one that is being imported.
+message ISOFile {
+  // Identifies the ISO when you attach or delete it.
+  string object_key = 1;
+  string filename = 2;
+  // The size in bytes.
+  int64 size_bytes = 3;
+  // When the ISO arrived. For an import, when it last made progress.
+  int64 uploaded_at_unix = 4;
+  // `READY` when it can be attached, `IMPORTING` while Metalhost downloads it, `FAILED` when that did not work. A
+  // failed import is listed for a day.
+  string status = 5;
+  // How much of an import has arrived, in bytes.
+  int64 bytes_downloaded = 6;
+  // How large an import is, in bytes. 0 when the source does not say.
+  int64 total_bytes = 7;
+  // The operation that imports it. Null for an ISO that is ready.
+  string operation_name = 8;
+  // Why the import failed, in a sentence.
+  string error_message = 9;
+}
+
+message ListBareMetalISOsRequest {
+  string project_name = 1;
+}
+
+message CreateBareMetalISOFromURLRequest {
+  string project_name = 1;
+  // The public HTTPS URL of the ISO. It can have at most 16 GiB.
+  string url = 2;
+  // The file name to keep it under. The default is the last part of the URL.
+  string filename = 3;
+}
+
+message CreateBareMetalISOFromURLResponse {
+  // Identifies the ISO when you attach or delete it.
+  string object_key = 1;
+  // The operation that imports the ISO.
+  metalhost.ops.v1.Operation operation = 2;
+}
+
+message ListBareMetalISOsResponse {
+  repeated ISOFile isos = 1;
+  // How many ISOs your organization can keep.
+  int32 max_isos = 2;
+}
+
+message DeleteBareMetalISORequest {
+  string project_name = 1;
+  // The objectKey of the ISO, from the list.
+  string object_key = 2;
+}
+
+message DeleteBareMetalISOResponse {}
+
+message GetBareMetalVirtualMediaRequest {
+  string name = 1;
+}
+
+message GetBareMetalVirtualMediaResponse {
+  // True when an ISO is in the drive.
+  bool inserted = 1;
+  // The file name of that ISO.
+  string iso_filename = 2;
+  // Always empty.
+  string object_key = 3;
+}
+
+message AttachBareMetalISORequest {
+  string name = 1;
+  // The objectKey of an ISO of your organization that is `READY`.
+  string object_key = 2;
+}
+
+message AttachBareMetalISOResponse {
+  BareMetalInstance instance = 1;
+}
+
+message DetachBareMetalISORequest {
+  string name = 1;
+}
+
+message DetachBareMetalISOResponse {
+  BareMetalInstance instance = 1;
+}
+
+// BareMetalBootDevice selects the one-time boot source for SetBareMetalBootDevice.
+enum BareMetalBootDevice {
+  BARE_METAL_BOOT_DEVICE_UNSPECIFIED = 0;
+  BARE_METAL_BOOT_DEVICE_DISK = 1;        // normal disk boot (clears any override)
+  BARE_METAL_BOOT_DEVICE_CDROM = 2;       // one-time boot from mounted virtual CD (the ISO)
+  BARE_METAL_BOOT_DEVICE_PXE = 3;         // one-time PXE
+}
+
+message SetBareMetalBootDeviceRequest {
+  string name = 1;
+  // `DISK` for its own drive, `CDROM` for the ISO that is attached, `PXE` for the network.
+  BareMetalBootDevice device = 2;
+}
+
+message SetBareMetalBootDeviceResponse {
+  BareMetalInstance instance = 1;
+}
+
+message ListSanitizationCertificatesRequest {
+  string project_name = 1;
+  // The nextPageToken of the page before. Leave it out for the first page. A page holds 25.
+  string page_token = 2;
+}
+message ListSanitizationCertificatesResponse {
+  repeated SanitizationCertificate certificates = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message SanitizationCertificate {
+  // The leaseId that the server had.
+  string lease_id = 1;
+  string lease_name = 2;
+  // When you returned the server.
+  int64 released_unix = 3;
+  // When Metalhost checked that its drives were erased.
+  int64 verified_unix = 4;
+  // The SHA-256 fingerprint of the full record that Metalhost keeps.
+  string evidence_sha256 = 5;
+  // How many drives were erased.
+  int32 drive_count = 6;
+}

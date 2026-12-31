@@ -1,0 +1,517 @@
+syntax = "proto3";
+
+package metalhost.invoicing.v1;
+
+// Invoices of bare metal only. The usage statements of VMs are wallet.Invoice.
+
+// Invoices for bare-metal servers and how you pay them.
+service InvoicingService {
+  // List the invoices and credit notes for bare-metal servers, the newest first. The monthly statements of usage are
+  // listed at the billing account.
+  rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse);
+  // Read one invoice or credit note, with the ways you can pay it now.
+  rpc GetInvoice(GetInvoiceRequest) returns (GetInvoiceResponse);
+  // Pay an open invoice, or a part of it, with money from the wallet. Promotional credit cannot pay for servers. The
+  // header Idempotency-Key is required. Only an admin or billing manager of the organization can do this.
+  rpc PayInvoiceFromWallet(PayInvoiceFromWalletRequest) returns (PayInvoiceFromWalletResponse);
+  // Get a link to the PDF of an invoice. The link works for 15 minutes.
+  rpc GetInvoicePdfUrl(GetInvoicePdfUrlRequest) returns (GetInvoicePdfUrlResponse);
+  // Read the company details that are printed on invoices.
+  rpc GetBillingProfile(GetBillingProfileRequest) returns (GetBillingProfileResponse);
+  // Replace the company details that are printed on invoices. What you leave out becomes empty. A changed address,
+  // name or tax ID ends a tax exemption until Metalhost has checked it again. Only an admin of the organization can do
+  // this.
+  rpc UpdateBillingProfile(UpdateBillingProfileRequest) returns (UpdateBillingProfileResponse);
+  // See how monthly invoices are paid, and what is charged next.
+  rpc GetInvoicePaymentPreferences(GetInvoicePaymentPreferencesRequest) returns (GetInvoicePaymentPreferencesResponse);
+  // Choose how monthly invoices are paid: by yourself, or by automatic charges to a saved card or bank account on the
+  // due date. Only an admin or billing manager of the organization can do this.
+  rpc UpdateInvoicePaymentPreferences(UpdateInvoicePaymentPreferencesRequest) returns (UpdateInvoicePaymentPreferencesResponse);
+  // Pay the whole open amount of an invoice with a saved card or bank account. It is charged at once. When the card
+  // needs a confirmation, the answer has the state `ACTION_REQUIRED` and a clientSecret to finish it with Stripe. The
+  // header Idempotency-Key is required. Only an admin or billing manager of the organization can do this.
+  rpc CreateInvoicePayment(CreateInvoicePaymentRequest) returns (CreateInvoicePaymentResponse);
+  // Pay a prepayment invoice by wire. The answer says where to send the money and with which reference. A billing
+  // account can have one open wire at a time. The header Idempotency-Key is required. Only an admin or billing manager
+  // of the organization can do this.
+  rpc BeginInvoiceWire(BeginInvoiceWireRequest) returns (BeginInvoiceWireResponse);
+  // Cancel a payment that waits for you, so that you can pay the invoice another way. A payment that is already being
+  // processed cannot be cancelled. Only an admin or billing manager of the organization can do this.
+  rpc CancelInvoicePayment(CancelInvoicePaymentRequest) returns (CancelInvoicePaymentResponse);
+}
+
+enum InvoiceKind {
+  INVOICE_KIND_UNSPECIFIED = 0;
+  // A prepayment taken when an order is signed.
+  INVOICE_KIND_PREPAYMENT = 1;
+  // Monthly service charges.
+  INVOICE_KIND_SERVICE = 2;
+  // What remains owed when a contract ends.
+  INVOICE_KIND_FINAL = 3;
+  // Money given back: taken off the unpaid invoice it credits, or returned to the wallet.
+  INVOICE_KIND_CREDIT_NOTE = 4;
+}
+
+enum InvoiceStatus {
+  INVOICE_STATUS_UNSPECIFIED = 0;
+  // Not fully paid yet.
+  INVOICE_STATUS_OPEN = 1;
+  INVOICE_STATUS_PAID = 2;
+  // Cancelled; nothing is owed on it.
+  INVOICE_STATUS_VOID = 3;
+}
+
+enum InvoicePaymentMethod {
+  INVOICE_PAYMENT_METHOD_UNSPECIFIED = 0;
+  INVOICE_PAYMENT_METHOD_WALLET = 1;
+  INVOICE_PAYMENT_METHOD_WIRE = 2;
+  INVOICE_PAYMENT_METHOD_ACH = 3;
+  INVOICE_PAYMENT_METHOD_CARD = 4;
+  // Not money paid: the part of a credit note that was taken off this invoice. The reference names
+  // the credit note.
+  INVOICE_PAYMENT_METHOD_CREDIT_NOTE = 5;
+}
+
+message PostalAddress {
+  // Street and number, up to 200 characters.
+  string line1 = 1;
+  // The second line of the address, up to 200 characters.
+  string line2 = 2;
+  // The city, up to 100 characters.
+  string city = 3;
+  // The state, province or region, up to 100 characters. Needed in the US and Canada.
+  string region = 4;
+  // The ZIP or postal code, up to 20 characters.
+  string postal_code = 5;
+  // The country as its two-letter code, such as `US`.
+  string country = 6;
+}
+
+message TaxId {
+  // The kind of tax ID, such as `us_ein` or `eu_vat`.
+  string type = 1;
+  // The tax ID itself, up to 64 characters.
+  string value = 2;
+}
+
+// The company details that are printed on invoices.
+message BillingProfile {
+  // [OUTPUT_ONLY]
+  string organization_name = 1;
+  // The name of the company, up to 200 characters.
+  string legal_name = 2;
+  // The company's address. Tax is worked out from it.
+  PostalAddress address = 3;
+  // The company's tax ID. Leave it out if you have none. A type needs a value and the other way around.
+  TaxId tax_id = 4;
+  // Where invoices are sent.
+  string invoice_email = 5;
+  // [OUTPUT_ONLY] `standard`, `exempt` or `reverse charge`. Metalhost sets it.
+  string tax_status = 6;
+  // [OUTPUT_ONLY] What is still missing before you can order bare-metal servers, such as `legal_name` or
+  // `postal_code`.
+  repeated string missing_fields = 7;
+  // [OUTPUT_ONLY]
+  int64 version = 8;
+  // `consumer` or `business`. It does not exempt you from tax. Left out, it stays as it was.
+  string buyer_status = 9;
+  // [OUTPUT_ONLY] When the address was confirmed for tax, such as `2026-12-31`. Empty when it is not.
+  string tax_address_confirmed_on_date = 10;
+  // [OUTPUT_ONLY] The billing address of your saved card, to begin with when no address is saved yet.
+  PostalAddress suggested_card_billing_address = 11;
+  // [OUTPUT_ONLY] `reviewed` once Metalhost has checked the tax ID.
+  string tax_id_verification = 12;
+}
+
+message InvoiceLine {
+  // What the line is for.
+  string description = 1;
+  // The first day the line covers, such as `2026-12-01`.
+  string service_period_start_date = 2;
+  // The day after the last one that the line covers.
+  string service_period_end_date = 3;
+  // The server that the line is for.
+  string server_name = 4;
+  // The amount without tax. It is negative for a prepayment that is taken off, a credit or a refund.
+  int64 amount_minor = 5;
+  // The tax on the line.
+  int64 tax_minor = 6;
+}
+
+message InvoicePayment {
+  // How it was paid. `ACH` is a US bank account, `WIRE` a wire transfer. `CREDIT_NOTE` is a credit that was taken off
+  // the invoice.
+  InvoicePaymentMethod method = 1;
+  // The amount. It is negative for a payment that was returned.
+  int64 amount_minor = 2;
+  // The day it was received or returned, such as `2026-12-31`.
+  string received_on_date = 3;
+  // The reference of the payment, the number of the credit note, or `returned`.
+  string reference = 4;
+}
+
+message TaxBreakdown {
+  // Who the tax is for, such as a state or a city.
+  string jurisdiction = 1;
+  // The kind of tax.
+  string tax_type = 2;
+  // The rate in percent.
+  string rate_percent = 3;
+  // The amount that is taxed.
+  int64 taxable_minor = 4;
+  // The tax.
+  int64 tax_minor = 5;
+}
+
+// An invoice or a credit note for bare-metal servers.
+message Invoice {
+  string name = 1;
+  // The invoice number as it is printed.
+  string number = 2;
+  string organization_name = 3;
+  // `PREPAYMENT` is paid before the servers are set up, `SERVICE` is a monthly invoice, `FINAL` closes a contract, and
+  // `CREDIT_NOTE` gives money back.
+  InvoiceKind kind = 4;
+  // `OPEN` while something is due, `PAID`, or `VOID` when it was cancelled and nothing is owed.
+  InvoiceStatus status = 5;
+  // Whether the wallet paid all of it.
+  bool paid_from_wallet = 6;
+  // The date on the invoice, such as `2026-12-31`.
+  string issue_date = 7;
+  // The last day to pay, such as `2027-01-15`.
+  string due_date = 8;
+  // The first day it covers. Empty when it covers no period.
+  string service_period_start_date = 9;
+  // The day after the last one it covers. Empty when it covers no period.
+  string service_period_end_date = 10;
+  // The currency, such as `USD`.
+  string currency = 11;
+  // The amount without tax.
+  int64 subtotal_minor = 12;
+  // The tax.
+  int64 tax_minor = 13;
+  // The amount with tax.
+  int64 total_minor = 14;
+  // What was paid so far.
+  int64 amount_paid_minor = 15;
+  // What is left to pay.
+  int64 amount_due_minor = 16;
+  // Whether it is open and the due date has passed.
+  bool overdue = 17;
+  // The company's name as printed on this invoice.
+  string legal_name = 18;
+  // The address as printed on this invoice.
+  PostalAddress bill_to_address = 19;
+  // The tax ID as printed on this invoice. Null when there was none.
+  TaxId tax_id = 20;
+  // Your purchase order number, when you gave one with the order.
+  string po_number = 21;
+  // What is billed.
+  repeated InvoiceLine lines = 22;
+  // The payments so far.
+  repeated InvoicePayment payments = 23;
+  // The tax by who it is for.
+  repeated TaxBreakdown tax_breakdown = 24;
+  // Whether the PDF is ready. When it is not, asking for the link makes it.
+  bool pdf_available = 25;
+  // For a credit note, the invoice it credits.
+  string credit_for_invoice_name = 26;
+  // Bank details to send the money to by yourself. Empty when there are none, and always when nothing has to be
+  // transferred.
+  string payment_instructions = 27;
+  // For a credit note, whether all of it was added to the wallet. False when some of it was taken off an unpaid
+  // invoice.
+  bool credited_to_wallet = 28;
+  int64 version = 29;
+  // Whether the wallet can be used to pay this invoice. Only in the answer for a single invoice.
+  bool wallet_payment_available = 30;
+  // The wallet's balance. Null when the wallet cannot be used for this invoice.
+  optional int64 wallet_balance_minor = 31;
+  // True on a test system. The bank details are made up then, so send no money.
+  bool test_invoice_mode = 32;
+  // The most the wallet can pay on this invoice now. Promotional credit does not count, because it cannot pay for
+  // servers.
+  optional int64 wallet_payable_minor = 33;
+  // True while the wallet also pays for running VMs or other usage. When it runs out, the billing account is
+  // suspended, so leave enough in it.
+  optional bool wallet_funds_running_usage = 34;
+  // What was put back into the wallet when this prepayment was cancelled after a part was paid.
+  int64 wallet_refund_minor = 35;
+  // The day it was put back. Empty when nothing was.
+  string wallet_refunded_on_date = 36;
+  // The credit notes for this invoice. Only in the answer for a single invoice.
+  repeated InvoiceCreditNote credit_notes = 37;
+  // The payment that is under way. When there is none and the invoice is still open, the last one that failed, was
+  // returned or was cancelled. Otherwise null.
+  InvoiceCollectionPayment active_payment = 38;
+  // Whether you can start a wire for this invoice now.
+  bool wire_available = 39;
+  // True for large invoices, from 10,000 dollars before tax, that can be paid by wire.
+  bool wire_recommended = 40;
+  // The ways you can pay the whole open amount now, with the cards and bank accounts you saved.
+  repeated InvoicePaymentMethod available_payment_methods = 41;
+  // For a credit note, the part that was taken off the unpaid invoice. The rest was added to the wallet.
+  int64 credit_applied_minor = 42;
+  // How much one payment can be for each way to pay online, also for ways you have not set up. Empty when you may not
+  // pay invoices.
+  repeated InvoicePaymentLimit payment_limits = 43;
+  // Another invoice whose wire is still open. Until it is finished or cancelled, you cannot start one for this
+  // invoice.
+  InvoiceOtherWire other_open_wire = 44;
+  // Why you cannot pay it now. `NOT_ALLOWED` needs an admin or billing manager of the organization. `ORDER_ENDED`
+  // means that the order ended before it was paid, so nothing is owed. For `ACCOUNT_SUSPENDED` and `UNAVAILABLE`, ask
+  // support. Null when nothing is in the way.
+  InvoicePaymentBlock payment_block = 45;
+  // The part of the wallet's balance that is promotional credit.
+  optional int64 wallet_promotional_minor = 46;
+}
+
+// Why an open invoice cannot be paid by the caller.
+enum InvoicePaymentBlock {
+  // It can be paid, nothing is due on it, or active_payment holds it.
+  INVOICE_PAYMENT_BLOCK_UNSPECIFIED = 0;
+  // The caller may not pay for this organization, and nothing else is in the way: an administrator or a
+  // billing manager can pay it.
+  INVOICE_PAYMENT_BLOCK_NOT_ALLOWED = 1;
+  // The billing account is suspended for something a payment does not end. Support can help.
+  INVOICE_PAYMENT_BLOCK_ACCOUNT_SUSPENDED = 2;
+  // The order of this prepayment ended before it was paid. Nothing is owed: the invoice is about to be
+  // cancelled, and what was already paid on it goes to the wallet.
+  INVOICE_PAYMENT_BLOCK_ORDER_ENDED = 3;
+  // Nobody can pay it now for another reason, for example a refund that is about to cancel or lower
+  // it. Support can help.
+  INVOICE_PAYMENT_BLOCK_UNAVAILABLE = 4;
+}
+
+message InvoicePaymentLimit {
+  // The way to pay.
+  InvoicePaymentMethod method = 1;
+  // The most one payment can be.
+  int64 maximum_minor = 2;
+  // The least one payment can be. Pay a smaller amount from the wallet.
+  int64 minimum_minor = 3;
+}
+
+message InvoiceOtherWire {
+  string invoice_name = 1;
+  // The number of that invoice as it is printed.
+  string invoice_number = 2;
+  // True while Metalhost checks that wire. You cannot cancel it then, so ask support.
+  bool under_review = 3;
+}
+
+enum InvoiceAutopayMethod {
+  INVOICE_AUTOPAY_METHOD_UNSPECIFIED = 0;
+  INVOICE_AUTOPAY_METHOD_MANUAL = 1;
+  INVOICE_AUTOPAY_METHOD_ACH = 2;
+  INVOICE_AUTOPAY_METHOD_CARD = 3;
+}
+
+message InvoicePaymentPreferences {
+  string organization_name = 1;
+  // `MANUAL` when you pay by yourself, `CARD` or `ACH` when the saved card or US bank account is charged on the due
+  // date.
+  InvoiceAutopayMethod autopay_method = 2;
+  // The card or bank account that is charged.
+  string payment_method_name = 3;
+  // Whether the wallet pays what it can on the due date, before anything else is charged.
+  bool apply_wallet_first = 4;
+  int64 version = 5;
+  // The day of the next automatic payment, such as `2027-01-15`. Empty when none is planned.
+  string next_draft_date = 6;
+  // What is still open on the invoice that is paid then.
+  int64 next_draft_amount_minor = 7;
+  string billing_account_name = 8;
+  // The automatic ways to pay that you can choose besides `MANUAL`.
+  repeated InvoiceAutopayMethod available_autopay_methods = 9;
+  // Whether you can add a US bank account.
+  bool bank_account_setup_available = 10;
+  // How much one automatic payment can be.
+  repeated InvoicePaymentLimit payment_limits = 11;
+  // True when the next payment is above the limit. It is not charged then unless the wallet pays enough of it first,
+  // so pay it by yourself.
+  bool next_draft_over_limit = 12;
+}
+
+message GetInvoicePaymentPreferencesRequest {
+  string organization_name = 1;
+}
+
+message GetInvoicePaymentPreferencesResponse {
+  InvoicePaymentPreferences preferences = 1;
+}
+
+message UpdateInvoicePaymentPreferencesRequest {
+  string organization_name = 1;
+  // `MANUAL` to pay by yourself, `CARD` or `ACH` to have the saved card or US bank account charged on the due date.
+  // Required.
+  InvoiceAutopayMethod autopay_method = 2;
+  // The saved card or bank account to charge. Required for `CARD` and `ACH`. Leave it out for `MANUAL`.
+  string payment_method_name = 3;
+  // Let the wallet pay what it can on the due date first. The default is false.
+  bool apply_wallet_first = 4;
+  // Leave it out when nothing was saved before.
+  int64 expected_version = 5;
+}
+
+message UpdateInvoicePaymentPreferencesResponse {
+  InvoicePaymentPreferences preferences = 1;
+}
+
+enum InvoiceCollectionPaymentState {
+  INVOICE_COLLECTION_PAYMENT_STATE_UNSPECIFIED = 0;
+  INVOICE_COLLECTION_PAYMENT_STATE_PENDING = 1;
+  INVOICE_COLLECTION_PAYMENT_STATE_ACTION_REQUIRED = 2;
+  INVOICE_COLLECTION_PAYMENT_STATE_PAID = 3;
+  INVOICE_COLLECTION_PAYMENT_STATE_FAILED = 4;
+  INVOICE_COLLECTION_PAYMENT_STATE_RETURNED = 5;
+  INVOICE_COLLECTION_PAYMENT_STATE_WAITING_FOR_WIRE = 6;
+  // Ended without applying money to the invoice: by the customer, by staff, or by expiry.
+  INVOICE_COLLECTION_PAYMENT_STATE_CANCELED = 7;
+  // Metalhost staff are reconciling this payment. The customer cannot act on it.
+  INVOICE_COLLECTION_PAYMENT_STATE_UNDER_REVIEW = 8;
+}
+
+message InvoiceCollectionPayment {
+  string name = 1;
+  // How it is paid. `ACH` is a US bank account, `WIRE` a wire transfer.
+  InvoicePaymentMethod method = 2;
+  // `PENDING` while it is processed, `ACTION_REQUIRED` when the card needs your confirmation, `WAITING_FOR_WIRE` until
+  // the money arrives, then `PAID`. `FAILED`, `RETURNED` and `CANCELED` ended without a payment. `UNDER_REVIEW` is
+  // being checked by Metalhost and you cannot change it.
+  InvoiceCollectionPaymentState state = 3;
+  int64 amount_minor = 4;
+  // The currency, such as `USD`.
+  string currency = 5;
+  // For a wire, a page with the bank details to send the money to.
+  string hosted_instructions_url = 6;
+  // For a wire, the reference to give with the transfer, so that it is matched to this invoice.
+  string reference = 7;
+  // For a wire, what has not arrived yet.
+  int64 wire_remaining_minor = 8;
+  // Pass it to Stripe.js to confirm the card payment. Empty when nothing has to be confirmed.
+  string client_secret = 9;
+  // Why it did not go through, in words. Empty when the reason is not known.
+  string failure_message = 10;
+  // Whether you can cancel it now.
+  bool cancelable = 11;
+  // The card's ID at Stripe. Pass it along with client_secret when it is there.
+  string stripe_payment_method_id = 12;
+}
+
+message CancelInvoicePaymentRequest {
+  string name = 1;
+  // The payment to cancel, the id of the invoice's activePayment.
+  string payment_name = 2;
+}
+
+message CancelInvoicePaymentResponse {
+  InvoiceCollectionPayment payment = 1;
+}
+
+message CreateInvoicePaymentRequest {
+  string name = 1;
+  // The saved card or bank account to charge. Required.
+  string payment_method_name = 2;
+  // Required. Take it from the invoice.
+  int64 expected_version = 3;
+  string idempotency_key = 4;
+}
+
+message CreateInvoicePaymentResponse {
+  InvoiceCollectionPayment payment = 1;
+}
+
+message BeginInvoiceWireRequest {
+  string name = 1;
+  // Required. Take it from the invoice.
+  int64 expected_version = 2;
+  string idempotency_key = 3;
+}
+
+message BeginInvoiceWireResponse {
+  InvoiceCollectionPayment payment = 1;
+}
+
+message InvoiceCreditNote {
+  string name = 1;
+  // The number of the credit note as it is printed.
+  string number = 2;
+  // The amount that was credited, with tax.
+  int64 amount_minor = 3;
+  // The part that was taken off this invoice while it was unpaid. The rest was added to the wallet.
+  int64 applied_to_invoice_minor = 4;
+}
+
+message ListInvoicesRequest {
+  string organization_name = 1;
+  // Only invoices that are still open. The default is false.
+  bool unpaid_only = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListInvoicesResponse {
+  repeated Invoice invoices = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetInvoiceRequest {
+  string name = 1;
+}
+
+message GetInvoiceResponse {
+  Invoice invoice = 1;
+}
+
+message PayInvoiceFromWalletRequest {
+  // invoices/{id}
+  string name = 1;
+  // How much to pay, up to what is open on the invoice. Required.
+  int64 amount_minor = 2;
+  // Required. Take it from the invoice.
+  int64 expected_version = 3;
+  // Reuse the same key and request to retry a payment safely.
+  string idempotency_key = 4;
+}
+
+message PayInvoiceFromWalletResponse {
+  Invoice invoice = 1;
+}
+
+message GetInvoicePdfUrlRequest {
+  string name = 1;
+}
+
+message GetInvoicePdfUrlResponse {
+  // The link to the PDF. It needs no key, so do not pass it on.
+  string url = 1;
+  // Until when the link works.
+  int64 expires_at_unix = 2;
+}
+
+message GetBillingProfileRequest {
+  string organization_name = 1;
+}
+
+message GetBillingProfileResponse {
+  BillingProfile profile = 1;
+}
+
+message UpdateBillingProfileRequest {
+  string organization_name = 1;
+  // tax_status, missing_fields and version are ignored.
+  BillingProfile profile = 2;
+  // Leave it out when no details were saved before.
+  int64 expected_version = 3;
+  // Confirm that the address is the right one for tax. Name, street, city, postal code and country have to be there,
+  // and the region in the US and Canada. The default is false.
+  bool confirm_tax_address = 4;
+}
+
+message UpdateBillingProfileResponse {
+  BillingProfile profile = 1;
+}

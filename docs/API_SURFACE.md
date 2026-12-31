@@ -2,8 +2,8 @@
 
 The SDK's public Go surface has two layers:
 
-- `metalhost.Config` normalizes an endpoint, selects an HTTP client, and creates an authentication/user-agent `http.RoundTripper`.
-- `gen/go/aes/<service>/v1` contains protobuf messages; the adjacent `<service>v1connect` package contains generated Connect client interfaces, constructors, and procedure constants.
+- `metalhost.Config` normalizes an endpoint, selects an HTTP client, and creates the `http.RoundTripper` that signs in and sends each call as its REST request.
+- `gen/go/metalhost/<service>/v1` contains protobuf messages; the adjacent `<service>v1connect` package contains the generated client interfaces and constructors.
 
 ## Generated services
 
@@ -52,7 +52,7 @@ response, err := client.ListVirtualMachines(
 )
 ```
 
-Imports for that example are `connectrpc.com/connect`, `github.com/AES-Services/metalhost-sdk/gen/go/aes/compute/v1`, `github.com/AES-Services/metalhost-sdk/gen/go/aes/compute/v1/computev1connect`, and `github.com/AES-Services/metalhost-sdk/metalhost`, plus the standard library.
+Imports for that example are `connectrpc.com/connect`, `github.com/AES-Services/metalhost-sdk/gen/go/metalhost/compute/v1`, `github.com/AES-Services/metalhost-sdk/gen/go/metalhost/compute/v1/computev1connect`, and `github.com/AES-Services/metalhost-sdk/metalhost`, plus the standard library.
 
 ## Transport behavior
 
@@ -62,8 +62,8 @@ Imports for that example are `connectrpc.com/connect`, `github.com/AES-Services/
 
 ## Other representations
 
-- `proto/aes/**` is the source API snapshot.
-- `gen/openapi/metalhost.openapi.yaml` is the generated HTTP/OpenAPI representation of the same public RPCs.
+- `proto/metalhost/**` is the source API snapshot.
+- `gen/openapi/metalhost.openapi.yaml` describes the same API as REST paths.
 
 Generated code is part of each tagged release but should not be edited by hand.
 
@@ -92,7 +92,7 @@ Queued delivery is not provider acceptance, and provider acceptance is not proof
 that a recipient read a notification. Missing data is never healthy zero usage.
 
 Hosted PromQL and Prometheus scrape endpoints are ordinary authenticated HTTP
-interfaces, not Connect RPCs. Use a project-scoped `monitoring.read` credential;
+interfaces, not part of the generated clients. Use a project-scoped `monitoring.read` credential;
 the server derives immutable tenant identity and does not trust tenant headers.
 
 See [Observability](OBSERVABILITY.md) for runnable examples and explicit CLI/API
@@ -106,7 +106,7 @@ and per-VM internet policy, network interfaces and IPv4 aliases. Storage adds
 `GetFileShare`. All additions are compatible with `v1.1.x`.
 
 Every API error carries a `google.rpc.ErrorInfo` detail with domain
-`metalhost.net`. Its `reason` is one of the `aes.errors.v1.ErrorReason` values
+`metalhost.net`. Its `reason` is one of the `metalhost.errors.v1.ErrorReason` values
 without the `ERROR_REASON_` prefix (for example `QUOTA_EXCEEDED`), and its
 metadata `request_id` identifies the request for support. Branch on the reason,
 not on message text. Failed operations expose `Operation.failure_reason` with

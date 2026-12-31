@@ -1,0 +1,605 @@
+syntax = "proto3";
+
+package metalhost.storage.v1;
+
+import "google/protobuf/field_mask.proto";
+
+// StorageService manages persistent block disks: standalone volumes that customers create up
+// front, attach to VMs (potentially hot-plug at runtime), and reuse across VM lifetimes. The
+// boot disk inside CreateVirtualMachine is a separate concern (it lives only as long as the VM
+// does); this service is for data disks the customer wants to keep.
+//
+// Storage class is presented to the customer as a friendly tier name — currently `nvme` only.
+// (`ssd` was reserved for a future SATA-SSD tier and is rejected today.)
+service StorageService {
+  // Create a disk: an empty one, a copy of a disk snapshot, or one filled from an image at an HTTP or HTTPS address.
+  // It costs money by the GiB from the moment it is `AVAILABLE` until you delete it, attached or not.
+  rpc CreateDisk(CreateDiskRequest) returns (CreateDiskResponse);
+  // Read one disk.
+  rpc GetDisk(GetDiskRequest) returns (GetDiskResponse);
+  // List the disks of a project.
+  rpc ListDisks(ListDisksRequest) returns (ListDisksResponse);
+  // Change the name or the labels of a disk. What you leave out stays as it is. To make a disk
+  // larger, use the resize call.
+  rpc UpdateDisk(UpdateDiskRequest) returns (UpdateDiskResponse);
+  // Delete a disk with everything on it. This cannot be undone. Detach it from its VM first. Snapshots of the disk
+  // stay.
+  rpc DeleteDisk(DeleteDiskRequest) returns (DeleteDiskResponse);
+  // Attach a disk to a running VM, without a restart. The VM and the disk have to be in the same project, datacenter
+  // and network.
+  rpc AttachDisk(AttachDiskRequest) returns (AttachDiskResponse);
+  // Detach a disk from its VM, which keeps running. Unmount it in the VM first. The disk stays and still costs money.
+  // The boot disk of a VM cannot be detached.
+  rpc DetachDisk(DetachDiskRequest) returns (DetachDiskResponse);
+  // Make a disk larger, also while a VM uses it. A disk cannot become smaller again. Afterwards enlarge the partition
+  // and the file system in the VM. The boot disk of a VM in a prepaid term costs the difference for the rest of the
+  // term at once.
+  rpc ResizeDisk(ResizeDiskRequest) returns (ResizeDiskResponse);
+  // Show what a larger disk would cost right now. Nothing is changed. Something is only due for the boot disk of a VM
+  // in a prepaid term, other disks are billed by the hour.
+  rpc QuoteDiskResize(QuoteDiskResizeRequest) returns (QuoteDiskResizeResponse);
+  // Take a snapshot of a disk, also while a VM uses it. It costs money by the GiB until you delete it, and it also
+  // survives the disk. It is kept in the same datacenter, so keep a copy elsewhere of what you cannot lose.
+  rpc CreateSnapshot(CreateSnapshotRequest) returns (CreateSnapshotResponse);
+  // Read one disk snapshot. Read it again until its state is `READY`.
+  rpc GetSnapshot(GetSnapshotRequest) returns (GetSnapshotResponse);
+  // List the disk snapshots of a project.
+  rpc ListSnapshots(ListSnapshotsRequest) returns (ListSnapshotsResponse);
+  // Delete a disk snapshot. This cannot be undone. It is refused while a disk or an image is made from it.
+  rpc DeleteSnapshot(DeleteSnapshotRequest) returns (DeleteSnapshotResponse);
+  // Take snapshots regularly, of one VM, one disk or the whole project, and keep only the newest ones. Every snapshot
+  // costs money by the GiB while it exists. A project can have at most 100 schedules.
+  rpc CreateSnapshotSchedule(CreateSnapshotScheduleRequest) returns (CreateSnapshotScheduleResponse);
+  // List the snapshot schedules of a project.
+  rpc ListSnapshotSchedules(ListSnapshotSchedulesRequest) returns (ListSnapshotSchedulesResponse);
+  // Change a snapshot schedule or switch it off. What you leave out stays as it is. What it takes snapshots of cannot
+  // be changed.
+  rpc UpdateSnapshotSchedule(UpdateSnapshotScheduleRequest) returns (UpdateSnapshotScheduleResponse);
+  // Delete a snapshot schedule. The snapshots it took stay, and still cost money until you delete them.
+  rpc DeleteSnapshotSchedule(DeleteSnapshotScheduleRequest) returns (DeleteSnapshotScheduleResponse);
+
+  // Create a file share: a folder that many VMs of a network can mount at the same time over NFS. It costs money by
+  // the GiB from the moment it can first be mounted. It takes a while and answers with an operation to follow.
+  rpc CreateFileShare(CreateFileShareRequest) returns (CreateFileShareResponse);
+  // Read one file share, with the command to mount it.
+  rpc GetFileShare(GetFileShareRequest) returns (GetFileShareResponse);
+  // List the file shares of a project.
+  rpc ListFileShares(ListFileSharesRequest) returns (ListFileSharesResponse);
+  // Delete a file share with everything on it. This cannot be undone. Its snapshots stay. It stops costing money at
+  // once, and answers with an operation to follow. A share that does not exist counts as deleted.
+  rpc DeleteFileShare(DeleteFileShareRequest) returns (DeleteFileShareResponse);
+  // Make a file share larger while VMs use it. They see the new size without mounting it again. A share cannot become
+  // smaller. It answers with an operation to follow.
+  rpc ResizeFileShare(ResizeFileShareRequest) returns (ResizeFileShareResponse);
+  // Change the name, the labels or the access of a file share. What you leave out stays as it is. A
+  // change of rootAccess or readOnly restarts the share's server: VMs that use it wait for about a minute and then go
+  // on.
+  rpc UpdateFileShare(UpdateFileShareRequest) returns (UpdateFileShareResponse);
+  // Take a snapshot of a file share as it is now. It costs as much as a disk snapshot of the same size until you
+  // delete it, and it also survives the share. It answers with an operation to follow.
+  rpc CreateFileShareSnapshot(CreateFileShareSnapshotRequest) returns (CreateFileShareSnapshotResponse);
+  // Read one file share snapshot.
+  rpc GetFileShareSnapshot(GetFileShareSnapshotRequest) returns (GetFileShareSnapshotResponse);
+  // List the file share snapshots of a project.
+  rpc ListFileShareSnapshots(ListFileShareSnapshotsRequest) returns (ListFileShareSnapshotsResponse);
+  // Delete a file share snapshot. This cannot be undone. It is refused while a share is being made from it. It answers
+  // with an operation to follow.
+  rpc DeleteFileShareSnapshot(DeleteFileShareSnapshotRequest) returns (DeleteFileShareSnapshotResponse);
+}
+
+// The markers are read by tools/restdocs. [OUTPUT_ONLY] is only ever returned, [IMMUTABLE] can be set at create only,
+// [MUTABLE] at create and update.
+
+// A disk in one datacenter. It can be attached to one VM at a time and outlives it.
+message Disk {
+  // [OUTPUT_ONLY]
+  string name = 1;
+  // [MUTABLE] The name you see in lists.
+  string display_name = 2;
+  // [OUTPUT_ONLY]
+  string project_name = 3;
+  // [IMMUTABLE] Where the disk is, for good. Required.
+  string datacenter_name = 4;
+  // [IMMUTABLE] The size in GiB, from 1 to 1024. Required. For a disk from a snapshot, at least the size of the
+  // snapshot. Use the resize call to make it larger later.
+  int32 size_gib = 5;
+  // [IMMUTABLE] The type of storage: `nvme`, the only one there is. Required, unless the disk is made from a snapshot.
+  string storage_class = 6;
+  // [OUTPUT_ONLY] `PROVISIONING` while it is made, `AVAILABLE` when it can be attached, `ATTACHED`, `DELETING`, or
+  // `ERROR`.
+  string state = 7;
+  // [OUTPUT_ONLY] The VM it is attached to. Null when it is attached to none.
+  string attached_vm = 8;
+  // [OUTPUT_ONLY]
+  int64 create_time_unix = 9;
+  // [OUTPUT_ONLY]
+  int64 update_time_unix = 10;
+  // [MUTABLE] Your own key and value pairs. A change replaces all of them.
+  map<string, string> labels = 11;
+  // [MUTABLE] Your own notes as key and value pairs. A change replaces all of them.
+  map<string, string> annotations = 12;
+  // [IMMUTABLE] The network the disk is in, for good. Only VMs of the same network can use it. Left out, it is the
+  // project's default network, or that of the snapshot the disk is made from.
+  string network_name = 13;
+  // [OUTPUT_ONLY] Why the disk is in `ERROR`, as a sentence. Empty otherwise.
+  string state_message = 14;
+}
+
+// CreateDiskRequest follows AIP-133 standard-create: a parent, the resource to create, and an
+// optional client-chosen id. All disk attributes live on the nested Disk (size, tier, datacenter,
+// network, display_name, labels, annotations). OUTPUT_ONLY fields on `disk` are ignored.
+message CreateDiskRequest {
+  // The project the disk belongs to (`projects/{id}`).
+  string parent = 1;
+  // The disk to create. size_gib / storage_class / datacenter_name / network_name are required;
+  // state / name / timestamps are OUTPUT_ONLY and ignored here.
+  Disk disk = 2;
+  // Optional client-supplied id; the server assigns one when empty.
+  string disk_id = 3;
+  // A public HTTP or HTTPS address of a disk image to fill the disk with. The disk is `PROVISIONING` until that is
+  // done, and costs nothing until then. Your organization needs a verified card for this. Leave it out for an empty
+  // disk.
+  string from_image_url = 4;
+  // A disk snapshot to fill the disk with. It has to be `READY` and in the same project, datacenter and network. It
+  // cannot be combined with from_image_url.
+  string from_snapshot = 5;
+}
+
+// A copy of a disk at one moment. It stays when the disk is deleted.
+message DiskSnapshot {
+  string name = 1;
+  string display_name = 2;
+  string project_name = 3;
+  string datacenter_name = 4;
+  // The disk it was taken of, which may be deleted by now.
+  string source_disk = 5;
+  // Its size in GiB, which is what is billed, and the least size of a disk made from it.
+  int32 size_gib = 6;
+  // The type of storage of the disk, `nvme`.
+  string storage_class = 7;
+  // `CREATING`, `READY` when a disk can be made from it, or `ERROR` when it failed.
+  string state = 8;
+  int64 create_time_unix = 9;
+  int64 update_time_unix = 10;
+  // Your own key and value pairs.
+  map<string, string> labels = 11;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 12;
+  // The network of the disk. A disk made from the snapshot is in the same one.
+  string network_name = 13;
+  // The schedule that took it. Empty when somebody took it by hand.
+  string created_by_schedule = 14;
+  // Always `CRASH_CONSISTENT`: the copy is like a disk after a power cut.
+  string consistency = 15;
+}
+message CreateSnapshotRequest {
+  string source_disk = 1;
+  // The name you see in lists.
+  string display_name = 2;
+  // Your own key and value pairs.
+  map<string, string> labels = 3;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 4;
+}
+message CreateSnapshotResponse { DiskSnapshot snapshot = 1; }
+message GetSnapshotRequest { string name = 1; }
+message GetSnapshotResponse { DiskSnapshot snapshot = 1; }
+message ListSnapshotsRequest {
+  string project_name = 1;
+  // Only the snapshots of this disk. Leave it out for all.
+  string source_disk = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+message ListSnapshotsResponse {
+  repeated DiskSnapshot disk_snapshots = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message DeleteSnapshotRequest { string name = 1; }
+message DeleteSnapshotResponse {}
+
+// A run lists the sources of a project anew each time. The number to keep counts per source and schedule, and only
+// successful copies.
+
+// A plan to take snapshots regularly. Snapshots that you take yourself do not count toward the number it keeps.
+message SnapshotSchedule {
+  // [OUTPUT_ONLY]
+  string name = 1;
+  // [IMMUTABLE]
+  string project_name = 2;
+  // [IMMUTABLE] What to take snapshots of. Required. A VM is `vms/<id>`. A project or a disk needs its full path, such
+  // as `organizations/acme/projects/web` or `organizations/acme/projects/web/disks/<id>`. A project means all its VMs
+  // and all disks that are not attached, also those that come later.
+  string target = 3;
+  // How often: `HOURLY`, `DAILY` or `WEEKLY`. Required for a new schedule.
+  string cadence = 4;
+  // The hour of the day in UTC, from 0 to 23, for `DAILY` and `WEEKLY`. For a new schedule the default is 0.
+  int32 hour_utc = 5;
+  // The minute of the hour, from 0 to 59. For a new schedule the default is 0.
+  int32 minute_utc = 6;
+  // The day of the week in UTC for `WEEKLY`, from 0 for Sunday to 6 for Saturday. For a new schedule the default is 0.
+  int32 weekday_utc = 7;
+  // How many snapshots to keep of each VM or disk, from 1 to 100. Older ones that this schedule took are deleted.
+  // Required for a new schedule.
+  int32 retention_count = 8;
+  // Whether the schedule runs. A new schedule is off unless you set this to true.
+  bool enabled = 9;
+  // The name you see in lists.
+  string display_name = 10;
+  // [OUTPUT_ONLY] When it runs next.
+  int64 next_run_at_unix = 11;
+  // [OUTPUT_ONLY] `RUNNING`, `SUCCEEDED` or `FAILED`. Empty before the first run.
+  string last_run_status = 12;
+  // [OUTPUT_ONLY] Why the last run failed. Empty otherwise.
+  string last_run_error = 13;
+  // [OUTPUT_ONLY] When it last ran. Null before the first run.
+  int64 last_run_at_unix = 14;
+}
+message CreateSnapshotScheduleRequest { SnapshotSchedule schedule = 1; }
+message CreateSnapshotScheduleResponse { SnapshotSchedule schedule = 1; }
+message ListSnapshotSchedulesRequest {
+  string project_name = 1;
+  // Only the schedules of this VM, disk or project, written like the target of a schedule. Leave it out for all.
+  string target = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+message ListSnapshotSchedulesResponse {
+  repeated SnapshotSchedule schedules = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message UpdateSnapshotScheduleRequest {
+  SnapshotSchedule schedule = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+message UpdateSnapshotScheduleResponse { SnapshotSchedule schedule = 1; }
+message DeleteSnapshotScheduleRequest { string name = 1; }
+message DeleteSnapshotScheduleResponse {}
+
+message CreateDiskResponse {
+  Disk disk = 1;
+}
+
+message GetDiskRequest {
+  string name = 1;
+}
+
+message GetDiskResponse {
+  Disk disk = 1;
+}
+
+message ListDisksRequest {
+  string project_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListDisksResponse {
+  repeated Disk disks = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// UpdateDiskRequest follows AIP-134 standard-update: the resource carrying new values (identified
+// by `disk.name`) plus a field mask naming which fields to write. Only MUTABLE fields are
+// honored — display_name, labels, annotations. A field named in the mask is replaced with the
+// value on `disk` (so labels:{} in the mask clears labels). An empty mask updates all mutable
+// fields. IMMUTABLE/OUTPUT_ONLY fields in the mask are ignored.
+message UpdateDiskRequest {
+  Disk disk = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message UpdateDiskResponse {
+  Disk disk = 1;
+}
+
+message DeleteDiskRequest {
+  string name = 1;
+}
+
+message DeleteDiskResponse {}
+
+message AttachDiskRequest {
+  string disk_name = 1;
+  // The VM to attach the disk to. It has to be `RUNNING`. Required.
+  string vm_name = 2;
+}
+
+message AttachDiskResponse {
+  Disk disk = 1;
+}
+
+message DetachDiskRequest {
+  string disk_name = 1;
+}
+
+message DetachDiskResponse {
+  Disk disk = 1;
+}
+
+message ResizeDiskRequest {
+  string disk_name = 1;
+  // The new size in GiB. It has to be larger than the current one and at most 1024. Required.
+  int32 new_size_gib = 2;
+  // The most you agree to pay now, with tax and after promotions. Send the dueNow of the quote. If the charge would be
+  // higher, nothing is charged or changed. Left out, any amount is charged.
+  optional int64 max_due_now_minor = 3;
+}
+
+message ResizeDiskResponse {
+  Disk disk = 1;
+}
+
+message QuoteDiskResizeRequest {
+  string disk_name = 1;
+  // The new size in GiB. It has to be larger than the current one and at most 1024. Required.
+  int32 new_size_gib = 2;
+}
+
+message QuoteDiskResizeResponse {
+  // True when the disk is covered by its VM's prepaid term.
+  bool reserved = 1;
+  // What is charged at once when you resize. Always 0.00 for a disk that is billed by the hour.
+  int64 due_now_minor = 2;
+  // Always `USD`.
+  string currency = 3;
+  // When the prepaid term ends, up to which the difference is charged. Null for a disk that is billed by the hour.
+  int64 term_end_unix = 4;
+}
+
+// -----------------------------------------------------------------------------
+// FileShare messages — RWX shared filesystem volumes mounted over NFSv4.
+// -----------------------------------------------------------------------------
+
+// The markers are read by tools/restdocs: an update takes only the fields without one (mutable in
+// services/fileshares).
+
+// A folder that many VMs can mount at the same time over NFS. Every VM of the network can use it: there is no
+// password.
+message FileShare {
+  // [OUTPUT_ONLY]
+  string name = 1;
+  // [OUTPUT_ONLY]
+  string project_name = 2;
+  // [OUTPUT_ONLY]
+  string datacenter_name = 3;
+  // [OUTPUT_ONLY] The size in GiB, which is what is billed.
+  int32 size_gib = 4;
+  // [OUTPUT_ONLY] `PROVISIONING` while it is made, `AVAILABLE` when it can be mounted, `UPDATING` while its server
+  // restarts with new settings, `UNAVAILABLE` while its server does not answer and we repair it, `STOPPED` when the
+  // account or the organization is suspended, `FAILED` when it could not be made, or `DELETING`. VMs wait while the
+  // server is away and then go on.
+  string state = 5;
+  // [OUTPUT_ONLY] The type of storage: `cephfs-rwx`, the only one there is.
+  string storage_class = 6;
+  reserved 7;
+  reserved "attached_vms";
+  // The name you see in lists, at most 256 characters.
+  string display_name = 8;
+  // Your own key and value pairs, at most 64. A change replaces all of them.
+  map<string, string> labels = 9;
+  // Your own notes as key and value pairs, at most 64. A change replaces all of them.
+  map<string, string> annotations = 10;
+  // [OUTPUT_ONLY]
+  int64 create_time_unix = 11;
+  // [OUTPUT_ONLY]
+  int64 update_time_unix = 12;
+  // [OUTPUT_ONLY] The private IPv4 address to mount the share from. It never changes. Empty until the share is
+  // available for the first time.
+  string nfs_server_endpoint = 13;
+  // [OUTPUT_ONLY] The path to mount.
+  string nfs_export_path = 14;
+  // [OUTPUT_ONLY] The whole command that mounts the share on Linux. NFS 4.1 or 4.2 is needed.
+  string mount_command = 15;
+  // [OUTPUT_ONLY] `VPC_NFS` for every share that can be made today. `LEGACY_NFS` is an older kind.
+  string delivery_model = 16;
+  // [OUTPUT_ONLY] The network the share is in, for good. All VMs of the same VPC in this datacenter reach it.
+  string network_name = 17;
+  // [OUTPUT_ONLY]
+  int64 generation = 18;
+  // [OUTPUT_ONLY] The version that the share's server runs with. It is behind version while a change is on its way.
+  int64 observed_generation = 19;
+  // [OUTPUT_ONLY] `PRESENT`, or `ABSENT` once the share is being deleted.
+  string desired_state = 20;
+  // Whether VMs can only read the share.
+  bool read_only = 21;
+  // What root on a VM may do. `ALLOW`: it is root on the share too. `SQUASH`: it is treated as an anonymous user.
+  string root_access = 22;
+  // [OUTPUT_ONLY] How much of the share is used, in bytes, as last measured.
+  int64 used_bytes = 23;
+  // [OUTPUT_ONLY] When used_bytes was measured. Null before the first time.
+  int64 used_observed_time_unix = 24;
+  // [OUTPUT_ONLY] What the state means for you, as a sentence. For a share that failed it is the reason. Empty when
+  // there is nothing to say.
+  string state_message = 25;
+  // [OUTPUT_ONLY] The snapshot the share was made from. Null when it was made empty.
+  string source_snapshot = 26;
+  // [OUTPUT_ONLY] The size in GiB that the share is growing to. 0 when it is not growing. The share can be used
+  // meanwhile, and size_gib changes once it is done.
+  int32 pending_size_gib = 27;
+  // [OUTPUT_ONLY] Why the share is `STOPPED`. `BILLING`: the account is out of funds, and the share starts again when
+  // you add some. `SUSPENDED`: the organization is suspended, so open a ticket. There may be more reasons later, which
+  // state_message explains. Empty in every other state.
+  string stop_reason = 28;
+}
+
+message CreateFileShareRequest {
+  string project_name = 1;
+  // Where the share is made. Required.
+  string datacenter_name = 2;
+  // The size in GiB, from 50 to 16384. Required. It can grow later but not shrink.
+  int32 size_gib = 3;
+  // The type of storage. Leave it out: `cephfs-rwx` is the only one.
+  string storage_class = 4;
+  // The name you see in lists, at most 256 characters.
+  string display_name = 5;
+  // Your own key and value pairs, at most 64.
+  map<string, string> labels = 6;
+  // Your own notes as key and value pairs, at most 64.
+  map<string, string> annotations = 7;
+  // The network whose VMs can mount the share. It cannot be changed later. Left out, it is the project's default
+  // network in the datacenter, or that of the snapshot the share is made from.
+  string network_name = 8;
+  // A canonical UUID that makes a repeated request the same create. Without it the Idempotency-Key header
+  // does the same.
+  string request_id = 9;
+  // Let VMs only read the share. The default is false.
+  bool read_only = 10;
+  // What root on a VM may do. `ALLOW` is the default: it is root on the share too. `SQUASH`: it is treated as an
+  // anonymous user.
+  string root_access = 11;
+  // A file share snapshot to fill the share with, from the same project, datacenter and network. size_gib has to be at
+  // least the size of the snapshot. Left out, the share is empty.
+  string source_snapshot = 12;
+}
+
+message CreateFileShareResponse {
+  // The new share. Null when you repeat the call and the share was deleted since.
+  FileShare file_share = 1;
+  // The operation that makes the share. It ends when the share can be mounted.
+  string operation_name = 2;
+}
+
+message ListFileSharesRequest {
+  string project_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message GetFileShareRequest {
+  string name = 1;
+}
+
+message GetFileShareResponse {
+  FileShare file_share = 1;
+}
+
+message ListFileSharesResponse {
+  repeated FileShare file_shares = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// A repeated deletion returns the first one's operation.
+message DeleteFileShareRequest {
+  string name = 1;
+  string request_id = 2;
+  // Leave it out to delete the share whatever its version.
+  int64 expected_generation = 3;
+}
+
+message DeleteFileShareResponse {
+  // The operation that deletes the data. It ends when the data is gone.
+  string operation_name = 1;
+}
+
+message ResizeFileShareRequest {
+  string name = 1;
+  // The new size in GiB, up to 16384. It cannot be smaller than the current one. Required.
+  int32 new_size_gib = 2;
+}
+
+message ResizeFileShareResponse {
+  FileShare file_share = 1;
+  // The operation that makes the share larger. Null when the share has that size already.
+  string operation_name = 2;
+}
+
+// The new values are on `file_share`, which file_share.name identifies, and update_mask names the fields to
+// write: display_name, labels, annotations, root_access, read_only. An empty mask writes all of them.
+message UpdateFileShareRequest {
+  FileShare file_share = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message UpdateFileShareResponse {
+  FileShare file_share = 1;
+  // The operation that restarts the share's server. Null when the change needs no restart.
+  string operation_name = 2;
+}
+
+// A copy of a file share at one moment. It stays when the share is deleted.
+message FileShareSnapshot {
+  string name = 1;
+  string display_name = 2;
+  string project_name = 3;
+  string datacenter_name = 4;
+  // The share it was taken of, which may be deleted by now.
+  string source_file_share = 5;
+  // The network of the share. A share made from the snapshot is in the same one.
+  string network_name = 6;
+  // The size of the share in GiB when the snapshot was taken. That is what is billed, and the least size of a share
+  // made from it.
+  int32 size_gib = 7;
+  // `CREATING`, `READY` when a share can be made from it, `FAILED` or `DELETING`.
+  string state = 8;
+  // Why it failed. Empty otherwise.
+  string state_message = 9;
+  // `FILESYSTEM_CONSISTENT` when the file system was held still for the copy, or `CRASH_CONSISTENT` when the copy is
+  // like a disk after a power cut.
+  string consistency = 10;
+  int64 create_time_unix = 11;
+  int64 update_time_unix = 12;
+  // Your own key and value pairs.
+  map<string, string> labels = 13;
+}
+
+message CreateFileShareSnapshotRequest {
+  string file_share = 1;
+  // The name you see in lists, at most 256 characters.
+  string display_name = 2;
+  // Your own key and value pairs, at most 64.
+  map<string, string> labels = 3;
+  // A canonical UUID that makes a repeated request the same create; see CreateFileShareRequest.
+  string request_id = 4;
+}
+
+message CreateFileShareSnapshotResponse {
+  FileShareSnapshot snapshot = 1;
+  // The operation that takes the snapshot. It ends when a share can be made from it.
+  string operation_name = 2;
+}
+
+message GetFileShareSnapshotRequest {
+  string name = 1;
+}
+
+message GetFileShareSnapshotResponse {
+  FileShareSnapshot snapshot = 1;
+}
+
+message ListFileShareSnapshotsRequest {
+  string project_name = 1;
+  // Only the snapshots of this share. Leave it out for all.
+  string source_file_share = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListFileShareSnapshotsResponse {
+  repeated FileShareSnapshot snapshots = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message DeleteFileShareSnapshotRequest {
+  string name = 1;
+}
+
+message DeleteFileShareSnapshotResponse {
+  // The operation that deletes the snapshot.
+  string operation_name = 1;
+}

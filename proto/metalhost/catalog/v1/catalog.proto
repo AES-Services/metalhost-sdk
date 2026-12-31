@@ -1,0 +1,357 @@
+syntax = "proto3";
+
+package metalhost.catalog.v1;
+
+// The answers are the customer view: customerDatacenterView leaves out what only staff may read.
+
+// Datacenters, what is free in them, images, and prices.
+service CatalogService {
+  // List the datacenters and what each one offers.
+  rpc ListDatacenters(ListDatacentersRequest) returns (ListDatacentersResponse);
+  // See whether a datacenter works, and how much room it has for VMs and disks.
+  rpc GetRegionHealth(GetRegionHealthRequest) returns (GetRegionHealthResponse);
+  // List planned maintenance, the latest start first.
+  rpc ListMaintenanceWindows(ListMaintenanceWindowsRequest) returns (ListMaintenanceWindowsResponse);
+
+  // Get the price of a VM before you order it, by the hour and for prepaid terms of 1, 3, 6 and 12 months. Prices are
+  // without tax and promotions. Nothing is reserved.
+  rpc QuoteVirtualMachine(QuoteVirtualMachineRequest) returns (QuoteVirtualMachineResponse);
+  // See how much room each datacenter has for VMs, by CPU class and GPU model. It needs no key.
+  rpc GetVMCapacity(GetVMCapacityRequest) returns (GetVMCapacityResponse);
+  // List the operating systems that you can install on a VM or a server. Name a datacenter to get its ready-made
+  // images too, which come with a program installed.
+  rpc ListImages(ListImagesRequest) returns (ListImagesResponse);
+}
+
+message ListImagesRequest {
+  // Adds the ready-made images that a VM in this datacenter can start from. Leave it out for operating systems only.
+  string datacenter_name = 1;
+}
+
+message ListImagesResponse {
+  // The first one is the default. The images of one family follow each other with the newest version first. Ready-made
+  // images come last.
+  repeated OsImage images = 1;
+}
+
+// An operating system or a ready-made image. Send its ID as image for a new VM, or as osImage for a server. For
+// servers, a datacenter may not have every image ready, and an order for such an image is refused.
+message OsImage {
+  // Such as `ubuntu-24-04`.
+  string id = 1;
+  // The full name, such as `Ubuntu 24.04 LTS`.
+  string label = 2;
+  // The distribution, the same for all its versions, such as `ubuntu`.
+  string family = 3;
+  // The version, such as `24.04 LTS`. Empty for a ready-made image.
+  string version = 4;
+  // The user to sign in as, such as `ubuntu`.
+  string default_user = 5;
+  // What is in a ready-made image. Null for a plain operating system. Ready-made images are for VMs only.
+  ReadyMadeImage ready_made = 6;
+}
+
+// An image with a program installed. Metalhost builds it again at least every week. A new VM gets the newest build,
+// and a VM that exists is not changed.
+message ReadyMadeImage {
+  // What the image is for.
+  string description = 1;
+  // The programs inside, the most important ones first.
+  repeated ImageContent contents = 2;
+  // When the newest build was made.
+  int64 built_at_unix = 3;
+  // The VM needs a GPU of one of these models. Empty when the image is for every VM.
+  repeated string gpu_models = 4;
+  // The smallest boot disk the VM can have, in GiB.
+  int32 min_disk_gib = 5;
+  // The least memory the VM can have, in GiB.
+  int32 min_ram_gib = 6;
+  // The TCP ports of the program. Send them as allowTcpPorts for the new VM to let others reach it.
+  repeated uint32 tcp_ports = 7;
+  // What to do once the VM runs.
+  string next_steps = 8;
+}
+
+message ImageContent {
+  // The program.
+  string name = 1;
+  // Its version.
+  string version = 2;
+}
+
+message GetVMCapacityRequest {
+  // Only this datacenter. Leave it out for all that take VMs.
+  string datacenter_name = 1;
+}
+
+// A GPU VM lands on one node, so max_node_* bounds its size, and the pool's sum does not. The configurator subtracts
+// reserve_* x (max_node_free_gpus - requested) from them.
+
+// How many GPUs of one model are free.
+message GpuModelCapacity {
+  // The model, such as `h100`.
+  string gpu_model = 1;
+  // How many there are.
+  int32 total = 2;
+  // How many are free.
+  int32 free = 3;
+  // How many vCPUs are kept back for each free GPU, so that it can still be rented.
+  int64 reserve_vcpu = 4;
+  // How much memory is kept back for each free GPU, in GiB.
+  int64 reserve_ram_gib = 5;
+  // How many vCPUs are free on the host with the most room that has a free GPU of this model. What is kept back for
+  // the other free GPUs there is not taken off yet. 0 when it is not known.
+  int64 max_node_free_vcpu = 6;
+  // How much memory is free on that host, in GiB.
+  int64 max_node_free_ram_gib = 7;
+  // How many GPUs of this model are free on that host.
+  int32 max_node_free_gpus = 8;
+}
+
+// The room for VMs with one CPU class.
+message VMClassCapacity {
+  // The type of CPU, such as `cascadelake`.
+  string cpu_class = 1;
+  // How many vCPUs there are.
+  int64 sellable_vcpu = 2;
+  // How many of them are free.
+  int64 free_vcpu = 3;
+  // How much memory there is, in GiB.
+  int64 sellable_ram_gib = 4;
+  // How much of it is free, in GiB.
+  int64 free_ram_gib = 5;
+  // How full it is, from 0 to 100, by what is the most used of vCPUs, memory and GPUs.
+  int32 capacity_pct = 6;
+  // The GPUs. Empty when there are none.
+  repeated GpuModelCapacity gpus = 7;
+  // The most vCPUs that one new VM can have now, because a VM runs on a single host. 0 when it is not known.
+  int64 max_node_free_vcpu = 8;
+  // The most memory that one new VM can have now, in GiB. 0 when it is not known.
+  int64 max_node_free_ram_gib = 9;
+}
+
+// The room for VMs in one datacenter.
+message DatacenterVMCapacity {
+  string datacenter_name = 1;
+  // `READY`, or `DEGRADED` when something does not work as it should.
+  string status = 2;
+  // How full it is, from 0 to 100, by its fullest CPU class.
+  int32 capacity_pct = 3;
+  // How many vCPUs there are.
+  int64 sellable_vcpu = 4;
+  // How many of them are free.
+  int64 free_vcpu = 5;
+  // How much memory there is, in GiB.
+  int64 sellable_ram_gib = 6;
+  // How much of it is free, in GiB.
+  int64 free_ram_gib = 7;
+  // How much disk space is free, in GiB.
+  int64 storage_free_gib = 8;
+  // The same for each CPU class. Empty when it is not known.
+  repeated VMClassCapacity by_cpu_class = 9;
+}
+
+message GetVMCapacityResponse {
+  repeated DatacenterVMCapacity datacenters = 1;
+}
+
+// Datacenter lifecycle.
+enum DatacenterState {
+  DATACENTER_STATE_UNSPECIFIED = 0;
+  DATACENTER_STATE_PLANNED = 1;
+  DATACENTER_STATE_PROVISIONING = 2;
+  DATACENTER_STATE_READY = 3;
+  DATACENTER_STATE_DEGRADED = 4;
+  DATACENTER_STATE_DEPROVISIONING = 5;
+  DATACENTER_STATE_RETIRED = 6;
+}
+
+message Datacenter {
+  string name = 1;
+  string display_name = 2;
+  // `READY` takes new VMs and servers. `DEGRADED` works in part. `PLANNED` and `PROVISIONING` are not open yet,
+  // `DEPROVISIONING` and `RETIRED` are closing or closed.
+  DatacenterState state = 3;
+  // Reserved: was `string site_id = 4`, dropped pre-launch. Field tag retired so a future
+  // repurpose doesn't accidentally inherit the old semantics.
+  reserved 4;
+  reserved "site_id";
+  // Only for Metalhost's staff. Empty for you.
+  string kubernetes_api_endpoint = 5;
+  // Only for Metalhost's staff. Empty for you.
+  map<string, string> labels = 6;
+  // Only for Metalhost's staff. Empty for you.
+  map<string, string> annotations = 7;
+  // Only for Metalhost's staff. Empty for you.
+  string kubernetes_version = 8;
+  // Only for Metalhost's staff. Empty for you.
+  string kubevirt_version = 9;
+  // Only for Metalhost's staff. Empty for you.
+  string health_summary = 10;
+
+  // ────────────── Capacity (populated by ListDatacenters / GetDatacenter) ──────────────
+
+  // How much of its vCPUs is in use, from 0 to 100. It is also 0 when it is not known.
+  int32 capacity_pct = 11;
+  // Whether you can install a VM here from an ISO of your own. Check the state too.
+  bool vm_install_iso_offered = 12;
+  // Whether you can create file shares here. Check the state too.
+  bool file_shares_offered = 13;
+  // Whether you can create a VM here from an image of your own. Check the state too.
+  bool vm_images_offered = 14;
+  // The smallest file share you can create here, in GiB. 0 when it offers none.
+  int32 file_share_min_size_gib = 15;
+  // The largest size of a file share here, in GiB.
+  int32 file_share_max_size_gib = 16;
+  // The size of a file share is a multiple of this, in GiB.
+  int32 file_share_size_step_gib = 17;
+  // Whether you can save the boot disk of a VM here, or a disk snapshot, as an image of your own.
+  bool vm_image_capture_offered = 18;
+  // Whether new VMs here can start with UEFI.
+  bool vm_uefi_offered = 21;
+  // Whether new VMs here can have Secure Boot and a TPM, and be installed from an ISO that needs UEFI.
+  bool vm_secure_boot_offered = 26;
+  // Whether you can add an SSH key to a running VM here or set its password.
+  bool vm_logins_offered = 25;
+}
+
+message ListDatacentersRequest {
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 1;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 2;
+  // Not used. It is ignored.
+  string filter = 3;
+}
+
+message ListDatacentersResponse {
+  repeated Datacenter datacenters = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// How a datacenter is doing.
+message RegionHealth {
+  string datacenter_name = 1;
+  // `READY`, or `DEGRADED` when something does not work as it should. A datacenter that is not open has `PLANNED`,
+  // `PROVISIONING`, `DECOMMISSIONING` or `RETIRED`.
+  string status = 2;
+  // How much of its vCPUs is in use, from 0 to 100.
+  int32 capacity_pct = 3;
+  // What does not work as it should. Empty when all is well.
+  repeated string degraded_components = 4;
+  // What is wrong, in words. Empty when all is well.
+  string health_summary = 5;
+  // When the datacenter's record last changed.
+  int64 last_updated_unix = 6;
+  // Field 7 (vm_cpu_oversubscribe_ratio) intentionally removed: oversubscription is an
+  // internal packing detail, not a customer concept. Customers see vm_sellable_vcpu as the
+  // plain "total vCPU" (it already bakes in the ratio).
+  reserved 7;
+  reserved "vm_cpu_oversubscribe_ratio";
+  // How many vCPUs there are for VMs.
+  int64 vm_sellable_vcpu = 8;
+  // How many of them running VMs use.
+  int64 vm_running_vcpu = 9;
+  // How many of them are free.
+  int64 vm_free_vcpu = 10;
+  // How much memory there is for VMs, in GiB.
+  int64 vm_sellable_ram_gib = 11;
+  // How much of it running VMs use, in GiB.
+  int64 vm_running_ram_gib = 12;
+  // How much of it is free, in GiB.
+  int64 vm_free_ram_gib = 13;
+  // How much disk space there is, in GiB. 0 when it is not known.
+  int64 storage_usable_gib = 14;
+  // How much of it is free, in GiB. 0 when it is not known.
+  int64 storage_free_gib = 15;
+  // False when Metalhost cannot reach the datacenter now. No new VMs can be created there then, and the numbers are
+  // the last ones known. VMs that run there are not stopped by it.
+  bool reachable = 16;
+  // Since when it cannot be reached. Null when it can.
+  int64 unreachable_since_unix = 17;
+}
+
+message GetRegionHealthRequest {
+  string datacenter_name = 1;
+}
+
+message GetRegionHealthResponse {
+  RegionHealth health = 1;
+}
+
+message MaintenanceWindow {
+  string name = 1;
+  string datacenter_name = 2;
+  // When it begins.
+  int64 start_time_unix = 3;
+  // When it is planned to end.
+  int64 end_time_unix = 4;
+  // What is done.
+  string description = 5;
+  // What it concerns, such as `compute`, `storage` or `network`.
+  repeated string affected_components = 6;
+  // `SCHEDULED`, `ACTIVE`, `COMPLETED` or `CANCELLED`.
+  string status = 7;
+}
+
+message ListMaintenanceWindowsRequest {
+  // Only this datacenter. Leave it out for all.
+  string datacenter_name = 1;
+  // Only maintenance that is planned or under way. The default is false, which returns past maintenance too.
+  bool active_only = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListMaintenanceWindowsResponse {
+  repeated MaintenanceWindow maintenance_windows = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message QuoteVirtualMachineRequest {
+  // How many vCPUs. Required.
+  int32 vcpus = 1;
+  // The memory in GiB. Required. A VM without a GPU can have 1 to 4 for each vCPU, a VM with one up to 16.
+  int32 ram_gib = 2;
+  // The type of CPU, such as `cascadelake`. Required.
+  string cpu_class = 3;
+  // The size of the boot disk in GiB.
+  int32 boot_disk_gib = 4;
+  // The size of all other disks together, in GiB. The default is none.
+  int32 extra_disk_gib = 5;
+  // How many public IPv4 addresses. The default is none.
+  int32 public_ipv4_count = 6;
+  // The currency. The default is `USD`.
+  string currency = 7;
+  // The GPU model, such as `rtx4090`. Send it together with gpu_count, or leave both out for a VM without a GPU.
+  string gpu_model = 8;
+  // How many GPUs.
+  int32 gpu_count = 9;
+}
+
+message QuoteVirtualMachineResponse {
+  // ROUND-to-int64 view for clients that don't want to parse decimals. For shapes whose
+  // hourly cost is sub-cent (typical for small configurator VMs at $2.50/vCPU-month) this
+  // rounds — use hourly_minor_decimal for the exact NUMERIC.
+  int64 hourly_minor = 1;
+  // What one month costs when you pay it in advance. A month counts as 730 hours.
+  int64 monthly_1_minor = 2;
+  // What three months cost in advance, with 5 percent off.
+  int64 monthly_3_minor = 3;
+  // What six months cost in advance, with 8 percent off.
+  int64 monthly_6_minor = 4;
+  // What twelve months cost in advance, with 12 percent off.
+  int64 monthly_12_minor = 5;
+  // The currency, such as `USD`.
+  string currency = 6;
+  // What one hour costs.
+  string hourly_minor_decimal = 7;
+  string monthly_1_minor_decimal = 8;
+  string monthly_3_minor_decimal = 9;
+  string monthly_6_minor_decimal = 10;
+  string monthly_12_minor_decimal = 11;
+}
