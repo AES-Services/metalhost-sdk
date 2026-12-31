@@ -1,0 +1,159 @@
+syntax = "proto3";
+
+package metalhost.webhooks.v1;
+
+// The delivery side is startWebhookDispatcher in cmd/metalhostd. Events are the audit actions of the compute, storage
+// and network areas, and security events as audit.security.<action>.
+
+// Webhooks call an HTTPS address of yours when something happens in a project.
+service WebhooksService {
+  // Create a webhook. Metalhost sends a POST to your URL for every event in the project that matches. The answer holds
+  // the signing secret, which is shown only once.
+  rpc CreateSubscription(CreateSubscriptionRequest) returns (CreateSubscriptionResponse);
+  // Read one webhook. The signing secret is not in the answer.
+  rpc GetSubscription(GetSubscriptionRequest) returns (GetSubscriptionResponse);
+  // List the webhooks of a project.
+  rpc ListSubscriptions(ListSubscriptionsRequest) returns (ListSubscriptionsResponse);
+  // Change the URL or the events of a webhook, or pause it. What you leave out stays as it is.
+  rpc UpdateSubscription(UpdateSubscriptionRequest) returns (UpdateSubscriptionResponse);
+  // Delete a webhook. Deliveries that still wait are not sent. A webhook that does not exist counts as deleted.
+  rpc DeleteSubscription(DeleteSubscriptionRequest) returns (DeleteSubscriptionResponse);
+  // Replace the signing secret. The answer holds the new one, which is shown only once. With overlapSeconds,
+  // deliveries are signed with both secrets for a while, so that you can change your receiver without losing any.
+  rpc RotateSubscriptionSecret(RotateSubscriptionSecretRequest) returns (RotateSubscriptionSecretResponse);
+  // List what was sent to a webhook, the newest first, with the status that your endpoint answered. A failed delivery
+  // is tried again up to 6 times over about 35 minutes.
+  rpc ListDeliveries(ListDeliveriesRequest) returns (ListDeliveriesResponse);
+}
+
+message Subscription {
+  string name = 1;
+  string project_name = 2;
+  // Where the events are sent.
+  string endpoint_url = 3;
+  // The events that are sent, such as `compute.vm.create`. An entry that ends in `*` matches everything that begins
+  // with it. An empty list matches nothing.
+  repeated string event_types = 4;
+  // `ACTIVE` or `PAUSED`. Nothing is sent while a webhook is paused.
+  string state = 5;
+  int64 create_time_unix = 6;
+  int64 update_time_unix = 7;
+  // The first characters of the signing secret, to tell which one is in use.
+  string secret_prefix = 8;
+  // Goes up by one with every rotation. The rotate call needs it.
+  int64 secret_version = 9;
+  // Until when deliveries are also signed with the secret before the last rotation. Null when only the current one is
+  // used.
+  int64 previous_secret_expires_at_unix = 10;
+}
+
+message RotateSubscriptionSecretRequest {
+  string name = 1;
+  // The secretVersion of the webhook that you saw last. If the secret was rotated since, nothing changes and the call
+  // fails.
+  int64 expected_secret_version = 2;
+  // Stable UUID for recovery after a lost response. Retries never reveal secrets.
+  string request_id = 3;
+  // How long deliveries are signed with the old secret too, in seconds, up to 86400 (24 hours). With 0 or left out,
+  // the old secret stops at once. While an overlap runs, only a rotation without one is possible.
+  int32 overlap_seconds = 4;
+}
+
+message RotateSubscriptionSecretResponse {
+  Subscription subscription = 1;
+  // The new signing secret. Store it now, it is not shown again.
+  string secret = 2;
+  // True when this was a repeat of a rotation that already happened. The secret is not shown a second time, so rotate
+  // again if you did not get it.
+  bool secret_unavailable = 3;
+}
+
+message CreateSubscriptionRequest {
+  // An ID of your own for the webhook. Leave it out and Metalhost makes one.
+  string name = 1;
+  string project_name = 2;
+  // Where to send the events: a public HTTPS or HTTP URL. Addresses inside a private network are refused. Your
+  // organization needs a verified card for this.
+  string endpoint_url = 3;
+  // The events to send, such as `compute.vm.create`. End an entry with `*` to match everything that begins with it,
+  // such as `storage.disk.*`, or send `*` for all events of the project. Without any entry nothing is sent.
+  repeated string event_types = 4;
+}
+
+message CreateSubscriptionResponse {
+  Subscription subscription = 1;
+  // The secret that signs every delivery, in the header `X-Metalhost-Signature-V2`. Store it now, it is not shown
+  // again.
+  string secret = 2;
+}
+
+message GetSubscriptionRequest { string name = 1; }
+message GetSubscriptionResponse { Subscription subscription = 1; }
+
+message ListSubscriptionsRequest {
+  string project_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListSubscriptionsResponse {
+  repeated Subscription subscriptions = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message UpdateSubscriptionRequest {
+  string name = 1;
+  // The new URL, public HTTPS or HTTP. Leave it out to keep the current one.
+  optional string endpoint_url = 2;
+  // The new list of events. It is only used when replace_event_types is true, and then replaces the whole list.
+  repeated string event_types = 3;
+  // Set it to true to change the events. Otherwise event_types is ignored.
+  bool replace_event_types = 4;
+  // `PAUSED` stops the deliveries, `ACTIVE` starts them again. Leave it out to keep the current state.
+  optional string state = 5;
+}
+
+message UpdateSubscriptionResponse { Subscription subscription = 1; }
+
+message DeleteSubscriptionRequest { string name = 1; }
+message DeleteSubscriptionResponse {}
+
+message Delivery {
+  string id = 1;
+  string subscription_name = 2;
+  // The event, such as `compute.vm.create`.
+  string event_type = 3;
+  // When the event happened and the delivery was queued.
+  int64 dispatch_time_unix = 4;
+  // The HTTP status that your endpoint answered. 0 when there was no answer yet.
+  int32 status_code = 5;
+  // The first 512 bytes of your endpoint's answer, or why it could not be reached. An endpoint has 10 seconds to
+  // answer.
+  string response_snippet = 6;
+  // How many times it was sent so far. After 7 attempts Metalhost gives up.
+  int32 attempt_count = 7;
+  // When it is tried again. Null when it was delivered or given up.
+  int64 next_retry_unix = 8;
+  // `pending` while it waits, `sending` while it is under way, `delivered` after any 2xx answer, `failed` when
+  // Metalhost gave up.
+  string state = 9;
+  // When your endpoint took it. Null until then.
+  int64 delivered_at_unix = 10;
+}
+
+message ListDeliveriesRequest {
+  string subscription_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListDeliveriesResponse {
+  repeated Delivery deliveries = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}

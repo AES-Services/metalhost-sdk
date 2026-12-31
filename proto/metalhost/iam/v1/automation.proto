@@ -1,0 +1,370 @@
+syntax = "proto3";
+
+package metalhost.iam.v1;
+
+// The caller has to be a person: a project key can never manage service accounts, keys or trusts
+// (requireAutomationManagement). The permissions and the calls each of them opens are in
+// services/iam/automation_policy.go.
+
+// Service accounts, project keys and GitHub Actions: access for programs, with only the permissions you choose.
+service AutomationService {
+  // List the permissions that a project key or a service account can have.
+  rpc ListCapabilities(ListCapabilitiesRequest) returns (ListCapabilitiesResponse);
+  // Create a service account: an identity for a program, with its own permissions in one project. Create a key for it
+  // to use it. Needs the owner role in the project.
+  rpc CreateServiceAccount(CreateServiceAccountRequest) returns (CreateServiceAccountResponse);
+  // Read one service account. Needs the owner role in the project.
+  rpc GetServiceAccount(GetServiceAccountRequest) returns (GetServiceAccountResponse);
+  // List the service accounts of a project. Needs the owner role in the project.
+  rpc ListServiceAccounts(ListServiceAccountsRequest) returns (ListServiceAccountsResponse);
+  // Change the name and the permissions of a service account. Send both, the new values replace the old ones. Its keys
+  // lose at once what you take away. Needs the owner role in the project.
+  rpc UpdateServiceAccount(UpdateServiceAccountRequest) returns (UpdateServiceAccountResponse);
+  // Turn a service account off or on again. While it is off, its keys do not work. Needs the owner role in the
+  // project.
+  rpc SetServiceAccountState(SetServiceAccountStateRequest) returns (SetServiceAccountStateResponse);
+  // Delete a service account. Its keys stop working at once and its GitHub trusts are turned off. This cannot be
+  // undone. Needs the owner role in the project.
+  rpc DeleteServiceAccount(DeleteServiceAccountRequest) returns (DeleteServiceAccountResponse);
+  // Create a key that works only in this project and only with the permissions you choose. The answer holds the
+  // secret, which is shown only once. Send it as `Authorization: Bearer <secret>`.
+  rpc CreateCredential(CreateCredentialRequest) returns (CreateCredentialResponse);
+  // List your own keys in this project, or those of a service account. An owner of the project can list everybody's.
+  // Keys that were revoked are in the list too. The secrets are not.
+  rpc ListCredentials(ListCredentialsRequest) returns (ListCredentialsResponse);
+  // Replace a key with a new one that has the same name, permissions and expiry. The answer holds the new secret,
+  // which is shown only once. With overlapSeconds the old key works on for a while. You can rotate your own keys, and
+  // as an owner of the project those of its service accounts.
+  rpc RotateCredential(RotateCredentialRequest) returns (RotateCredentialResponse);
+  // Revoke a key. It stops working at once and cannot be turned on again. You can revoke your own keys, and as an
+  // owner of the project all of them.
+  rpc RevokeCredential(RevokeCredentialRequest) returns (RevokeCredentialResponse);
+  // Let one GitHub Actions workflow act as a service account, without a stored secret. The workflow exchanges the
+  // token that GitHub gives it for a key that works for 15 minutes. Needs the owner role in the project.
+  rpc CreateGitHubTrust(CreateGitHubTrustRequest) returns (CreateGitHubTrustResponse);
+  // Change the name and the permissions of a GitHub trust. Send both, the new values replace the old ones. Keys that
+  // it already gave out stop working. To trust another repository, branch or workflow, create another trust. Needs the
+  // owner role in the project.
+  rpc UpdateGitHubTrust(UpdateGitHubTrustRequest) returns (UpdateGitHubTrustResponse);
+  // List the GitHub trusts of a project. Needs the owner role in the project.
+  rpc ListGitHubTrusts(ListGitHubTrustsRequest) returns (ListGitHubTrustsResponse);
+  // Turn a GitHub trust off or on again. Keys that it already gave out stop working too. Needs the owner role in the
+  // project.
+  rpc SetGitHubTrustState(SetGitHubTrustStateRequest) returns (SetGitHubTrustStateResponse);
+  // Delete a GitHub trust. The workflow gets no more keys, and those it has stop working. This cannot be undone. Needs
+  // the owner role in the project.
+  rpc DeleteGitHubTrust(DeleteGitHubTrustRequest) returns (DeleteGitHubTrustResponse);
+  // Start setting up a GitHub trust by letting the workflow introduce itself, so that you do not have to type its
+  // repository, branch and IDs. Run the workflow, which submits the setup, then read the setup and create the trust
+  // from it. A setup is open for 30 minutes. Needs the owner role in the project.
+  rpc BeginGitHubSetup(BeginGitHubSetupRequest) returns (BeginGitHubSetupResponse);
+  // Read a GitHub setup that you started, to see whether the workflow has introduced itself.
+  rpc GetGitHubSetup(GetGitHubSetupRequest) returns (GetGitHubSetupResponse);
+  // Called by the workflow: show GitHub's token for a setup that you started. It needs no key and gives no access. You
+  // still have to create the trust.
+  rpc SubmitGitHubSetup(SubmitGitHubSetupRequest) returns (SubmitGitHubSetupResponse);
+  // Called by the workflow: exchange GitHub's token for a key of the trust's service account that works for 15
+  // minutes. It needs no other key. Each GitHub token works once.
+  rpc ExchangeGitHubToken(ExchangeGitHubTokenRequest) returns (ExchangeGitHubTokenResponse);
+}
+
+message Capability {
+  string name = 1;
+  string display_name = 2;
+  // What the permission opens.
+  string description = 3;
+}
+message ListCapabilitiesRequest {}
+message ListCapabilitiesResponse { repeated Capability capabilities = 1; }
+
+message ServiceAccount {
+  string name = 1;
+  string project_name = 2;
+  string display_name = 3;
+  // What its keys can do at most, such as `compute.read`. `GET /v1/key-permissions` lists them all.
+  repeated string permissions = 4;
+  // `ACTIVE`, `DISABLED` when you turned it off, or `LOCKED` when Metalhost did.
+  string state = 5;
+  int64 version = 6;
+  int64 create_time_unix = 7;
+}
+message CreateServiceAccountRequest {
+  string project_name = 1;
+  // The name you see in lists, up to 120 characters.
+  string display_name = 2;
+  // What its keys can do at most, such as `compute.read`. At least one of those that `GET /v1/key-permissions` lists.
+  repeated string permissions = 3;
+  string request_id = 4;
+}
+message CreateServiceAccountResponse { ServiceAccount service_account = 1; }
+message GetServiceAccountRequest { string name = 1; }
+message GetServiceAccountResponse { ServiceAccount service_account = 1; }
+message ListServiceAccountsRequest {
+  string project_name = 1;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+message ListServiceAccountsResponse {
+  repeated ServiceAccount service_accounts = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message UpdateServiceAccountRequest {
+  string name = 1;
+  // The name, up to 120 characters. It is always needed, also when it stays the same.
+  string display_name = 2;
+  // All permissions it has from now on. It is always needed, also when they stay the same.
+  repeated string permissions = 3;
+  // Always needed.
+  int64 expected_version = 4;
+}
+message UpdateServiceAccountResponse { ServiceAccount service_account = 1; }
+message SetServiceAccountStateRequest {
+  string name = 1;
+  // `DISABLED` turns it off, `ACTIVE` turns it on again. A service account that Metalhost locked stays locked, contact
+  // support.
+  string state = 2;
+  // Always needed.
+  int64 expected_version = 3;
+}
+message SetServiceAccountStateResponse { ServiceAccount service_account = 1; }
+message DeleteServiceAccountRequest {
+  string name = 1;
+  // Always needed.
+  int64 expected_version = 2;
+}
+message DeleteServiceAccountResponse {}
+
+message AutomationCredential {
+  string name = 1;
+  // Who the key acts as: you or a service account.
+  string principal = 2;
+  string project_name = 3;
+  string display_name = 4;
+  // What the key can do, such as `compute.read`. A key never does more than you or the service account can.
+  repeated string permissions = 5;
+  // Always `API_KEY`.
+  string kind = 6;
+  int64 create_time_unix = 7;
+  // When it stops working.
+  int64 expires_at_unix = 8;
+  // When it was revoked. Null when it was not.
+  int64 revoked_at_unix = 9;
+  // When it was last used, to about a minute. Null when it never was.
+  int64 last_used_at_unix = 10;
+  // When it was replaced by a new key. Null when it was not.
+  int64 rotated_at_unix = 11;
+}
+message CreateCredentialRequest {
+  string project_name = 1;
+  // Creates the key for this service account, which needs the owner role in the project. Leave it out for a key that
+  // acts as you.
+  string service_account = 2;
+  // The name you see in lists, up to 120 characters.
+  string display_name = 3;
+  // What the key can do, such as `compute.read`. At least one of those that `GET /v1/key-permissions` lists, and not
+  // more than the service account has.
+  repeated string permissions = 4;
+  // When the key stops working, between 15 minutes and one year from now. The default is 90 days. When you call with a
+  // key that expires sooner, the new one expires with it.
+  int64 expires_at_unix = 5;
+  string request_id = 6;
+}
+message CreateCredentialResponse {
+  AutomationCredential credential = 1;
+  // The key itself. Store it now, it is not shown again.
+  string secret = 2;
+  // True when this was a repeat of a request that already created the key. The secret is not shown a second time, so
+  // rotate the key if you did not get it.
+  bool secret_unavailable = 3;
+}
+message ListCredentialsRequest {
+  string project_name = 1;
+  // Only the keys of this service account, which needs the owner role in the project. Leave it out for your own keys.
+  string service_account = 2;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+
+  // This never lets an owner rotate another person's key: they would get that person's access.
+
+  // With true, lists the keys of everybody in the project, which needs the owner role in it. Do not send it together
+  // with service_account.
+  bool all_project_credentials = 5;
+}
+message ListCredentialsResponse {
+  repeated AutomationCredential credentials = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message RotateCredentialRequest {
+  string name = 1;
+  // How long the old key works on, in seconds, up to 86400 (24 hours) and never beyond its own expiry. With 0 or left
+  // out it stops at once.
+  int32 overlap_seconds = 2;
+  string request_id = 3;
+}
+message RotateCredentialResponse {
+  // The new key.
+  AutomationCredential credential = 1;
+  // The new key itself. Store it now, it is not shown again.
+  string secret = 2;
+  // Until when the old key works, when you asked for an overlap.
+  int64 previous_expires_at_unix = 3;
+  // True when this was a repeat of a rotation that already happened. The secret is not shown a second time, so rotate
+  // the new key if you did not get it.
+  bool secret_unavailable = 4;
+}
+message RevokeCredentialRequest { string name = 1; }
+message RevokeCredentialResponse {}
+
+// One GitHub Actions workflow that can act as a service account. A workflow is trusted only when everything here
+// matches the token that GitHub gives it.
+message GitHubTrust {
+
+  // name, state, version, create_time_unix and audience are ignored in a create request.
+
+  // [OUTPUT_ONLY]
+  string name = 1;
+  string project_name = 2;
+  // The service account that the workflow acts as. It has to be active and in the same project.
+  string service_account = 3;
+  // The name you see in lists, up to 120 characters.
+  string display_name = 4;
+  // The repository, as `owner/name`.
+  string repository = 5;
+  // GitHub's number for the repository, which stays the same when it is renamed.
+  string repository_id = 6;
+  // GitHub's number for the user or organization that owns the repository.
+  string repository_owner_id = 7;
+  // The `sub` claim of GitHub's token, such as `repo:acme/web:ref:refs/heads/main`. Wildcards are not possible.
+  string subject = 8;
+  // The branch or tag, as `refs/heads/main` or `refs/tags/v1`.
+  string ref = 9;
+  // The GitHub environment of the job. Empty when the job has none.
+  string environment = 10;
+  // The workflow file and its branch or tag, such as `acme/web/.github/workflows/deploy.yml@refs/heads/main`. It has
+  // to be in the same repository and on the same ref.
+  string workflow_ref = 11;
+  // The reusable workflow that the job runs, in the same form. It has to be exactly what GitHub's token says, and
+  // empty when the token has none.
+  string job_workflow_ref = 12;
+  // What may start the workflow: `push`, `workflow_dispatch` or `schedule`, at least one. Pull requests are not
+  // possible. With setupId it is the one event that the setup saw.
+  repeated string events = 13;
+  // What the workflow can do, such as `compute.write`. At least one, and not more than the service account has.
+  repeated string permissions = 14;
+  // [OUTPUT_ONLY] `ACTIVE` or `DISABLED`.
+  string state = 15;
+  // [OUTPUT_ONLY]
+  int64 version = 16;
+  // [OUTPUT_ONLY]
+  int64 create_time_unix = 17;
+  // [OUTPUT_ONLY] The audience that the workflow has to ask GitHub for when it gets its token.
+  string audience = 18;
+}
+message CreateGitHubTrustRequest {
+  GitHubTrust trust = 1;
+  // The setup in which the workflow introduced itself. The trust then has to say exactly what the setup saw. Leave it
+  // out when you fill in the workflow yourself.
+  string setup_id = 2;
+  // Optional for older callers; supply a stable UUID for direct-create recovery.
+  string request_id = 3;
+}
+message CreateGitHubTrustResponse { GitHubTrust trust = 1; }
+message UpdateGitHubTrustRequest {
+  string name = 1;
+  // The name, up to 120 characters. It is always needed, also when it stays the same.
+  string display_name = 2;
+  // All permissions it has from now on, not more than the service account has. It is always needed, also when they
+  // stay the same.
+  repeated string permissions = 3;
+  // Always needed.
+  int64 expected_version = 4;
+  string request_id = 5;
+}
+message UpdateGitHubTrustResponse { GitHubTrust trust = 1; }
+message ListGitHubTrustsRequest {
+  string project_name = 1;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+message ListGitHubTrustsResponse {
+  repeated GitHubTrust trusts = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message SetGitHubTrustStateRequest {
+  string name = 1;
+  // `DISABLED` turns it off, `ACTIVE` turns it on again.
+  string state = 2;
+  // Always needed.
+  int64 expected_version = 3;
+}
+message SetGitHubTrustStateResponse { GitHubTrust trust = 1; }
+message DeleteGitHubTrustRequest {
+  string name = 1;
+  // Always needed.
+  int64 expected_version = 2;
+}
+message DeleteGitHubTrustResponse {}
+message ExchangeGitHubTokenRequest {
+  // The trust that the workflow uses.
+  string trust_name = 1;
+  // The token that GitHub Actions gave the job for the audience of the trust. It must not be older than 10 minutes.
+  string assertion = 2;
+}
+message ExchangeGitHubTokenResponse {
+  // The key for the calls of the job. Send it as `Authorization: Bearer <accessToken>`.
+  string access_token = 1;
+  // Always `Bearer`.
+  string token_type = 2;
+  // When the key stops working, 15 minutes after the exchange.
+  int64 expires_at_unix = 3;
+  string project_name = 4;
+  // What the key can do: the permissions of the trust that the service account still has.
+  repeated string permissions = 5;
+}
+message BeginGitHubSetupRequest {
+  string project_name = 1;
+  // An ID of your own for the setup, a random UUID in lowercase.
+  string id = 2;
+
+  // Only its hash is stored.
+
+  // A secret that you make and give to the workflow, so that no other workflow can submit the setup: 32 random bytes
+  // in URL-safe base64 without padding.
+  string pairing_code = 3;
+}
+message GetGitHubSetupRequest { string id = 1; }
+message BeginGitHubSetupResponse { GitHubSetup setup = 1; }
+message GetGitHubSetupResponse { GitHubSetup setup = 1; }
+message GitHubSetup {
+  string id = 1;
+  string project_name = 2;
+  // The audience that the workflow has to ask GitHub for when it gets its token.
+  string audience = 3;
+  // Until when the workflow can submit the setup and you can create the trust.
+  int64 expires_at_unix = 4;
+  // `WAITING` for the workflow, `VERIFIED` when it has introduced itself, `CONFIRMED` when the trust exists, or
+  // `EXPIRED`.
+  string state = 5;
+  // What GitHub said about the workflow. Create the trust with these values. Null until the workflow has submitted the
+  // setup.
+  GitHubTrust identity = 6;
+  // The trust that was created from the setup. Null until then.
+  string confirmed_trust_name = 7;
+}
+message SubmitGitHubSetupRequest {
+  string id = 1;
+  // The secret that the setup was started with.
+  string pairing_code = 2;
+  // The token that GitHub Actions gave the job for the audience of the setup.
+  string assertion = 3;
+}
+message SubmitGitHubSetupResponse {}

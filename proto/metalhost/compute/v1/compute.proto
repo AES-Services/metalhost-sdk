@@ -1,0 +1,1031 @@
+syntax = "proto3";
+
+package metalhost.compute.v1;
+
+import "metalhost/ops/v1/operations.proto";
+
+// ComputeService is the control-plane API for VMs.
+service ComputeService {
+  // Order a VM. An hourly VM costs money while it runs, a prepaid term is charged at once. It takes a few minutes and
+  // answers with an operation to follow, which names the new VM.
+  rpc CreateVirtualMachine(CreateVirtualMachineRequest) returns (CreateVirtualMachineResponse);
+  // Read one VM, with its state, addresses and cost.
+  rpc GetVirtualMachine(GetVirtualMachineRequest) returns (GetVirtualMachineResponse);
+  // List the VMs of a project. Deleted VMs are not in the list, they have one of their own.
+  rpc ListVirtualMachines(ListVirtualMachinesRequest) returns (ListVirtualMachinesResponse);
+  // List the deleted VMs of a project, the last deleted first, with their size, public addresses, disks and what they
+  // cost.
+  rpc ListDeletedVirtualMachines(ListDeletedVirtualMachinesRequest) returns (ListDeletedVirtualMachinesResponse);
+  // Start a VM that is stopped. It answers with an operation to follow. The account needs funds.
+  rpc StartVirtualMachine(StartVirtualMachineRequest) returns (StartVirtualMachineResponse);
+  // Shut a VM down. The data on its disks stays. An hourly VM costs nothing for CPU, memory and GPUs while it is
+  // stopped, but its disks and public IPs still do. It answers with an operation to follow.
+  rpc StopVirtualMachine(StopVirtualMachineRequest) returns (StopVirtualMachineResponse);
+  // Restart the system in a VM.
+  rpc RestartVirtualMachine(RestartVirtualMachineRequest) returns (RestartVirtualMachineResponse);
+
+  // Runs as an operation: it changes the size of the running VM (live_resize.go), or stops, reshapes and starts it,
+  // with retries, so that a failure in the middle does not leave the VM stopped with its old size.
+
+  // Change the vCPUs and the memory of a VM. Most sizes need a restart with a short downtime, and in some datacenters
+  // a VM can also grow while it runs. The resize quote says which it is and what it costs. Disks, networks and IP
+  // addresses stay. It answers with an operation to follow.
+  rpc ResizeVirtualMachine(ResizeVirtualMachineRequest) returns (ResizeVirtualMachineResponse);
+  // Show what a resize would cost and whether the VM has to restart for it. Nothing is changed. During a prepaid term
+  // a VM can only grow, and the difference for the rest of the term is due at once.
+  rpc QuoteVirtualMachineResize(QuoteVirtualMachineResizeRequest) returns (QuoteVirtualMachineResizeResponse);
+  // Turn the automatic renewal of a VM's prepaid term on or off. An hourly VM has no term to renew.
+  rpc SetVMAutorenew(SetVMAutorenewRequest) returns (SetVMAutorenewResponse);
+  // Pay for the next prepaid term of a VM now, at today's price. The new term begins when the current one ends. An
+  // hourly VM has no term to renew.
+  rpc RenewVMNow(RenewVMNowRequest) returns (RenewVMNowResponse);
+
+  // Generic operation controls cannot cancel or retry this operation. Its own workflow takes an interrupted change of
+  // the disk to its end.
+
+  // Rebuild a VM: replace its boot disk with a fresh image. Everything on the old boot disk is lost, and this cannot
+  // be undone. The VM has to be stopped and stays stopped. Its addresses, networks, firewall rules and data disks
+  // stay. While it runs, the new disk counts toward your disk quota. It answers with an operation to follow.
+  rpc ReimageVirtualMachine(ReimageVirtualMachineRequest) returns (ReimageVirtualMachineResponse);
+  // Take the install ISO out of a VM for good. The VM keeps running. Until you eject it, the VM cannot be snapshotted
+  // or cloned. If the system in the VM still uses the disc, the operation fails: unmount it there or stop the VM, then
+  // eject again. It answers with an operation to follow.
+  rpc EjectInstallMedia(EjectInstallMediaRequest) returns (EjectInstallMediaResponse);
+  // Open the serial or graphical console of a VM. The answer holds a path for a WebSocket connection that works once,
+  // within 60 seconds. The VM has to be running or booting.
+  rpc OpenConsole(OpenConsoleRequest) returns (OpenConsoleResponse);
+  // Let an SSH key sign in to a running Linux VM as one of its users, without a restart. Keys that are there stay. The
+  // VM needs the QEMU guest agent, which the images of Metalhost have. On Rocky Linux, AlmaLinux, CentOS and Fedora
+  // set a password instead. The administrators of the organization get a notice. Project keys cannot use this call.
+  rpc AddVirtualMachineSSHKey(AddVirtualMachineSSHKeyRequest) returns (AddVirtualMachineSSHKeyResponse);
+  // Set the password of a user in a running Linux VM, without a restart. The password always works on the console. SSH
+  // takes it only if the SSH server in the VM allows passwords, and that is not changed here. The administrators of
+  // the organization get a notice. Project keys cannot use this call.
+  rpc SetVirtualMachinePassword(SetVirtualMachinePasswordRequest) returns (SetVirtualMachinePasswordResponse);
+  // Take a snapshot of a whole VM: all its disks and its settings. It costs money by the GiB until you delete it, and
+  // it also survives the VM. It is kept in the same datacenter, so keep a copy elsewhere of what you cannot lose. The
+  // VM has to be running or stopped.
+  rpc SnapshotVirtualMachine(SnapshotVirtualMachineRequest) returns (SnapshotVirtualMachineResponse);
+  // Read one VM snapshot. Read it again until its state is `READY`.
+  rpc GetVmSnapshot(GetVmSnapshotRequest) returns (GetVmSnapshotResponse);
+  // List the VM snapshots of a project.
+  rpc ListVmSnapshots(ListVmSnapshotsRequest) returns (ListVmSnapshotsResponse);
+  // Delete a VM snapshot. This cannot be undone. It is refused while a VM is being restored from it.
+  rpc DeleteVmSnapshot(DeleteVmSnapshotRequest) returns (DeleteVmSnapshotResponse);
+  // Delete a VM. This cannot be undone. Its disks stay and still cost money, unless you set deleteAttachedDisks. A VM
+  // in a prepaid term cannot be deleted before the term ends. It answers with an operation to follow.
+  rpc DeleteVirtualMachine(DeleteVirtualMachineRequest) returns (DeleteVirtualMachineResponse);
+
+  // Show the CPU, memory, disk and network use of a VM over a period of time.
+  rpc GetVMMetrics(GetVMMetricsRequest) returns (GetVMMetricsResponse);
+
+  // Show how busy each VM of a project is right now, and for how many days it has been idle.
+  rpc ListVMUtilization(ListVMUtilizationRequest) returns (ListVMUtilizationResponse);
+
+  // Make a new VM from a copy of another VM's boot disk. The clone gets the same size, network, firewall rules and
+  // logins, is billed by the hour, and has a public IPv4 of its own if the original has one. Data disks are not
+  // copied. It takes a few minutes and answers with an operation to follow.
+  rpc CloneVirtualMachine(CloneVirtualMachineRequest) returns (CloneVirtualMachineResponse);
+
+  // Make a new VM from a VM snapshot, with all its disks, in the same project, network and datacenter. The original VM
+  // is not touched, and its IP addresses and prepaid term are not copied. It takes a while and answers with an
+  // operation to follow.
+  rpc CreateVirtualMachineFromBackup(CreateVirtualMachineFromBackupRequest) returns (CreateVirtualMachineFromBackupResponse);
+}
+
+// BillingMode picks how a VM is charged: per-hour (post-paid usage events) or upfront monthly
+// commitment at a discounted rate. Server treats UNSPECIFIED as HOURLY so missing the field
+// on Create gets the default behavior. COMMITTED is never accepted in a request.
+enum BillingMode {
+  BILLING_MODE_UNSPECIFIED = 0;
+  // Per-hour usage events accrue against the wallet's prepay balance each metering tick.
+  BILLING_MODE_HOURLY = 1;
+  // 1 month prepaid.
+  BILLING_MODE_MONTHLY_1 = 2;
+  // 3 months prepaid.
+  BILLING_MODE_MONTHLY_3 = 3;
+  // 6 months prepaid.
+  BILLING_MODE_MONTHLY_6 = 4;
+  // 12 months prepaid.
+  BILLING_MODE_MONTHLY_12 = 5;
+  // A bare-metal server on a contract from an order, billed by its payment schedule. Set by
+  // Metalhost and returned only: a request that takes a billing mode refuses it.
+  BILLING_MODE_COMMITTED = 6;
+}
+
+message VirtualMachine {
+  string name = 1;
+  string project_name = 2;
+  string datacenter_name = 3;
+  reserved 4;
+  reserved "instance_type";
+
+  // The states and how they follow one another are in services/compute/vm_state.go. mapPrintableToState in enrich.go
+  // puts what the cluster says in their place.
+
+  // `PROVISIONING` and `BOOTING` while it is created, `RUNNING`, `STARTING`, `STOPPING`, `STOPPED`,
+  // `STOPPED_FOR_NONPAYMENT` when the account ran out of funds, `FAILED` when it could not be created, `ERROR` when it
+  // has a problem on our side, `ORPHANED` when it cannot be found on our servers, or `DELETING`.
+  string state = 5;
+  int64 create_time_unix = 6;
+  // Your own key and value pairs.
+  map<string, string> labels = 7;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 8;
+  string etag = 9;
+  int64 update_time_unix = 10;
+  // `HOURLY` is paid by the hour. `MONTHLY_1`, `MONTHLY_3`, `MONTHLY_6` and `MONTHLY_12` are terms of that many
+  // months, paid in advance.
+  BillingMode billing_mode = 11;
+  // When the prepaid term ends. The VM then renews if autorenew is on, and is billed by the hour if not. Null for an
+  // hourly VM.
+  int64 commitment_end_at_unix = 12;
+  // Whether the next term is paid automatically when this one ends. It means nothing for an hourly VM.
+  bool autorenew = 13;
+
+  // ────────────── Runtime-derived fields (populated live at Get/List time) ──────────────
+
+  // Get and List read this, the host, the boot disk and the detailed status from the datacenter. They are not stored.
+
+  // The VM's IPv4 address in its network. It stays the same when the VM stops and starts.
+  string private_ipv4 = 14;
+  reserved 15;
+  reserved "external_ip";
+  // Host the VM runs on (e.g. "worker-01"). Useful for capacity reports and migration
+  // affinity hints.
+  string host_node = 16;
+  // Removed pre-launch — boot disks are now first-class Disk resources. Read the bound boot
+  // disk via the boot_disk field below + GetDisk for size + source details.
+  reserved 17, 18;
+  reserved "disk_size_gib", "boot_image_url";
+  // What the VM is doing, in more detail than its state, such as `Provisioning` or `Migrating`. For a VM that failed
+  // it is the reason. It is a text for people, so do not decide by it.
+  string status_detail = 19;
+  // The VM's name, which is also its host name.
+  string hostname = 20;
+  // The network the VM is in. VMs of the same network reach each other.
+  string network_name = 21;
+  // The VM's public IPv4 address. Empty when it has none.
+  string public_ipv4 = 22;
+  // The VM's IPv6 address, which it keeps for its whole life at no extra charge. It is set up in the VM, except in a
+  // system that was installed from an ISO, where you enter it by hand. The VM's internet policy and firewall rules
+  // decide what gets through.
+  string public_ipv6 = 23;
+  // An IPv6 range of 2^64 addresses that all lead to this VM, at no extra charge, such as `2001:db8:1:2::/64`. The
+  // first address is set up in the VM, except in a system that was installed from an ISO. Add any others yourself.
+  // Empty when the datacenter does not offer ranges.
+  string public_ipv6_prefix = 37;
+  // The disk the VM starts from. It is a disk of its own and can outlive the VM.
+  string boot_disk = 24;
+  int32 vcpus = 25;
+  // The VM's memory in GiB.
+  int32 ram_gib = 26;
+  // The type of CPU, such as `cascadelake`.
+  string cpu_class = 27;
+  // The model of the VM's GPUs, such as `rtx4090`. Empty for a VM without a GPU.
+  string gpu_model = 31;
+  int32 gpu_count = 32;
+
+  // ────────────── Live cost fields (computed at Get-time, not persisted) ──────────────
+
+  // What the VM costs per hour while it runs, at today's prices, with its boot disk, a public IPv4 and its snapshots.
+  // Data disks are not in it. During a prepaid term only the snapshots are.
+  string current_cost_per_hour_minor_decimal = 28;
+  // What the VM's hourly usage has cost since the first of this month (UTC). A prepaid term is not in it.
+  string mtd_spend_minor_decimal = 29;
+  // The user to log in as over SSH. Empty when Metalhost does not know it, as with your own cloud-init or a system
+  // that was installed from an ISO.
+  string linux_username = 30;
+  // The security groups the VM is in. Without any, every VM of its VPC can reach it.
+  repeated string security_groups = 33;
+  // False while Metalhost cannot reach the VM's datacenter. The state and the addresses are then the last known ones,
+  // and the VM cannot be started, stopped or changed.
+  bool datacenter_reachable = 34;
+  // Since when the datacenter cannot be reached. Null while it can.
+  int64 datacenter_unreachable_since_unix = 35;
+  // Who created the VM. Null when that is not on record.
+  string created_by = 36;
+  // What the VM costs per hour once its prepaid term is over, at today's prices. Null for an hourly VM.
+  string renewal_cost_per_hour_minor_decimal = 38;
+  // Persisted networking model (output only): LEGACY_DIRECT or PRIVATE_NAT.
+  // PRIVATE_NAT uses private interfaces and separately managed public address mappings.
+  // An empty or unrecognized value means unknown; clients must not infer the model
+  // from address presence or use it to select a mutating network workflow.
+  string network_model = 39;
+  // The ISO the VM was created to install from. Null for every other VM.
+  VMInstallMedia install_media = 40;
+  // True when the VM comes from an image of yours without cloud-init. Metalhost could then not set up users, passwords
+  // or SSH keys, so use the logins that are inside the image.
+  bool no_cloud_init = 41;
+  // `BIOS` or `UEFI`. It never changes.
+  string firmware = 45;
+  // Whether the VM starts signed boot loaders only. This needs UEFI.
+  bool secure_boot = 46;
+  // Whether the VM has a virtual TPM 2.0, which needs UEFI. Its content stays with this VM: snapshots, clones and
+  // images do not hold it, and a VM made from one starts with an empty TPM.
+  bool tpm = 47;
+  // True when the system was installed from an ISO, in this VM or in the one its disk comes from. A copy of such a VM
+  // with UEFI may not find its boot loader by itself. Start it once by hand from the graphical console.
+  bool installed_from_iso = 48;
+  // The users that were set up when the VM was created and can sign in, linux_username first.
+  repeated string login_users = 50;
+  // True when SSH keys cannot be added while the VM runs, as on Rocky Linux, AlmaLinux, CentOS and Fedora. Set a
+  // password instead. It is only known while the VM runs.
+  bool refuses_ssh_keys = 51;
+  // The ready-made image the VM was made from, such as `wordpress`. Empty for every other system. It may not be
+  // offered any more.
+  string ready_image = 52;
+  // How somebody can sign in to the VM, as far as Metalhost set it up.
+  VMLogins logins = 53;
+}
+
+// How somebody can sign in to a VM, as far as Metalhost knows. It never holds a key or a password. What was changed
+// inside the VM is not known.
+message VMLogins {
+  // True when the other fields are all there is, so that nobody can sign in if none of them is set. It is only ever
+  // true for a VM from one of Metalhost's own images without cloud-init of your own.
+  bool complete = 1;
+  // Whether the VM's login user got an SSH key when the VM was created.
+  bool ssh_key = 2;
+  // Whether the VM's login user got a password when the VM was created. SSH takes it too.
+  bool password = 3;
+  // The user that last got an SSH key while the VM ran. Empty after a rebuild, which removes the key.
+  string ssh_key_added_user = 4;
+  // The user whose password was last set while the VM ran. It works on the console, and over SSH only when the SSH
+  // server in the VM takes passwords. Empty after a rebuild, which removes it.
+  string password_set_user = 5;
+  // True for a clone, where the logins of the original work too. The other fields then say what was added since.
+  bool copied = 6;
+}
+
+// The install ISO in the CD-ROM drive of a VM.
+message VMInstallMedia {
+  // The key of the ISO in your library. The VM has a copy of its own, so deleting the ISO does not change it.
+  string object_key = 1;
+  string filename = 2;
+  // The size of the ISO in bytes. 0 until the VM's copy is made.
+  int64 size_bytes = 3;
+  // `PREPARING` while the copy is made, `INSERTED` while it is in the drive, `EJECTING` while it is taken out or when
+  // that failed and can be repeated, `EJECTED` when the drive is empty, `FAILED` when the copy could not be made.
+  string state = 4;
+}
+
+// ───────────────────────────── Declarative VM manifest ─────────────────────────────
+
+// The manifest is the whole body of a create. apiVersion and kind are for a YAML form of it and are checked when they
+// are set.
+
+// A new VM.
+message VirtualMachineManifest {
+  string api_version = 1; // "compute.metalhost.io/v1" (optional; validated when set)
+  string kind = 2;        // "VirtualMachine" (optional; validated when set)
+  VirtualMachineMetadata metadata = 3;
+  VirtualMachineSpec spec = 4;
+}
+
+message VirtualMachineMetadata {
+  // The VM's name, which also becomes its host name. Lowercase letters, digits and hyphens, at most 63 characters,
+  // beginning and ending with a letter or digit. Left out, the VM is named after its ID.
+  string name = 1;
+  // Leave it out. The path says it.
+  string project = 2;
+  // Your own key and value pairs.
+  map<string, string> labels = 3;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 4;
+}
+
+message VirtualMachineSpec {
+  // Where the VM is made. Required.
+  string region = 1;
+  // Configurator shape. Required.
+  VMComputeSpec compute = 2;
+  // Boot source. Required (one of image / image_url / disk_name / install_iso).
+  VMBootSpec boot = 3;
+  // Network attachment + public IP choice.
+  VMNetworkSpec network = 4;
+  // The users to set up for logging in. Left out, and without cloudInit, nobody can log in to an image from the
+  // catalog.
+  repeated UserSpec users = 5;
+  // Your own cloud-init user data, used as it is. Its settings win over those of users, which are added to it. A MIME
+  // multipart document cannot be combined with users.
+  string cloud_init = 6;
+  // Billing term. Defaults to HOURLY.
+  VMBillingSpec billing = 7;
+  // Set it to true to install the monitoring agent when the VM first starts. It works with the Ubuntu, Debian and
+  // ready-made images of the catalog, in datacenters that offer it. The default is false.
+  bool install_guest_collector = 8;
+}
+
+message VMComputeSpec {
+  // The type of CPU, such as `cascadelake`. It has to be on sale and free in the datacenter. Required.
+  string cpu_class = 1;
+  // How many vCPUs. Required. A VM with a GPU needs at least 4.
+  int32 vcpus = 2;
+  // The memory in GiB: 1 to 4 for each vCPU, or up to 16 for each vCPU and at least 8 in all for a VM with a GPU.
+  // Required.
+  int32 ram_gib = 3;
+  // The GPUs of the VM. Leave it out for a VM without any.
+  GPUSpec gpu = 4;
+}
+
+// The GPUs of a VM. The VM gets whole cards.
+message GPUSpec {
+  // The model, such as `rtx4090`. The datacenter has to offer it.
+  string model = 1;
+  // How many cards, at least 1.
+  int32 count = 2;
+}
+
+message VMBootSpec {
+  // The system to install: the ID of an image from the catalog or of a ready-made image of the datacenter, such as
+  // `ubuntu-24-04`, or an image of your own. Send exactly one of image, image_url, disk_name and install_iso.
+  string image = 1;
+  // A public HTTP or HTTPS address of a disk image to start from, for a system that is not in the catalog. Your
+  // organization needs a verified card for this.
+  string image_url = 2;
+  // The size of the new boot disk in GiB, from 1 to 1024. Required, unless you use an existing disk with disk_name.
+  int32 disk_gib = 3;
+  // An existing disk to start from. It has to be `AVAILABLE` and in the same project and datacenter. A disk that was
+  // used before keeps its users and passwords, and what you send as users is added to them.
+  string disk_name = 4;
+  // Install the system from an ISO of your library: the ISO's objectKey. The VM gets an empty boot disk and the ISO in
+  // its CD-ROM drive, and you install the system from the console. Not every datacenter offers it. What you send as
+  // users and cloudInit only works if the installed system runs cloud-init.
+  string install_iso = 5;
+  // `UEFI`, or `BIOS` for an older system that cannot start with UEFI. Leave it out and Metalhost picks what fits:
+  // UEFI for an image that is known to start with it if the datacenter offers it, and for an ISO that needs it. An
+  // existing disk gets what its last VM had. Everything else gets BIOS. A VM with a GPU cannot have UEFI yet.
+  string firmware = 7;
+  // Start signed boot loaders only. It needs UEFI and a datacenter that offers it. Kernel modules that you build
+  // yourself have to be signed too. The default is false.
+  bool secure_boot = 8;
+  // Give the VM a virtual TPM 2.0. It needs UEFI and a datacenter that offers it. If you lock a disk with it, keep a
+  // recovery key outside the VM. The default is false.
+  bool tpm = 9;
+}
+
+message VMNetworkSpec {
+  // The network to put the VM in, in the same project and datacenter. Left out, it goes into the project's default
+  // network, which is made if there is none yet.
+  string network = 1;
+  // Give the VM a new public IPv4 address, which costs extra. The VM has an IPv6 address in any case. The default is
+  // false.
+  bool public_ipv4 = 2;
+  // The security groups to put the VM in. Without any, every VM of its VPC can reach it.
+  repeated string security_groups = 3;
+  // Let nothing in from the internet: no public IPv4, no SSH rule and no IPv6 internet access. The VM can still reach
+  // the internet over IPv4, and its internet policy can be changed later. The default is false.
+  bool private_only = 4;
+  // Use a public IPv4 that you reserved, instead of a new one. It must not be attached to anything and has to be in
+  // the same project and datacenter. It needs expected_public_ip_generation and the header Idempotency-Key, and cannot
+  // be combined with public_ipv4 or private_only.
+  string public_ip_name = 5;
+  // The version of the reserved public IP. Required with public_ip_name.
+  int64 expected_public_ip_generation = 6;
+  // Add a firewall rule that lets SSH (TCP port 22) in from anywhere. You can delete the rule later. The default is
+  // true, and with private_only there is no such rule.
+  optional bool allow_ssh = 7;
+  // Add a firewall rule that lets these TCP ports in from anywhere, at most 16. You can delete the rule later. It
+  // cannot be combined with private_only.
+  repeated uint32 allow_tcp_ports = 8;
+}
+
+// A user to set up in a new VM. It needs an SSH key or a password. Without either, the user is not made.
+message UserSpec {
+  // The login name, but not `root`: lowercase letters, digits, hyphens and underscores, at most 32 characters,
+  // beginning with a letter or an underscore. Required.
+  string name = 1;
+  // A password of 6 to 128 letters, digits and signs from an English keyboard. Metalhost only keeps a hash of it. When
+  // any user has a password, SSH takes passwords, otherwise only keys.
+  string password = 2;
+  // Let the user run sudo without a password. When false, a user with a password can use sudo with it, and a user with
+  // only keys cannot use sudo.
+  bool sudo = 3;
+  // SSH keys of the project that may log in as this user.
+  repeated string ssh_keys = 4;
+  // Public SSH keys that may log in as this user, one on each line. They are not saved in the project.
+  string ssh_pubkey = 5;
+}
+
+message VMBillingSpec {
+  // `HOURLY` is the default. `MONTHLY_1`, `MONTHLY_3`, `MONTHLY_6` and `MONTHLY_12` pay for that many months at once,
+  // and longer terms cost less per month. A prepaid VM cannot be deleted or made smaller before its term ends, and
+  // ordering one needs the header Idempotency-Key. `COMMITTED` is refused.
+  BillingMode mode = 1;
+  // Pay for the next term automatically when a prepaid term ends. When false, the VM is then billed by the hour. The
+  // default is false.
+  bool autorenew = 2;
+}
+
+// CreateVirtualMachineRequest wraps the declarative manifest — the manifest IS the request body.
+// Internal control fields (clone source) never appear here: CloneVirtualMachine builds the create
+// input in-process rather than through this message.
+message CreateVirtualMachineRequest {
+  VirtualMachineManifest manifest = 1;
+}
+
+// BootDiskSpec is the inline disk spec carried by CreateVirtualMachineRequest.boot_disk.
+// from_image_url is required — empty source is rejected (every boot disk needs an OS
+// image). The resulting Disk is owned by the same project as the VM and persists past
+// DeleteVirtualMachine.
+message BootDiskSpec {
+  string display_name = 1;
+  // 1..1024 GiB.
+  int32 size_gib = 2;
+  // Storage tier (`nvme`). Defaults to nvme.
+  string storage_class = 3;
+  // Streamable raw disk image URL. Required UNLESS clone_source_disk is set (clone path
+  // supplies the data by snapshotting an existing disk instead).
+  string from_image_url = 4;
+  reserved 5, 6;
+  reserved "from_image_name", "from_snapshot";
+  map<string, string> labels = 7;
+  map<string, string> annotations = 8;
+  // Clone path: when set, this boot disk is created by copying the named source Disk rather
+  // than importing from from_image_url. Set by CloneVirtualMachine; customers don't set this
+  // directly. size_gib is derived from the source.
+  string clone_source_disk = 9;
+}
+
+message CreateVirtualMachineResponse {
+  // The operation that makes the VM.
+  metalhost.ops.v1.Operation operation = 1;
+  // Null, because the VM does not exist yet. The operation names it.
+  VirtualMachine virtual_machine = 2;
+}
+
+message GetVirtualMachineRequest {
+  string name = 1;
+}
+
+message GetVirtualMachineResponse {
+  VirtualMachine virtual_machine = 1;
+}
+
+message ListVirtualMachinesRequest {
+  string project_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListVirtualMachinesResponse {
+  repeated VirtualMachine virtual_machines = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message ListDeletedVirtualMachinesRequest {
+  string project_name = 1;
+  // How many to return, up to 100. The default is 25.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListDeletedVirtualMachinesResponse {
+  repeated DeletedVirtualMachine virtual_machines = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// What is still known about a VM that was deleted.
+message DeletedVirtualMachine {
+  string name = 1;
+  string hostname = 2;
+  string datacenter_name = 3;
+  int32 vcpus = 4;
+  // The VM's memory in GiB.
+  int32 ram_gib = 5;
+  string cpu_class = 6;
+  // The model of the VM's GPUs. Empty for a VM without a GPU.
+  string gpu_model = 7;
+  int32 gpu_count = 8;
+  int64 create_time_unix = 9;
+  int64 delete_time_unix = 10;
+  // The public addresses the VM had. Another customer may have one of them now.
+  repeated DeletedVmAddress addresses = 11;
+  // The disks that were attached when the VM was deleted.
+  repeated DeletedVmDisk disks = 12;
+  // What the VM cost since spend_from_unix, before tax: its hourly usage and its prepaid terms. Disks, public IPs and
+  // snapshots are only in it as far as a prepaid term covered them. Null when the VM was deleted before the oldest
+  // records we still have.
+  string spend_minor_decimal = 13;
+  // Always `USD`.
+  string currency = 14;
+  // The day the spend counts from: when the VM was created, or later when older records are gone. Null when there is
+  // no spend.
+  int64 spend_from_unix = 15;
+  // True while some of the VM's usage is not billed yet, for about a day after it was deleted. The spend can still
+  // change until then.
+  bool spend_pending = 16;
+}
+
+message DeletedVmAddress {
+  // An IPv4 address, an IPv6 address or an IPv6 range such as `2001:db8:1::/64`.
+  string address = 1;
+  // Since when the VM had it. Null when that is not on record.
+  int64 from_unix = 2;
+  // Until when the VM had it. Null when that is not on record.
+  int64 to_unix = 3;
+}
+
+message DeletedVmDisk {
+  string name = 1;
+  string display_name = 2;
+  // The disk's size in GiB.
+  int32 size_gib = 3;
+  // True for the disk the VM started from.
+  bool boot = 4;
+  // False while the disk still exists and can be used.
+  bool deleted = 5;
+}
+
+message DeleteVirtualMachineRequest {
+  // Resource name, e.g. `virtual-machines/{id}`.
+  string name = 1;
+  // Leave it out to delete the VM whatever its version.
+  string etag = 2;
+  // Also delete all disks that are attached to the VM, with everything on them. This cannot be undone. The default is
+  // false: the disks stay, still cost money, and can be used by another VM.
+  bool delete_attached_disks = 3;
+}
+
+message DeleteVirtualMachineResponse {
+  // The operation that deletes the VM.
+  metalhost.ops.v1.Operation operation = 1;
+}
+
+message StartVirtualMachineRequest {
+  string name = 1;
+}
+
+message StartVirtualMachineResponse {
+  // Null. Read the VM when the operation has ended.
+  VirtualMachine virtual_machine = 1;
+  // The operation that starts the VM.
+  metalhost.ops.v1.Operation operation = 2;
+}
+
+message StopVirtualMachineRequest {
+  string name = 1;
+  // Also give back all public IPv4 addresses of the VM once it has stopped, reserved ones too. You may not get the
+  // same addresses again: the next start gives the VM new ones, if your quota and the datacenter have room. It needs
+  // expected_public_ipv4_etag and the header Idempotency-Key. The default is false, and the addresses stay and still
+  // cost money.
+  bool release_public_ipv4 = 2;
+  // The ipv4Etag from the VM's public access, which shows that you know which addresses you give back. Required with
+  // release_public_ipv4, and only allowed with it.
+  string expected_public_ipv4_etag = 3;
+}
+
+message StopVirtualMachineResponse {
+  // Null. Read the VM when the operation has ended.
+  VirtualMachine virtual_machine = 1;
+  // The operation that stops the VM.
+  metalhost.ops.v1.Operation operation = 2;
+}
+
+message RestartVirtualMachineRequest {
+  string name = 1;
+}
+
+message RestartVirtualMachineResponse {
+  VirtualMachine virtual_machine = 1;
+}
+
+message ResizeVirtualMachineRequest {
+  string name = 1;
+  reserved 2;
+  reserved "instance_type";
+  // The new number of vCPUs. Required, also when only the memory changes.
+  int32 vcpus = 3;
+  // The new memory in GiB, with the same limits as for a new VM: 1 to 4 for each vCPU, or up to 16 with a GPU.
+  // Required, also when only the vCPUs change.
+  int32 ram_gib = 4;
+  // The CPU class that the VM has. Required. A resize cannot change it. For another class, take a snapshot of the VM
+  // and restore it with that class.
+  string cpu_class = 5;
+  // Never restart the VM for this resize. A size that needs a restart is then refused with the reason. If the resize
+  // does not succeed, the VM keeps its size and price for now, but can still get the new ones at a later restart, and
+  // the operation's error says so. When false, the VM grows while it runs if it can, and restarts if not.
+  bool live_only = 6;
+  // The most you agree to pay now, with tax and after promotions. Send the dueNow of the quote. If the charge would be
+  // higher, nothing is charged or changed. Left out, any amount is charged.
+  optional int64 max_due_now_minor = 7;
+}
+
+message QuoteVirtualMachineResizeRequest {
+  string name = 1;
+  // The new number of vCPUs. Send it with ram_gib, or send sizes.
+  int32 vcpus = 2;
+  // The new memory in GiB. The CPU class stays the same.
+  int32 ram_gib = 3;
+  // Up to 16 sizes to compare at once, instead of vcpus and ram_gib. The answers do not say what is due now. Ask for a
+  // single size to learn that.
+  repeated VirtualMachineSize sizes = 4;
+  // Answer at once, without asking the datacenter whether the VM has to restart. restartUnknown may then be true. The
+  // default is false.
+  bool skip_datacenter = 5;
+}
+
+message VirtualMachineSize {
+  // How many vCPUs.
+  int32 vcpus = 1;
+  // The memory in GiB.
+  int32 ram_gib = 2;
+}
+
+message QuoteVirtualMachineResizeResponse {
+  // True when the VM is in a prepaid term. It can then only grow.
+  bool reserved = 1;
+  // What is charged at once when you resize. Always 0.00 for an hourly VM.
+  int64 due_now_minor = 2;
+  // Always `USD`.
+  string currency = 3;
+  // When the prepaid term ends, up to which the difference is charged. Null for an hourly VM.
+  int64 term_end_unix = 4;
+  // True when the VM is running and gets the new size without a restart. False when it has to restart, and for a
+  // stopped VM, which stays stopped.
+  bool without_restart = 5;
+  // Why the VM has to restart, as a sentence. Empty when there is nothing special to say, as in a datacenter where
+  // every resize needs a restart.
+  string restart_reason = 6;
+  // What to know about the system in the VM before it grows without a restart, as a sentence. Empty when there is
+  // nothing to do.
+  string guest_note = 7;
+  // How much more the VM will cost a month, before tax. It is negative when it gets cheaper. For an hourly VM it is
+  // for a full month of running, for a prepaid one it counts from the next term.
+  int64 monthly_change_minor = 8;
+  // The answers for the sizes you sent, in the same order. Of the other fields only reserved, currency and
+  // term_end_unix are then set.
+  repeated VirtualMachineResizeQuote sizes = 9;
+  // True when the VM may have to restart, because its datacenter was not asked or did not answer within 3 seconds.
+  bool restart_unknown = 10;
+}
+
+// What a resize to one of several sizes does.
+message VirtualMachineResizeQuote {
+  int32 vcpus = 1;
+  // The memory in GiB.
+  int32 ram_gib = 2;
+  // Why the VM cannot have this size, as a sentence. The fields below are then not set.
+  string refusal = 3;
+  // How much more the VM will cost a month, before tax. It is negative when it gets cheaper.
+  int64 monthly_change_minor = 4;
+  // True when the VM is running and gets this size without a restart.
+  bool without_restart = 5;
+  // Why the VM has to restart, as a sentence. Empty when there is nothing special to say.
+  string restart_reason = 6;
+  // What to know about the system in the VM before it grows without a restart, as a sentence. Empty when there is
+  // nothing to do.
+  string guest_note = 7;
+  // True when the VM may have to restart, because its datacenter was not asked or did not answer.
+  bool restart_unknown = 8;
+}
+
+message ResizeVirtualMachineResponse {
+  // The VM, when it already has this size and there is nothing to do. Null otherwise.
+  VirtualMachine virtual_machine = 1;
+  // The operation that resizes the VM. Read the VM when it has ended. Null when there is nothing to do.
+  metalhost.ops.v1.Operation operation = 2;
+}
+
+message SetVMAutorenewRequest {
+  string name = 1;
+  // True to pay for the next term automatically when this one ends. False to let the VM go on by the hour then.
+  bool autorenew = 2;
+}
+
+message SetVMAutorenewResponse {
+  VirtualMachine virtual_machine = 1;
+}
+
+message RenewVMNowRequest {
+  string name = 1;
+}
+
+message RenewVMNowResponse {
+  VirtualMachine virtual_machine = 1;
+  // The ID of the new term.
+  string new_term_id = 2;
+  // The ID of the charge in your wallet.
+  string journal_entry_id = 3;
+  // What was charged.
+  int64 charged_amount_minor = 4;
+}
+
+message ReimageVirtualMachineRequest {
+  string name = 1;
+  reserved 2;
+  reserved "image_name";
+  // A public HTTP or HTTPS address of a disk image to rebuild from. Your organization needs a verified card for this.
+  // Leave this and boot_image out to use the image the VM was made from.
+  string boot_image_url = 3;
+
+  // Required. Shows that you know that the data on the boot disk will be lost: the text
+  // `REIMAGE/virtual-machines/{id}` with the ID of the VM.
+  string confirmation_token = 4;
+  // The image to rebuild from: the ID of an image from the catalog, such as `ubuntu-24-04`, or an image of your own.
+  // It cannot be combined with boot_image_url.
+  //
+  // An image that was saved from a disk brings its own users and passwords. They only stay as they are when it was
+  // saved from this same VM. Otherwise a user that this VM also has loses the password from the image and logs in with
+  // the SSH keys of this VM.
+  string boot_image = 5;
+}
+
+message ReimageVirtualMachineResponse {
+  // The VM as it is before the rebuild.
+  VirtualMachine virtual_machine = 1;
+  // The operation that rebuilds the VM. Start the VM when it has ended.
+  metalhost.ops.v1.Operation operation = 2;
+}
+
+message EjectInstallMediaRequest {
+  string name = 1;
+}
+
+message EjectInstallMediaResponse {
+  // The operation that ejects the ISO.
+  metalhost.ops.v1.Operation operation = 1;
+}
+
+// ConsoleType picks which console the proxy bridges to.
+enum ConsoleType {
+  CONSOLE_TYPE_UNSPECIFIED = 0;
+  // Serial console — line-buffered text, attaches to the VM's first virtio-serial port. Best
+  // for headless debugging when the VM has emergency shell on tty.
+  CONSOLE_TYPE_SERIAL = 1;
+  // VNC framebuffer — full graphical console. Client must speak the VNC protocol over the
+  // returned WebSocket (e.g. noVNC).
+  CONSOLE_TYPE_VNC = 2;
+}
+
+message AddVirtualMachineSSHKeyRequest {
+  string name = 1;
+  // A user that exists in the VM, `root` too. Required.
+  string username = 2;
+  // An SSH key of the VM's project. Send this or public_key.
+  string ssh_key_name = 3;
+  // The fingerprint of the key you chose. If another key has its ID by now, the call is refused. Leave it out to skip
+  // this check.
+  string ssh_key_fingerprint = 4;
+  // A public SSH key on one line, as in your `.pub` file. It is not saved in the project.
+  string public_key = 5;
+}
+
+message AddVirtualMachineSSHKeyResponse {}
+
+message SetVirtualMachinePasswordRequest {
+  string name = 1;
+  // A user that exists in the VM, `root` too. Required.
+  string username = 2;
+  // The new password: 12 to 128 letters, digits and signs from an English keyboard. Metalhost does not store it.
+  // Required.
+  string password = 3 [debug_redact = true];
+}
+
+message SetVirtualMachinePasswordResponse {}
+
+message OpenConsoleRequest {
+  string name = 1;
+  // `SERIAL` for a text console, which is the default, or `VNC` for the screen of the VM.
+  ConsoleType type = 2;
+}
+
+message OpenConsoleResponse {
+  // Open this path on the API's address with a WebSocket, with the same sign-in as this call. It carries the console's
+  // bytes in both directions.
+  string websocket_path = 1;
+  // The last part of websocket_path. It works once, only for you.
+  string token = 2;
+  // Until when the connection has to be opened, 60 seconds from now.
+  int64 expires_at_unix = 3;
+}
+
+// A copy of a whole VM, its settings and all its disks, at one moment. It stays when the VM is deleted.
+message VmSnapshot {
+  string name = 1;
+  string display_name = 2;
+  string project_name = 3;
+  string datacenter_name = 4;
+  // The VM it was taken of, which may be deleted by now.
+  string source_vm = 5;
+  // The size of all its disks in GiB, which is what is billed.
+  int32 size_gib = 6;
+  // `CREATING`, `READY` when a VM can be made from it, or `ERROR` when it failed.
+  string state = 7;
+  int64 create_time_unix = 8;
+  int64 update_time_unix = 9;
+  // Your own key and value pairs.
+  map<string, string> labels = 10;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 11;
+
+  // ────────────── Live cost fields (computed at Get/List-time, not persisted) ──
+
+  // What the snapshot costs per hour at today's price.
+  string current_cost_per_hour_minor_decimal = 12;
+  // What the snapshot costs in a month of 730 hours at today's price.
+  string monthly_cost_minor_decimal = 13;
+  // `OFFLINE` when the VM was stopped, `QUIESCED` when the running system wrote its data to disk first, or
+  // `CRASH_CONSISTENT` when the copy is like a disk after a power cut. Empty until it is ready.
+  string consistency = 14;
+  // The disks in the snapshot.
+  repeated BackupVolume volumes = 15;
+  // The schedule that took it. Empty when somebody took it by hand.
+  string created_by_schedule = 16;
+  // Why it failed. Empty otherwise.
+  string error_message = 17;
+  // The model of the GPUs the VM had. Empty when it had none.
+  string gpu_model = 18;
+  int32 gpu_count = 19;
+  string network_name = 20;
+  // Whether the VM was kept off the internet. A VM made from the snapshot is too.
+  bool private_only = 21;
+}
+
+// A disk in a VM snapshot.
+message BackupVolume {
+  string source_disk = 1;
+  // `BOOT` for the disk the VM starts from, `DATA` for the others.
+  string role = 2;
+  // The disk's size in GiB.
+  int32 size_gib = 3;
+  string display_name = 4;
+}
+
+message SnapshotVirtualMachineRequest {
+  // VM to snapshot (`virtual-machines/{id}`). Can be RUNNING or STOPPED — both are supported
+  // (running snapshots are crash-consistent).
+  string vm_name = 1;
+  // The name you see in lists.
+  string display_name = 2;
+  // Your own key and value pairs.
+  map<string, string> labels = 3;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 4;
+}
+
+message SnapshotVirtualMachineResponse {
+  VmSnapshot snapshot = 1;
+}
+
+message GetVmSnapshotRequest {
+  string name = 1;
+}
+
+message GetVmSnapshotResponse {
+  VmSnapshot snapshot = 1;
+}
+
+message ListVmSnapshotsRequest {
+  string project_name = 1;
+  // Only the snapshots of this VM. Leave it out for all.
+  string source_vm = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListVmSnapshotsResponse {
+  repeated VmSnapshot vm_snapshots = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message DeleteVmSnapshotRequest {
+  string name = 1;
+}
+
+message DeleteVmSnapshotResponse {}
+
+message ListVMUtilizationRequest {
+  string project_name = 1;
+}
+
+message VMUtilization {
+  string virtual_machine_name = 1;
+  // How much of all its vCPUs the VM uses, from 0 to 100.
+  double cpu_pct = 2;
+  // How much of its memory the VM uses, from 0 to 100.
+  double mem_pct = 3;
+  // How busy its GPUs are on average, from 0 to 100. 0 for a VM without a GPU or without a measurement.
+  double gpu_pct = 4;
+  // For how many days in a row the CPU, and the GPU if it has one, was below 10 percent on average. It counts up to 7.
+  // 0 for a VM that is in use or not running.
+  int32 idle_days = 5;
+}
+
+message ListVMUtilizationResponse {
+  repeated VMUtilization vms = 1;
+  // False when nothing could be measured right now. The numbers are then 0 and mean nothing.
+  bool available = 2;
+  // When this was measured.
+  int64 polled_at_unix = 3;
+}
+
+message GetVMMetricsRequest {
+  string name = 1;
+  // The start of the period. Required.
+  int64 start_time_unix = 2;
+  // The end of the period. Required, and after start_time_unix.
+  int64 end_time_unix = 3;
+  // The seconds between two samples, up to 3600. The default is 60.
+  int32 step_seconds = 4;
+}
+
+message MetricSample {
+  // When it was measured.
+  int64 timestamp_unix = 1;
+  double value = 2;
+}
+
+message MetricSeries {
+  // `cpu_utilization_pct` (100 for each fully used vCPU, so 400 for a busy VM with 4), `memory_used_bytes`, or the
+  // bytes per second `disk_read_bps`, `disk_write_bps`, `net_rx_bps` and `net_tx_bps`.
+  string metric = 1;
+  // The samples in order of time. Empty when nothing was measured.
+  repeated MetricSample samples = 2;
+}
+
+message GetVMMetricsResponse {
+  repeated MetricSeries series = 1;
+}
+
+message CloneVirtualMachineRequest {
+  // Source VM resource name to clone from.
+  string source_vm_name = 1;
+  // The name of the new VM. Required. It also becomes its host name, so it is changed to lowercase letters, digits and
+  // hyphens.
+  string target_display_name = 2;
+  reserved 3;
+  reserved "instance_type";
+  // Your own key and value pairs for the new VM. Those of the original are not copied.
+  map<string, string> labels = 4;
+  // Your own notes for the new VM as key and value pairs. Those of the original are not copied.
+  map<string, string> annotations = 5;
+}
+
+message CloneVirtualMachineResponse {
+  // Null, because the VM does not exist yet. The operation names it.
+  VirtualMachine virtual_machine = 1;
+  // Always null.
+  string vm_snapshot_name = 2;
+  // The operation that makes the new VM.
+  metalhost.ops.v1.Operation operation = 3;
+}
+
+message CreateVirtualMachineFromBackupRequest {
+  // VmSnapshot to materialize from (`projects/{p}/vm-snapshots/{id}`). Must be READY.
+  string vm_snapshot_name = 1;
+  // The name of the new VM. Required. It also becomes its host name, unless you send hostname, so it is changed to
+  // lowercase letters, digits and hyphens.
+  string target_display_name = 2;
+  // The host name of the new VM, if it should not come from the name: lowercase letters, digits and hyphens, at most
+  // 63 characters.
+  string hostname = 3;
+  reserved 4;
+  reserved "instance_type";
+  // How many vCPUs. Left out, as many as the original VM had.
+  int32 vcpus = 5;
+  // The memory in GiB, with the same limits as for a new VM. Left out, as much as the original VM had.
+  int32 ram_gib = 6;
+  // The type of CPU, which can be another one than the original VM had. Left out, the same.
+  string cpu_class = 7;
+  // `HOURLY` is the default. `MONTHLY_1`, `MONTHLY_3`, `MONTHLY_6` and `MONTHLY_12` pay for that many months at once,
+  // and need the header Idempotency-Key. `COMMITTED` is refused.
+  BillingMode billing_mode = 8;
+  // Pay for the next term automatically when a prepaid term ends. The default is false.
+  bool autorenew = 9;
+  // Give the new VM a public IPv4 address, which costs extra, and a firewall rule that lets SSH in from anywhere.
+  // Without it the new VM has no firewall rule, so nothing gets in from the internet. The rules of the original are
+  // not copied. It does nothing when the original VM was private only. The default is false.
+  bool assign_public_ipv4 = 10;
+  // SSH keys of the project to add for the login user of the original VM, who also gets sudo without a password. The
+  // logins in the snapshot stay in any case. It is refused when Metalhost does not know the login user, as with a
+  // system that was installed from an ISO.
+  repeated string ssh_key_names = 11;
+  // Your own cloud-init user data for the new VM. What it says about users and SSH is applied. A MIME multipart
+  // document cannot be combined with ssh_key_names.
+  string user_data = 12;
+  reserved 13;
+  reserved "user_data_snippet_names";
+  // Your own key and value pairs for the new VM. Those of the original are not copied.
+  map<string, string> labels = 14;
+  // Your own notes for the new VM as key and value pairs. Those of the original are not copied.
+  map<string, string> annotations = 15;
+}
+
+message CreateVirtualMachineFromBackupResponse {
+  // Null, because the VM does not exist yet. The operation names it.
+  VirtualMachine virtual_machine = 1;
+  // Always null.
+  string disk_snapshot_name = 2;
+  // The operation that makes the new VM.
+  metalhost.ops.v1.Operation operation = 3;
+}

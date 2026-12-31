@@ -1,0 +1,504 @@
+syntax = "proto3";
+
+package metalhost.monitoring.v1;
+
+// Saving a rule does not mean that the engine has it yet: sync_status tells. Requests carry a request_id, which the
+// REST layer fills in from Idempotency-Key.
+
+// Alert rules, where alerts are sent, and the incidents that they open.
+service AlertService {
+  // List the alert rules of a project, and how many it can have.
+  rpc ListAlertRules(ListAlertRulesRequest) returns (ListAlertRulesResponse);
+  // Create an alert rule, or replace one that exists. A rule watches one metric of your VMs or load balancers and
+  // opens an incident when it stays past the limit. A changed rule closes its open incidents and starts over.
+  rpc SaveAlertRule(SaveAlertRuleRequest) returns (SaveAlertRuleResponse);
+  // Delete an alert rule. Its open incidents are closed. This cannot be undone.
+  rpc DeleteAlertRule(DeleteAlertRuleRequest) returns (DeleteAlertRuleResponse);
+  // Try out an alert rule without saving it. The answer shows which VMs or load balancers it matches and which of them
+  // would meet the condition now. Nothing is sent.
+  rpc PreviewAlertRule(PreviewAlertRuleRequest) returns (PreviewAlertRuleResponse);
+  // List where the alerts of a project can be sent.
+  rpc ListAlertDestinations(ListAlertDestinationsRequest) returns (ListAlertDestinationsResponse);
+  // Create a place to send alerts to, or change one that exists. An email address has to be verified before a rule can
+  // use it. Only the name and enabled can be changed later. For a new recipient or URL, create a new destination.
+  rpc SaveAlertDestination(SaveAlertDestinationRequest) returns (SaveAlertDestinationResponse);
+  // Delete an alert destination. Nothing is sent to it any more. This cannot be undone.
+  rpc DeleteAlertDestination(DeleteAlertDestinationRequest) returns (DeleteAlertDestinationResponse);
+  // Send a code to an email destination to verify it. The code is valid for 30 minutes and replaces the one before. A
+  // recipient gets up to 5 codes an hour. It needs a signed-in user, not a service account.
+  rpc RequestDestinationVerification(RequestDestinationVerificationRequest) returns (RequestDestinationVerificationResponse);
+  // Verify an email destination with the code from the email. Only the recipient can do this, signed in as a user.
+  // After 5 wrong tries, a new code is needed.
+  rpc VerifyAlertDestination(VerifyAlertDestinationRequest) returns (VerifyAlertDestinationResponse);
+  // List the incidents of a project, the newest first. Closed ones are kept for 90 days.
+  rpc ListIncidents(ListIncidentsRequest) returns (ListIncidentsResponse);
+  // Count the open incidents of a project, and read the five newest.
+  rpc GetIncidentSummary(GetIncidentSummaryRequest) returns (GetIncidentSummaryResponse);
+  // Read one incident, with what happened to it and what was sent about it.
+  rpc GetIncident(GetIncidentRequest) returns (GetIncidentResponse);
+  // Acknowledge an open incident, or snooze it. Neither closes it: it closes when the measurements are fine again. It
+  // needs a signed-in user, not a service account.
+  rpc UpdateIncident(UpdateIncidentRequest) returns (UpdateIncidentResponse);
+  // List the VMs or load balancers that an alert rule checks, and how each of them is doing.
+  rpc ListAlertInstances(ListAlertInstancesRequest) returns (ListAlertInstancesResponse);
+  // Find the members of a project that can get alerts by email, or its webhooks that can. It needs the editor role in
+  // the project and a signed-in user, not a service account.
+  rpc ListAlertDestinationCandidates(ListAlertDestinationCandidatesRequest) returns (ListAlertDestinationCandidatesResponse);
+  // Send a test message to an alert destination. It really goes out. Read the test afterwards to see whether it was
+  // sent. A project can send 20 tests an hour. It needs a signed-in user, not a service account.
+  rpc TestAlertDestination(TestAlertDestinationRequest) returns (TestAlertDestinationResponse);
+  // Read how a test message is doing.
+  rpc GetDestinationTest(GetDestinationTestRequest) returns (GetDestinationTestResponse);
+}
+
+// What an alert rule watches and whom it tells.
+message AlertRuleSpec {
+  // Required. The name of the rule, up to 120 characters on one line. It is in the alerts.
+  string display_name = 1;
+  // Required. What to watch. For VMs: `cpu_utilization_pct`, `memory_used_pct`, `filesystem_used_pct`,
+  // `vm_unexpectedly_stopped` or `telemetry_unavailable`. For VMs with enhanced monitoring also
+  // `guest_inode_used_pct`, `guest_swap_used_pct`, `guest_pressure_pct`, `guest_service_failed`,
+  // `guest_gpu_utilization_pct`, `guest_gpu_memory_used_pct`, `guest_gpu_temperature_celsius`, `guest_gpu_power_watts`
+  // or `guest_gpu_throttled`. For load balancers: `load_balancer_no_healthy_backend`,
+  // `load_balancer_healthy_backends_pct` or `load_balancer_health_unknown`.
+  string metric_id = 2;
+  // Required. `GREATER_THAN` or `LESS_THAN`. A metric that is only about yes or no, such as `vm_unexpectedly_stopped`,
+  // takes `GREATER_THAN` with a threshold of 0. `load_balancer_healthy_backends_pct` takes only `LESS_THAN`.
+  string operator = 3;
+  // The limit, in the unit of the metric: 0 to 100 percent, up to 200 for `guest_gpu_temperature_celsius` and up to
+  // 2000 for `guest_gpu_power_watts`.
+  double threshold = 4;
+  // Required. How long the condition has to last before an incident opens, 60 to 3600 seconds in steps of 30.
+  int32 sustained_seconds = 5;
+  // Required. `WARNING` or `CRITICAL`.
+  string severity = 6;
+  // Set it to true to watch every VM of the project, new ones too. Otherwise name them in vm_names.
+  bool all_vms = 7;
+  // The VMs to watch, 1 to 200. Not together with all_vms.
+  repeated string vm_names = 8;
+  // Whether the rule is on. Leave it out and the rule is saved but watches nothing.
+  bool enabled = 9;
+  // Required. How often to send the alert again while an incident is open and nobody has acknowledged it, 900 to 86400
+  // seconds.
+  int32 repeat_interval_seconds = 10;
+  // Where to send the alerts, up to 20. They have to be enabled, and email addresses verified. Leave it out and
+  // incidents open without a message.
+  repeated string destination_names = 11;
+  // Narrows the metric down to one part of the VM or load balancer. The key depends on the metric: `mount_point` for
+  // `filesystem_used_pct`, `mount` for `guest_inode_used_pct`, `resource` (`cpu`, `memory` or `io`) and `scope`
+  // (`some` or `full`) for `guest_pressure_pct`, `service` for `guest_service_failed`, `gpu` for the GPU metrics,
+  // `listener_port` for load balancers. Leave it out to watch all parts.
+  map<string, string> dimensions = 12;
+  // Set it to true to watch every load balancer of the project, new ones too. Only for a metric of load balancers.
+  bool all_load_balancers = 13;
+  // The load balancers to watch, 1 to 200. Only for a metric of load balancers, and not together with
+  // all_load_balancers.
+  repeated string load_balancer_names = 14;
+}
+message AlertRule {
+  string id = 1;
+  string project_name = 2;
+  // What the rule watches and whom it tells.
+  AlertRuleSpec spec = 3;
+  int64 version = 4;
+  // The version that is being checked now. While it is behind the version, a change is still under way.
+  int64 applied_version = 5;
+  // `PENDING` until a new or changed rule is in use, `APPLIED` when it is, `ERROR` when it cannot be checked at the
+  // moment, `LIMITED` when the rules of the project would check more than allowed, `RETIRED` after it was deleted.
+  string sync_status = 6;
+  // Why the rule is not in use, in words. Empty when it is.
+  string sync_error = 7;
+  int64 create_time_unix = 8;
+  int64 update_time_unix = 9;
+  // When the rule was last checked. Null when it was not yet.
+  int64 last_evaluated_at_unix = 10;
+}
+message ListAlertRulesRequest { string project_name = 1; }
+message ListAlertRulesResponse {
+  repeated AlertRule rules = 1;
+  // How many rules the project can have.
+  int32 rule_limit = 2;
+  // How many VMs and load balancers all rules of the project together can check. One that two rules check counts
+  // twice.
+  int32 evaluated_instance_limit = 3;
+  // True when you may change the rules.
+  bool can_manage = 4;
+}
+message SaveAlertRuleRequest {
+  string project_name = 1;
+  // Required for a new rule: a UUID of your own, in lower case. The ID of a deleted rule cannot be used again.
+  string id = 2;
+  AlertRuleSpec spec = 3;
+  // Required to change a rule. Leave it out for a new one.
+  int64 expected_version = 4;
+  // Client-generated UUID identifying this mutation; reuse on an ambiguous retry.
+  string request_id = 5;
+}
+message SaveAlertRuleResponse { AlertRule rule = 1; }
+message DeleteAlertRuleRequest {
+  string project_name = 1;
+  string id = 2;
+  // Required.
+  int64 expected_version = 3;
+  string request_id = 4;
+}
+message DeleteAlertRuleResponse {}
+message PreviewAlertRuleRequest {
+  string project_name = 1;
+  AlertRuleSpec spec = 2;
+  // Also check the past: 3600, 21600 or 86400 seconds back. Leave it out to look only at now.
+  int32 history_seconds = 3;
+}
+// A VM or load balancer that the rule matches.
+message AlertPreviewResource {
+  // Null for a load balancer.
+  string vm_name = 1;
+  string display_name = 2;
+  // `AVAILABLE` with a measurement, `AWAITING_DATA` without one, `UNSUPPORTED` when the VM does not report this
+  // metric, `SUPPRESSED` when it is stopped on purpose or under maintenance, `UNKNOWN` when it is not clear whether it
+  // should run, `ERROR` when the measurements could not be read.
+  string status = 3;
+  // The latest measurement. Null without one.
+  optional double value = 4;
+  // True when the latest measurement is past the limit.
+  bool condition_met = 5;
+  // How many times the rule would have opened an incident in the past that you asked for.
+  int32 historical_firing_episodes = 6;
+  // How many measurements of that time were found.
+  int32 historical_evaluated_samples = 7;
+  // How many there would be without gaps, one every 30 seconds.
+  int32 historical_expected_samples = 8;
+  // Null for a VM.
+  string load_balancer_name = 9;
+}
+message PreviewAlertRuleResponse {
+  // How many VMs or load balancers the rule matches.
+  int32 matched_resource_count = 1;
+  // The first 50 of them.
+  repeated AlertPreviewResource resources = 2;
+  // True when the rule matches more than the ones listed here.
+  bool sample_only = 3;
+  // `AVAILABLE`, or `ERROR` when the measurements could not be read.
+  string query_status = 4;
+  // What the preview does and does not say, in words.
+  string explanation = 5;
+  // The beginning of the past that was checked. Null when you did not ask for it.
+  int64 history_start_unix = 6;
+  // The end of the past that was checked. Null when you did not ask for it.
+  int64 history_end_unix = 7;
+  // The seconds between two measurements of the past.
+  int32 history_step_seconds = 8;
+  // `AVAILABLE`, `PARTIAL` with gaps, `NO_DATA`, or `ERROR` when the past could not be read. Empty when you did not
+  // ask for it.
+  string history_status = 9;
+}
+
+// A place where alerts are sent.
+message AlertDestination {
+  // Required for a new destination: a UUID of your own, in lower case. The ID of a deleted one cannot be used again.
+  string name = 1;
+  string project_name = 2;
+  // Required. The name you see in lists, up to 120 characters on one line.
+  string display_name = 3;
+  // Required. `EMAIL` for a member of the project, `WEBHOOK` for a webhook of the project, or `SLACK`, `DISCORD` or
+  // `TEAMS` for a channel there. It cannot be changed later. All but `EMAIL` need a verified card in your
+  // organization.
+  string kind = 4;
+  // The member who gets the emails, as `users/<id>`. Only for `EMAIL`, and required there. It cannot be changed later.
+  string principal = 5;
+  // The webhook that gets the alerts. Only for `WEBHOOK`, and required there. It cannot be changed later.
+  string subscription_name = 6;
+  // Whether alerts are sent there. Leave it out and the destination is saved but gets nothing.
+  bool enabled = 7;
+  // [OUTPUT_ONLY]
+  int64 version = 8;
+  // [OUTPUT_ONLY] `PENDING` until the recipient has entered the code from the email, then `VERIFIED`. `NOT_REQUIRED`
+  // for all other kinds.
+  string verification_status = 9;
+  // [OUTPUT_ONLY] The verification that waits for its code. Only filled when you are the recipient.
+  string pending_verification_id = 10;
+  // [OUTPUT_ONLY] The latest test message. Null when there was none lately.
+  DestinationTest last_test = 11;
+}
+message ListAlertDestinationsRequest { string project_name = 1; }
+message ListAlertDestinationsResponse {
+  repeated AlertDestination destinations = 1;
+  // How many destinations the project can have.
+  int32 limit = 2;
+  // You.
+  string caller_principal = 3;
+  // True when alerts can be sent by email at the moment.
+  bool email_available = 4;
+  // True when alerts can be sent to webhooks and chat channels at the moment.
+  bool webhook_available = 5;
+}
+message SaveAlertDestinationRequest {
+  AlertDestination destination = 1;
+  string request_id = 2;
+  // Required to change a destination. Leave it out for a new one.
+  int64 expected_version = 3;
+  // The incoming webhook URL of the Slack, Discord or Teams channel, which you create there. Required for a new
+  // destination of these kinds, and refused otherwise. It is never shown again.
+  string webhook_url = 4;
+}
+message SaveAlertDestinationResponse { AlertDestination destination = 1; }
+message DeleteAlertDestinationRequest {
+  string project_name = 1;
+  string name = 2;
+  // Required.
+  int64 expected_version = 3;
+  string request_id = 4;
+}
+message DeleteAlertDestinationResponse {}
+message RequestDestinationVerificationRequest {
+  string project_name = 1;
+  string name = 2;
+  string request_id = 3;
+}
+message RequestDestinationVerificationResponse {
+  // Send it back with the code.
+  string verification_id = 1;
+}
+message VerifyAlertDestinationRequest {
+  string project_name = 1;
+  string name = 2;
+  // Required. The ID from the call that sent the code.
+  string verification_id = 3;
+  // Required. The eight digits from the email.
+  string code = 4;
+}
+message VerifyAlertDestinationResponse {}
+
+// The rule and the measurement at one moment.
+message IncidentSnapshot {
+  // The name that the rule had.
+  string rule_name = 1;
+  // The metric that the rule watched.
+  string metric_id = 2;
+  // `GREATER_THAN` or `LESS_THAN`.
+  string operator = 3;
+  // The limit.
+  double threshold = 4;
+  // How long the condition had to last.
+  int32 sustained_seconds = 5;
+  // `WARNING` or `CRITICAL`.
+  string severity = 6;
+  // The measurement. It stays as it was and is not updated.
+  optional double value = 7;
+  string datacenter_name = 8;
+  // When the rule was checked.
+  int64 observed_at_unix = 9;
+  // The one listener that a rule for load balancers watches. Empty for all.
+  string listener_port = 10;
+}
+// One time that a VM or load balancer stayed past the limit of a rule.
+message Incident {
+  string id = 1;
+  string project_name = 2;
+  // The alert rule that opened it.
+  string rule_id = 3;
+  // The version of the rule at that time.
+  int64 rule_version = 4;
+  // Null for a load balancer.
+  string vm_name = 5;
+  // `OPEN`, `RECOVERED` when the measurements are fine again, or `RETIRED` when the rule was changed, paused or
+  // deleted, or the VM or load balancer is gone.
+  string state = 6;
+  // When it opened.
+  int64 opened_at_unix = 7;
+  // When it recovered or was retired. Null while it is open.
+  int64 closed_at_unix = 8;
+  // Why it closed, in words. Empty while it is open.
+  string close_reason = 9;
+  // Who acknowledged it first, as `users/<id>`. Empty when nobody did.
+  string acknowledged_by = 10;
+  // When it was acknowledged. Null when nobody did.
+  int64 acknowledged_at_unix = 11;
+  // Until when no messages are sent about it. Null when it is not snoozed.
+  int64 snoozed_until_unix = 12;
+  int64 version = 13;
+  // The rule and the measurement when it opened, or when it last changed.
+  IncidentSnapshot snapshot = 14;
+  // Whether the rule can check the VM or load balancer now: `HEALTHY`, `NO_DATA` without measurements, `SUPPRESSED`
+  // when it is stopped on purpose or under maintenance, `ERROR`, `UNKNOWN`, or `NOT_ACTIVE` once the incident is
+  // closed.
+  string evaluation_health = 15;
+  // The name that the VM has now, or its ID when it is gone. Empty for a load balancer.
+  string vm_display_name = 16;
+  // Null for a VM.
+  string load_balancer_name = 17;
+  // The name that the load balancer has now, or its ID when it has none. Empty for a VM.
+  string load_balancer_display_name = 18;
+}
+message GetIncidentSummaryRequest { string project_name = 1; }
+message GetIncidentSummaryResponse {
+  // How many incidents are open.
+  int32 open_count = 1;
+  // How many of the open ones are critical.
+  int32 critical_count = 2;
+  // The five newest open incidents.
+  repeated Incident incidents = 3;
+}
+// Something that happened to an incident.
+message IncidentTransition {
+  string id = 1;
+  // `OPENED`, `REPEAT` when the alert was sent again, `ACKNOWLEDGED`, `SNOOZED`, `UNSNOOZED`, `RECOVERED` or
+  // `RETIRED`.
+  string kind = 2;
+  int64 create_time_unix = 3;
+  // Who did it. Null when it happened by itself.
+  string principal = 4;
+  // The rule and the measurement at that time.
+  IncidentSnapshot snapshot = 5;
+}
+// A message about an incident to one destination.
+message IncidentDelivery {
+  string id = 1;
+  // The event in the transitions that the message is about.
+  string transition_id = 2;
+  string destination_name = 3;
+  // `PENDING` while it waits, `SENDING`, `SENT` when the receiving side took it, `FAILED` when Metalhost gave up,
+  // `EXPIRED` after 24 hours without success, `SUPERSEDED` when the incident had closed or changed by then, `SKIPPED`
+  // when it was not needed.
+  string state = 4;
+  // How many times it was tried.
+  int32 attempt_count = 5;
+  int64 create_time_unix = 6;
+  // When it was sent or given up. Null until then.
+  int64 completed_at_unix = 7;
+  // Why it was not sent, in words. Empty when all went well.
+  string last_error = 8;
+}
+message ListIncidentsRequest {
+  string project_name = 1;
+  // Only incidents in this state: `OPEN`, `RECOVERED` or `RETIRED`. Leave it out for all.
+  string state = 2;
+  // Only incidents of this VM. Leave it out for all.
+  string vm_name = 3;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 4;
+  // The nextPageToken of the page before. Leave it out for the first page. Keep the other filters the same from page
+  // to page.
+  string page_token = 5;
+  // Only incidents of this load balancer. Not together with a VM.
+  string load_balancer_name = 6;
+}
+message ListIncidentsResponse {
+  repeated Incident incidents = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message GetIncidentRequest {
+  string project_name = 1;
+  string id = 2;
+  // The nextPageToken of the page before, for older events. Leave it out for the newest. A page has up to 12 events
+  // and the messages about them.
+  string page_token = 3;
+}
+message GetIncidentResponse {
+  Incident incident = 1;
+  // What happened to it, the newest first.
+  repeated IncidentTransition transitions = 2;
+  // The messages that were sent about these events.
+  repeated IncidentDelivery deliveries = 3;
+  // Send it as pageToken to get older events. Empty on the last page.
+  string next_page_token = 4;
+}
+message UpdateIncidentRequest {
+  string project_name = 1;
+  string id = 2;
+  // Required.
+  int64 expected_version = 3;
+  string request_id = 4;
+  // Required. `ACKNOWLEDGE` says that somebody is on it, and the alert is not repeated any more. `SNOOZE` holds back
+  // all messages about the incident for a while. `UNSNOOZE` ends that early.
+  string action = 5;
+  // How long to snooze: 900, 3600, 14400 or 86400 seconds. Required for `SNOOZE`, and refused otherwise.
+  int32 duration_seconds = 6;
+}
+message UpdateIncidentResponse { Incident incident = 1; }
+// A VM or load balancer that a rule checks.
+message AlertInstance {
+  // The alert rule.
+  string rule_id = 1;
+  // The version of the rule that this is about.
+  int64 rule_version = 2;
+  // Null for a load balancer.
+  string vm_name = 3;
+  // `HEALTHY` with a measurement, `NO_DATA` without one, `SUPPRESSED` when it is stopped on purpose or under
+  // maintenance, `ERROR` when the rule cannot be checked at the moment, `UNKNOWN` when it is not clear whether it
+  // should run.
+  string health = 4;
+  // `NORMAL`, `PENDING` when it is past the limit but not for long enough yet, `FIRING` when it is, or `UNKNOWN`
+  // without a measurement.
+  string condition = 5;
+  // The open incident. Empty when there is none.
+  string incident_id = 6;
+  // When the health or the condition last changed.
+  int64 transition_time_unix = 7;
+  // Null for a VM.
+  string load_balancer_name = 8;
+}
+message ListAlertInstancesRequest {
+  string project_name = 1;
+  // Required. The ID of the alert rule.
+  string rule_id = 2;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+message ListAlertInstancesResponse {
+  repeated AlertInstance instances = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// Somebody or something that alerts can be sent to.
+message AlertDestinationCandidate {
+  // The user or the webhook, to name in a new destination.
+  string name = 1;
+  // The name of the user. A webhook has no name of its own.
+  string display_name = 2;
+  // `EMAIL` for a user, `WEBHOOK` for a webhook.
+  string kind = 3;
+  // The email address of the user, or the URL of the webhook.
+  string address = 4;
+}
+message ListAlertDestinationCandidatesRequest {
+  string project_name = 1;
+  // Required. `EMAIL` for the members of the project, `WEBHOOK` for its webhooks.
+  string kind = 2;
+  // Only those with this in their name, email address or URL, up to 128 characters. Leave it out for all.
+  string search = 3;
+  // The nextPageToken of the page before. Leave it out for the first page. A page has up to 50.
+  string page_token = 4;
+}
+message ListAlertDestinationCandidatesResponse {
+  repeated AlertDestinationCandidate candidates = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// A test message to an alert destination.
+message DestinationTest {
+  string id = 1;
+  string destination_name = 2;
+  // `PENDING` while it waits, `SENDING`, `SENT` when the receiving side took it, `FAILED` when Metalhost gave up,
+  // `EXPIRED` when it could not be sent in time, `SKIPPED` when the destination could not be used any more.
+  string state = 3;
+  // How many times it was tried.
+  int32 attempt_count = 4;
+  // Why it was not sent, in words. Empty when all went well.
+  string last_error = 5;
+  int64 create_time_unix = 6;
+}
+message TestAlertDestinationRequest {
+  string project_name = 1;
+  string destination_name = 2;
+  // Keep this UUID on retry; a new ID deliberately requests another test.
+  string request_id = 3;
+}
+message TestAlertDestinationResponse { DestinationTest test = 1; }
+message GetDestinationTestRequest { string project_name = 1; string id = 2; }
+message GetDestinationTestResponse { DestinationTest test = 1; }

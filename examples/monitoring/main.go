@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	monitoringv1 "github.com/AES-Services/metalhost-sdk/gen/go/aes/monitoring/v1"
-	"github.com/AES-Services/metalhost-sdk/gen/go/aes/monitoring/v1/monitoringv1connect"
+	monitoringv1 "github.com/AES-Services/metalhost-sdk/gen/go/metalhost/monitoring/v1"
+	"github.com/AES-Services/metalhost-sdk/gen/go/metalhost/monitoring/v1/monitoringv1connect"
 	"github.com/AES-Services/metalhost-sdk/metalhost"
 )
 

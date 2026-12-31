@@ -1,0 +1,229 @@
+syntax = "proto3";
+
+package metalhost.compute.v1;
+
+import "metalhost/ops/v1/operations.proto";
+
+// ImageService is an organization's own library of VM images. An image belongs to the organization: every
+// project in it can start VMs from the image, and nobody outside it can see it. The project that made the
+// image pays for its storage.
+//
+// Start a VM from an image with VMBootSpec.image, in every datacenter whose vm_images_offered is true
+// (metalhost.catalog.v1.Datacenter). The first VM in a datacenter waits while the image is copied there.
+service ImageService {
+  // Make an image from a file of yours: a qcow2 or raw disk image, also compressed with gzip or zstd. The answer holds
+  // the address to send the file to. When it is sent, use the complete call. A ready image costs money by the size of
+  // its file.
+  rpc CreateImageUpload(CreateImageUploadRequest) returns (CreateImageUploadResponse);
+  // Say that the file has been uploaded, so that it is checked. The image can be used once its state is `READY`. You
+  // can call it again.
+  rpc CompleteImageUpload(CompleteImageUploadRequest) returns (CompleteImageUploadResponse);
+  // Make an image from a file at an HTTPS address: a qcow2 or raw disk image, also compressed with gzip or zstd. A
+  // ready image costs money by the size of its file. Your organization needs a verified card for this. It answers with
+  // an operation to follow.
+  rpc ImportImage(ImportImageRequest) returns (ImportImageResponse);
+  // Save the boot disk of a VM, or a snapshot of a disk, as an image for new VMs in every project of the organization.
+  // The image holds everything on that disk, also users, passwords and keys. Data disks are not in it. Stop the VM
+  // first, otherwise the image is like a disk after a power cut. A ready image costs money by the size of its file. It
+  // answers with an operation to follow. Not every datacenter offers this.
+  rpc SaveImage(SaveImageRequest) returns (SaveImageResponse);
+  // Read one image.
+  rpc GetImage(GetImageRequest) returns (GetImageResponse);
+  // List the images of the organization, the newest first and the failed ones last. An image can be used in every
+  // project of the organization.
+  rpc ListImages(ListImagesRequest) returns (ListImagesResponse);
+  // Change the settings of an image. Send all of them: what you leave out is reset. VMs that were made from the image
+  // do not change.
+  rpc UpdateImage(UpdateImageRequest) returns (UpdateImageResponse);
+  // Delete an image and its file. This cannot be undone. VMs that were made from it keep running. It is refused while
+  // a VM is being made from it.
+  rpc DeleteImage(DeleteImageRequest) returns (DeleteImageResponse);
+}
+
+// An image of your organization, to make VMs from. The first VM from it in a datacenter takes longer, because the
+// image is copied there first.
+message Image {
+
+  // VMBootSpec.image takes the whole name, organizations/{organization}/images/{id}.
+
+  string name = 1;
+  // The project that made the image and pays for it.
+  string project_name = 2;
+  string display_name = 3;
+  string description = 4;
+  // `UPLOADING`, `IMPORTING` or `CAPTURING` while the file arrives from you, from an address or from a disk, then
+  // `CHECKING`, and `READY` or `FAILED`. A VM can only be made from a ready image, and only a ready image costs money.
+  // A failed one is listed for 7 days.
+  string state = 5;
+  // Why the image failed. Empty otherwise.
+  string state_message = 6;
+  // `qcow2` or `raw`. Empty until the file was checked.
+  string format = 7;
+  // The size of the file in bytes, which is what is billed.
+  int64 size_bytes = 8;
+  // The size of the disk in the image, in bytes.
+  int64 disk_bytes = 9;
+  // The smallest boot disk in GiB that a VM from this image can have.
+  int32 min_disk_gib = 10;
+  // The SHA-256 checksum of the file as it was uploaded.
+  string sha256 = 11;
+  // `gzip` or `zstd` when the file is compressed. Empty when it is not.
+  string compression = 12;
+  // The user to log in as. Empty when it is not known.
+  string login_user = 13;
+  // Whether the system in the image runs cloud-init. Without it, users, passwords and SSH keys of a new VM are not set
+  // up, and you log in with those inside the image.
+  bool cloud_init = 14;
+  // Where the image came from: `UPLOAD`, `URL`, `VM` or `DISK_SNAPSHOT`.
+  string source = 15;
+  // The operation that imports, saves or checks the file.
+  string operation_name = 16;
+  // How many bytes of an import from an address have arrived.
+  int64 bytes_downloaded = 17;
+  // How many bytes there are in all. 0 while that is not known.
+  int64 total_bytes = 18;
+  int64 create_time_unix = 19;
+  int64 update_time_unix = 20;
+  // The VM or the disk snapshot that the image was saved from. It may be deleted by now. Null for an uploaded or
+  // imported image.
+  string source_name = 21;
+  // Where that VM or snapshot was. The image can be used in every datacenter.
+  string source_datacenter_name = 22;
+  // `OFFLINE` when the VM was stopped while its disk was read, or `CRASH_CONSISTENT` when the image is like a disk
+  // after a power cut. Empty until the disk was read, and for an uploaded or imported image.
+  string consistency = 23;
+  // The CPU class of the VM that the image was saved from. A new VM can have another one.
+  string source_cpu_class = 24;
+  // The GPU model of the VM that the image was saved from. A new VM needs no GPU.
+  string source_gpu_model = 25;
+  // True when the image brings its own users and passwords and a new VM keeps them, as every image does that was saved
+  // from a disk.
+  bool keeps_logins = 26;
+  // What that VM or snapshot was called.
+  string source_display_name = 27;
+  // Who added the image: the name or the email address of a person, or `Metalhost`. Null when the person is not known
+  // any more.
+  string created_by = 28;
+  // Whether the VM or snapshot can be used freely again while the image is being saved. Until then, do not start,
+  // stop, change or delete it. Always true when nothing is being saved.
+  bool source_released = 29;
+  // What the image can start with: `BIOS`, `UEFI` or `BOTH`. Empty when that is not known, for example because the
+  // file is compressed.
+  string firmware = 30;
+}
+
+// What you say about an image.
+message ImageSettings {
+  // The name you see in lists, at most 100 characters. Required.
+  string display_name = 1;
+  // A note about the image, at most 500 characters.
+  string description = 2;
+  // The user to log in as, which is shown with every VM from this image. Left out, it is not known. For an image saved
+  // from a disk, the user of its VM is taken.
+  string login_user = 3;
+  // Set it to true when the system in the image has no cloud-init. The default is false.
+  bool no_cloud_init = 4;
+}
+
+message CreateImageUploadRequest {
+  string project_name = 1;
+  ImageSettings settings = 2;
+  // The exact size of the file in bytes, at most 16 GiB. Required.
+  int64 size_bytes = 3;
+}
+
+message CreateImageUploadResponse {
+  Image image = 1;
+  // Send the file here with one HTTP PUT that begins before expires_at_unix. The file must have exactly the size you
+  // gave. Repeat the call with the same Idempotency-Key within a day to get a new address.
+  string upload_url = 2;
+  // Until when the upload has to begin, 30 minutes from now.
+  int64 expires_at_unix = 3;
+}
+
+message CompleteImageUploadRequest {
+  string name = 1;
+  // The project in whose name the caller acts, one of the image's organization. The project that made the
+  // image when empty.
+  string project_name = 2;
+}
+
+message CompleteImageUploadResponse {
+  Image image = 1;
+}
+
+message ImportImageRequest {
+  string project_name = 1;
+  ImageSettings settings = 2;
+  // A public HTTPS address of the file, at most 2048 characters. The file can have at most 16 GiB. Required.
+  string url = 3;
+}
+
+message ImportImageResponse {
+  Image image = 1;
+  // The operation that imports the file and checks it.
+  metalhost.ops.v1.Operation operation = 2;
+}
+
+message SaveImageRequest {
+  oneof source {
+    // Leave it out. The path says what is saved.
+    string virtual_machine_name = 1;
+    // Leave it out. The path says what is saved.
+    string disk_snapshot_name = 2;
+  }
+  // The image belongs to the project of the VM or the snapshot, which pays for it. An empty login_user stands
+  // for the one the VM was created with.
+  ImageSettings settings = 3;
+}
+
+message SaveImageResponse {
+  Image image = 1;
+  // The operation that saves the image.
+  metalhost.ops.v1.Operation operation = 2;
+}
+
+message GetImageRequest {
+  string name = 1;
+  // The project in whose name the caller acts, one of the image's organization. The project that made the
+  // image when empty.
+  string project_name = 2;
+}
+
+message GetImageResponse {
+  Image image = 1;
+}
+
+message ListImagesRequest {
+  string project_name = 1;
+}
+
+message ListImagesResponse {
+  repeated Image images = 1;
+  // The largest file an image can have, in bytes.
+  int64 max_file_bytes = 2;
+  // The largest disk an image can have, in bytes.
+  int64 max_disk_bytes = 3;
+}
+
+message UpdateImageRequest {
+  string name = 1;
+  // The project in whose name the caller acts, one of the image's organization. The project that made the
+  // image when empty.
+  string project_name = 2;
+  // Replaces all settings.
+  ImageSettings settings = 3;
+}
+
+message UpdateImageResponse {
+  Image image = 1;
+}
+
+message DeleteImageRequest {
+  string name = 1;
+  // The project in whose name the caller acts, one of the image's organization. The project that made the
+  // image when empty.
+  string project_name = 2;
+}
+
+message DeleteImageResponse {}

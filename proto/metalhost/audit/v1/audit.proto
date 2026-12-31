@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package metalhost.audit.v1;
+
+// The write side is not a customer call: with it a caller could forge events of anybody.
+
+// The audit log records who changed what.
+service AuditService {
+  // Search the audit log of an organization or a project, the newest event first. It shows who did what and when.
+  rpc SearchEvents(SearchEventsRequest) returns (SearchEventsResponse);
+}
+
+message AuditEvent {
+  string id = 1;
+  // When it happened.
+  int64 timestamp_unix = 2;
+  // What was done, such as `compute.vm.create`.
+  string action = 3;
+  // Who did it: a user, a service account, or `Metalhost`.
+  string principal = 4;
+  // What it was done to.
+  string resource_name = 5;
+  // More about the event. The keys depend on the action.
+  map<string, string> metadata = 6;
+  // The ID of the request that caused it.
+  string request_id = 7;
+  // Not used. It is always empty.
+  string trace_id = 8;
+  string organization_name = 9;
+  string project_name = 10;
+  // `info` or `warning`.
+  string severity = 11;
+  // The value before and after, for an action that changed one value.
+  AuditChange change = 12;
+}
+
+// What one change did.
+message AuditChange {
+  // What was changed, such as `role`.
+  string field = 1;
+  // The old value.
+  string before = 2;
+  // The new value.
+  string after = 3;
+}
+
+message LogEventRequest {
+  string action = 1;
+  string principal = 2;
+  string resource_name = 3;
+  map<string, string> metadata = 4;
+  string request_id = 5;
+  string trace_id = 6;
+  string organization_name = 7;
+  string project_name = 8;
+  string severity = 9;
+  // Optional structured diff (see AuditEvent.change).
+  AuditChange change = 10;
+}
+
+message LogEventResponse {
+  AuditEvent event = 1;
+}
+
+message SearchEventsRequest {
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 1;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 2;
+  // Only actions that begin with this, such as `compute.vm.`. With `wallet.`, the billing contacts of an organization
+  // can read its events too.
+  string action_prefix = 3;
+  // Only what this user or service account did, such as `users/0197f2c4-…`, or `Metalhost`. The beginning is enough.
+  string principal_prefix = 4;
+  // One search covers an organization or a project, not both. For one project, ask at the path of the project.
+  string project_name = 5;
+  // Only events from this time on. Leave it out for all.
+  int64 min_timestamp_unix = 6;
+  // One search covers an organization or a project, not both. For the whole organization, ask at the path of the
+  // organization.
+  string organization_name = 7;
+}
+
+message SearchEventsResponse {
+  repeated AuditEvent events = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}

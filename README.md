@@ -1,21 +1,27 @@
 # Metalhost SDK
 
-Public Go SDK and versioned API contract snapshots for AES Metalhost.
+Public Go SDK and versioned API contract snapshots for Metalhost.
 
 The module is `github.com/AES-Services/metalhost-sdk`. Its first stable release is `v1.0.0`; consumers should select a concrete `v1` version in `go.mod`.
+
+## Coming from v1.8.5 or older
+
+The API is REST now, and those versions stop working when the old addresses are gone. Your code stays the same except for the imports: `gen/go/aes/…` is now `gen/go/metalhost/…`.
+
+The HTTP client has to use `Config.RoundTripper`, as below. It turns each call into its REST request. Existing API keys keep working.
 
 ## What is included
 
 ```text
-proto/aes/       Released protobuf API snapshot
-gen/go/          Generated protobuf messages and Connect RPC clients
-gen/openapi/     Generated and finalized OpenAPI document
-metalhost/       Small hand-written HTTP configuration helper
-docs/            API surface, consumer, and release notes
-scripts/         API snapshot synchronization
+proto/metalhost/  Released protobuf API snapshot
+gen/go/           Generated messages and clients
+gen/openapi/      OpenAPI document of the REST API
+metalhost/        HTTP configuration, and the transport that calls the REST API
+docs/             API surface, consumer, and release notes
+scripts/          API snapshot synchronization
 ```
 
-The checked-in proto files are the source contract for a release. `buf generate` derives the Go and OpenAPI outputs from that snapshot. See [API surface](docs/API_SURFACE.md) for packages and a minimal client example.
+The checked-in proto files are the source contract for a release. `buf generate` derives the Go code from that snapshot. The OpenAPI document and the table of REST paths come from the same revision of the API. See [API surface](docs/API_SURFACE.md) for packages and a minimal client example.
 
 ## Go client setup
 
@@ -31,15 +37,15 @@ import (
 	"net/http"
 
 	"connectrpc.com/connect"
-	healthv1 "github.com/AES-Services/metalhost-sdk/gen/go/aes/health/v1"
-	"github.com/AES-Services/metalhost-sdk/gen/go/aes/health/v1/healthv1connect"
+	healthv1 "github.com/AES-Services/metalhost-sdk/gen/go/metalhost/health/v1"
+	"github.com/AES-Services/metalhost-sdk/gen/go/metalhost/health/v1/healthv1connect"
 	"github.com/AES-Services/metalhost-sdk/metalhost"
 )
 
 func check(ctx context.Context) error {
 	cfg := metalhost.Config{
 		Endpoint: "https://api.metalhost.com",
-		APIKey:   "aes_...",
+		APIKey:   "mh_...",
 		UserAgent: "my-integration/1.0",
 	}
 	cfg.HTTPClient = &http.Client{Transport: cfg.RoundTripper(http.DefaultTransport)}
@@ -50,7 +56,7 @@ func check(ctx context.Context) error {
 }
 ```
 
-`RoundTripper` clones each request, sets `Authorization: Bearer <API key>` when a key is present, and supplies the configured user agent only when the request does not already have one. `Config.Client()` does **not** install that transport automatically.
+`RoundTripper` sends each call of a generated client as its REST request (`GET /v1/projects/web/vms`), sets `Authorization: Bearer <API key>` when a key is present, and supplies the configured user agent only when the request does not already have one. `Config.Client()` does **not** install that transport automatically, and without it a generated client cannot reach the API.
 
 Generated service constructors and request/response types remain the primary SDK surface; the helper does not hide authorization, validation, pagination, operations, or billing behavior.
 
@@ -77,13 +83,13 @@ To replace the public snapshot from the API source repository:
 METALHOST_API_SOURCE="/path/to/api/source" ./scripts/sync-api-snapshot.sh
 ```
 
-The script copies the allowlisted public `proto/aes` packages, regenerates Go and OpenAPI output, finalizes the OpenAPI metadata/filtering, runs `go mod tidy`, and tests the module. It requires `yq`.
+The script copies the allowlisted public `proto/metalhost` packages, regenerates the Go code, copies the OpenAPI document and the REST paths, runs `go mod tidy`, and tests the module. It requires `yq`.
 
-For an existing snapshot, `make ci` runs proto lint, generation/OpenAPI finalization, and Go tests. CI also fails if regeneration changes `gen/`.
+For an existing snapshot, `make ci` runs proto lint, generation, and Go tests. CI also fails if regeneration changes `gen/`.
 
 ## Consumers and releases
 
-- The public `metalhost` CLI uses the generated Connect clients and `metalhost.Config`.
+- The public `metalhost` CLI uses the generated clients and `metalhost.Config`.
 - A Terraform provider is planned but is not published from this repository.
 - Release and compatibility rules are in [Release process](docs/RELEASE_PROCESS.md).
 - CLI and Terraform boundaries are in [CLI and Terraform consumers](docs/CLI_AND_TERRAFORM.md).

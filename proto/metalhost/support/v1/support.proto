@@ -1,0 +1,229 @@
+syntax = "proto3";
+
+package metalhost.support.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Assigning, escalating and internal notes are staff calls (AdminSupportService).
+
+// Support tickets. Every member of an organization can see all of its tickets.
+service SupportService {
+  // Open a support ticket. Every member of the organization can read it.
+  rpc CreateTicket(CreateTicketRequest) returns (CreateTicketResponse);
+  // List the tickets of an organization, the one with the latest activity first. Closed tickets are left out unless
+  // you ask for them with statusFilter.
+  rpc ListTickets(ListTicketsRequest) returns (ListTicketsResponse);
+  // Read a ticket with all its messages.
+  rpc GetTicket(GetTicketRequest) returns (GetTicketResponse);
+  // Write a message in a ticket. It then waits for Metalhost again. To write in a closed ticket, reopen it with the
+  // same call.
+  rpc ReplyTicket(ReplyTicketRequest) returns (ReplyTicketResponse);
+  // Close a ticket, with a last message if you like. You can reopen it at any time with a reply.
+  rpc CloseTicket(CloseTicketRequest) returns (CloseTicketResponse);
+}
+
+// CLOSED is the only finished state. RESOLVED remains a deprecated wire-compatible alias.
+enum TicketStatus {
+  TICKET_STATUS_UNSPECIFIED = 0;
+  TICKET_STATUS_OPEN = 1;
+  TICKET_STATUS_PENDING_CUSTOMER = 2;
+  TICKET_STATUS_PENDING_STAFF = 3;
+  TICKET_STATUS_RESOLVED = 4 [deprecated = true];
+  TICKET_STATUS_CLOSED = 5;
+}
+
+enum TicketPriority {
+  TICKET_PRIORITY_UNSPECIFIED = 0;
+  TICKET_PRIORITY_LOW = 1;
+  TICKET_PRIORITY_NORMAL = 2;
+  TICKET_PRIORITY_HIGH = 3;
+  TICKET_PRIORITY_URGENT = 4;
+}
+
+enum TicketCategory {
+  TICKET_CATEGORY_UNSPECIFIED = 0;
+  TICKET_CATEGORY_GENERAL = 1;
+  TICKET_CATEGORY_TECHNICAL = 2;
+  TICKET_CATEGORY_BILLING = 3;
+  TICKET_CATEGORY_ABUSE = 4;
+  TICKET_CATEGORY_FEATURE = 5;
+}
+
+// Channel records how the ticket was originally opened. v1 only ever sets API; EMAIL and
+// SYSTEM (auto-opened on incident detection) are reserved for phase 2. STAFF marks a ticket
+// proactively opened by support staff via AdminSupportService.InitiateTicket.
+enum TicketChannel {
+  TICKET_CHANNEL_UNSPECIFIED = 0;
+  TICKET_CHANNEL_API = 1;
+  TICKET_CHANNEL_EMAIL = 2;
+  TICKET_CHANNEL_SYSTEM = 3;
+  TICKET_CHANNEL_STAFF = 4;
+}
+
+// Something of yours that a ticket is about.
+message ResourceRef {
+  // What it is, such as `vm`, `bare_metal`, `network`, `volume` or `billing_account`.
+  string type = 1;
+  // Its ID.
+  string id = 2;
+  // Its name, for whoever reads the ticket.
+  string display = 3;
+}
+
+message Ticket {
+  string name = 17;
+  reserved 1;
+  reserved "id";
+  string organization_name = 2;
+  // Who opened it.
+  string opened_by = 3;
+  string subject = 4;
+  // `OPEN` when it is new, `PENDING_STAFF` while it waits for Metalhost, `PENDING_CUSTOMER` while it waits for you,
+  // `CLOSED` when it is done. `RESOLVED` is not used any more.
+  TicketStatus status = 5;
+  // The priority you chose. `NORMAL` when you chose none.
+  TicketPriority priority = 6;
+  TicketCategory category = 7;
+  // How it was opened: `API` by you, `STAFF` by Metalhost.
+  TicketChannel channel = 8;
+  // What the ticket is about.
+  repeated ResourceRef resource_refs = 9;
+  // Who at Metalhost works on it. Empty when nobody is assigned yet.
+  string assignee = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  // When somebody last wrote or changed the status.
+  google.protobuf.Timestamp last_activity_at = 13;
+  // When it was last closed. Null when it never was.
+  google.protobuf.Timestamp resolved_at = 14;
+
+  // Only the staff's list fills it (fillMessageCounts).
+
+  // Always 0 here. Read the ticket to get its messages.
+  int32 message_count = 18;
+  // When the first answer of Metalhost is due. Null when no response time is promised.
+  google.protobuf.Timestamp sla_due_at = 15;
+  // When Metalhost escalated the ticket. Null when it did not.
+  google.protobuf.Timestamp escalated_at = 16;
+  // When it was last closed. It stays when the ticket is reopened.
+  google.protobuf.Timestamp closed_at = 19;
+}
+
+message TicketMessage {
+  string id = 1;
+  // The ID of the ticket.
+  string ticket_id = 2;
+  // Who wrote it: `customer`, `staff` or `system`.
+  string author_type = 3;
+  // The person who wrote it.
+  string author_id = 4;
+  // The text of the message.
+  string body = 5;
+  // Always false. Metalhost's internal notes are not in the answer.
+  bool internal_note = 6;
+  google.protobuf.Timestamp created_at = 7;
+  // The same as author_type, as a fixed set of values.
+  AuthorKind author_kind = 8;
+}
+
+// AuthorKind is the typed form of TicketMessage.author_type.
+enum AuthorKind {
+  AUTHOR_KIND_UNSPECIFIED = 0;
+  AUTHOR_KIND_CUSTOMER = 1;
+  AUTHOR_KIND_STAFF = 2;
+  AUTHOR_KIND_SYSTEM = 3;
+}
+
+message CreateTicketRequest {
+  string organization_name = 1;
+  // What it is about, in one line.
+  string subject = 2;
+  // Your first message. Say what you expected and what happened instead.
+  string body = 3;
+  // What kind of question it is. The default is `GENERAL`.
+  TicketCategory category = 4;
+  // How urgent it is for you. The default is `NORMAL`.
+  TicketPriority priority = 5;
+  // The VMs, servers or other things it is about, if any.
+  repeated ResourceRef resource_refs = 6;
+  string request_id = 7;
+  // The error of the API that you ask about, so that support finds it at once. Only Metalhost sees it. It needs
+  // error_request_id or an operation, and values that do not have the right form are left out without an error.
+  ErrorReference error_reference = 8;
+}
+
+// The error that a ticket is about.
+message ErrorReference {
+  // The request ID in the error's details.
+  string error_request_id = 1;
+  // The reason in the error's details, such as `PRECONDITION_FAILED`.
+  string reason = 2;
+  // Which call failed. Metalhost's own dashboard fills it in. You can leave it out.
+  string procedure = 3;
+  // When it happened, at most 30 days ago.
+  google.protobuf.Timestamp occurred_at = 4;
+  // The operation that failed, if there was one.
+  string operation_name = 5;
+}
+
+message CreateTicketResponse {
+  Ticket ticket = 1;
+  // Your first message as it was saved.
+  TicketMessage initial_message = 2;
+}
+
+message ListTicketsRequest {
+  string organization_name = 1;
+  // Only tickets with this status. Leave it out for all that are not closed.
+  TicketStatus status_filter = 2;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListTicketsResponse {
+  repeated Ticket tickets = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetTicketRequest {
+  string name = 1; // Resource name tickets/<id> (renamed from ticket_id in proto audit)
+}
+
+message GetTicketResponse {
+  Ticket ticket = 1;
+  // All messages, the oldest first.
+  repeated TicketMessage messages = 2;
+}
+
+message ReplyTicketRequest {
+  string name = 1; // Resource name tickets/<id> (renamed from ticket_id in proto audit)
+  // The text of your message.
+  string body = 2;
+  // Set it to true to reply to a closed ticket and open it again. Without it, a reply to a closed ticket is refused.
+  bool reopen = 3;
+  string request_id = 4;
+}
+
+message ReplyTicketResponse {
+  // Your message as it was saved.
+  TicketMessage message = 1;
+  // The ticket after your reply.
+  Ticket ticket = 2;
+}
+
+message CloseTicketRequest {
+  string name = 1; // Resource name tickets/<id> (renamed from ticket_id in proto audit)
+  // A last message. Leave it out to close the ticket without one.
+  string body = 2;
+  string request_id = 3;
+  // The updatedAt of the ticket that you saw. When somebody changed the ticket since, it stays open and the call
+  // fails. Leave it out to close it in any case.
+  google.protobuf.Timestamp expected_updated_at = 4;
+}
+
+message CloseTicketResponse {
+  Ticket ticket = 1;
+}

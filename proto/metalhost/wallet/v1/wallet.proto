@@ -1,0 +1,782 @@
+syntax = "proto3";
+
+package metalhost.wallet.v1;
+
+// The customers' reads need viewer.organization, the changes editor.organization, and bank accounts admin.organization
+// or the billing role. Refunds are not modeled for customers: staff refund at Stripe and the charge.refunded webhook
+// posts the entry.
+
+// Your billing account, its wallet, payment methods, usage and statements.
+service WalletService {
+  // Only Metalhost staff can use this call. The billing account of your organization has the organization's ID.
+  rpc ListBillingAccounts(ListBillingAccountsRequest) returns (ListBillingAccountsResponse);
+  // Read a billing account. An organization has one, and its ID is the organization's ID.
+  rpc GetBillingAccount(GetBillingAccountRequest) returns (GetBillingAccountResponse);
+  // Read a wallet. A billing account has one, with the ID `<organization>-usd`.
+  rpc GetWallet(GetWalletRequest) returns (GetWalletResponse);
+  // Read how much money is in a wallet now. Usage that is not booked yet is already taken off.
+  rpc GetWalletBalance(GetWalletBalanceRequest) returns (GetWalletBalanceResponse);
+  // List the current price of everything that is billed by use. It needs no key.
+  rpc ListPublicMeterRates(ListPublicMeterRatesRequest) returns (ListPublicMeterRatesResponse);
+
+  // Save a card or a US bank account that you set up with Stripe. A card starts with a card setup, a bank account with
+  // a bank setup. Saving a card does not charge it. A card can be on one Metalhost account only.
+  rpc AttachPaymentMethod(AttachPaymentMethodRequest) returns (AttachPaymentMethodResponse);
+  // List the saved cards and bank accounts of a billing account.
+  rpc ListPaymentMethods(ListPaymentMethodsRequest) returns (ListPaymentMethodsResponse);
+  // Remove a saved payment method. The card that automatic top-up charges cannot be removed while a server contract is
+  // paid from the wallet. Choose another card for automatic top-up first.
+  rpc DetachPaymentMethod(DetachPaymentMethodRequest) returns (DetachPaymentMethodResponse);
+  // Make a saved card the default one. A bank account cannot be the default.
+  rpc SetDefaultPaymentMethod(SetDefaultPaymentMethodRequest) returns (SetDefaultPaymentMethodResponse);
+
+  // List the monthly usage statements of a billing account, the newest first. A statement sums up what the wallet
+  // already paid. The invoices for bare-metal servers are listed at the organization.
+  rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse);
+  // Read one usage statement with its lines.
+  rpc GetInvoice(GetInvoiceRequest) returns (GetInvoiceResponse);
+  // Get a link to the PDF of a usage statement. The link works for one hour.
+  rpc DownloadInvoicePDF(DownloadInvoicePDFRequest) returns (DownloadInvoicePDFResponse);
+
+  // Turn automatic top-up on or off. When it is on, your card is charged each time the wallet falls below the
+  // threshold. It has to stay on while a server contract is paid from the wallet.
+  rpc ConfigureAutoRecharge(ConfigureAutoRechargeRequest) returns (ConfigureAutoRechargeResponse);
+  // Read the automatic top-up settings of a wallet.
+  rpc GetAutoRechargeConfig(GetAutoRechargeConfigRequest) returns (GetAutoRechargeConfigResponse);
+
+  // See what you spent in the current period so far, and where that leads by its end. The forecast goes on with the
+  // average of the days so far.
+  rpc GetCostForecast(GetCostForecastRequest) returns (GetCostForecastResponse);
+
+  // See what each project of the organization spent in the current period.
+  rpc GetProjectSpendBreakdown(GetProjectSpendBreakdownRequest) returns (GetProjectSpendBreakdownResponse);
+
+  // Set when Metalhost emails you about a low wallet. Each alert is sent once and again only after the wallet
+  // recovered. What you leave out stays as it is.
+  rpc ConfigureWalletAlerts(ConfigureWalletAlertsRequest) returns (ConfigureWalletAlertsResponse);
+  // Read the low balance alerts of a wallet.
+  rpc GetWalletAlerts(GetWalletAlertsRequest) returns (GetWalletAlertsResponse);
+
+  // Add money to a wallet by card or US bank account. With a saved card, the card is charged at once and the header
+  // Idempotency-Key is required. Without one, finish the payment with Stripe and the clientSecret from the answer.
+  rpc CreateStripeTopUpIntent(CreateStripeTopUpIntentRequest) returns (CreateStripeTopUpIntentResponse);
+  // Start saving a card. Collect the card with Stripe and the clientSecret from the answer, then save the payment
+  // method. Nothing is charged.
+  rpc CreateCardSetupIntent(CreateCardSetupIntentRequest) returns (CreateCardSetupIntentResponse);
+  // Start saving a US bank account to pay invoices with. Verify it with Stripe and the clientSecret from the answer,
+  // then save the payment method. The header Idempotency-Key is required. Only an admin or billing manager of the
+  // organization can do this.
+  rpc CreateBankAccountSetupIntent(CreateBankAccountSetupIntentRequest) returns (CreateBankAccountSetupIntentResponse);
+  // Get the secret of a bank account setup again, to go on with its verification.
+  rpc GetBankAccountSetupIntent(GetBankAccountSetupIntentRequest) returns (GetBankAccountSetupIntentResponse);
+  // Add money to a wallet with USDC. Open the hostedUrl from the answer and pay there. The wallet is credited once the
+  // payment is confirmed.
+  rpc CreateCoinbaseTopUpCheckout(CreateCoinbaseTopUpCheckoutRequest) returns (CreateCoinbaseTopUpCheckoutResponse);
+  // List the top-ups of a wallet.
+  rpc ListTopUps(ListTopUpsRequest) returns (ListTopUpsResponse);
+  // Read one top-up, for example to see whether the money has arrived.
+  rpc GetTopUp(GetTopUpRequest) returns (GetTopUpResponse);
+
+  // Statements intentionally not modeled. Invoices already cover the legitimate "what did
+  // I spend in period X" need (B2B accounting, tax documentation); statements would have
+  // been a B2C UX nicety duplicating the same data. Use ListInvoices + ListTopUps instead.
+
+  // See what was used and what it cost, by day or month. Choose with groupBy what to split it by. Usage by the hour is
+  // not available.
+  rpc QueryUsage(QueryUsageRequest) returns (QueryUsageResponse);
+  // Export usage as a file and get a link to it. The link works for one hour.
+  rpc ExportUsage(ExportUsageRequest) returns (ExportUsageResponse);
+
+  // Commitments / reservations intentionally not modeled. Per-VM monthly billing is the
+  // replacement: the customer picks billing_mode at VM create time (HOURLY or
+  // MONTHLY_{1,3,6,12}) and the prepayment lives on the VM itself. See compute.BillingMode.
+
+  // Redeem a promotion code for the organization. It gives a discount for some time or credit in the wallet. A code
+  // for credit needs a saved card, which is not charged.
+  rpc RedeemPromotionCode(RedeemPromotionCodeRequest) returns (RedeemPromotionCodeResponse);
+  // Read the promotion that the organization has now.
+  rpc GetActivePromotion(GetActivePromotionRequest) returns (GetActivePromotionResponse);
+}
+
+message ActivePromotion {
+  string campaign_name = 1;
+  string display_name = 2;
+  // The discount in percent.
+  int32 discount_pct = 3;
+  // When the promotion starts.
+  int64 discount_starts_at_unix = 4;
+  // When the discount ends. For credit, when what is left of it expires.
+  int64 discount_ends_at_unix = 5;
+  // Whether the discount is taken off what you use by the hour.
+  bool applies_to_usage = 6;
+  // Whether the discount is taken off prepaid terms.
+  bool applies_to_prepaid = 7;
+  // `PERCENT` is a discount, `CREDIT` is money added to the wallet.
+  string kind = 8;
+  // The credit that was added to the wallet. 0 for a discount.
+  int64 credit_amount_minor = 9;
+}
+
+message RedeemPromotionCodeRequest {
+  // The code as you received it.
+  string code = 1;
+  // REQUIRED. The org (→ its billing account) to apply the promotion to. The platform is
+  // multi-org (M:N membership) — there is no implicit "active org" on the session — so the SPA
+  // passes the org the user is currently viewing. Reject with InvalidArgument if empty.
+  string organization_name = 2;
+}
+
+message RedeemPromotionCodeResponse {
+  ActivePromotion promotion = 1;
+}
+
+message GetActivePromotionRequest {
+  // Org whose billing account to look up.
+  string organization_name = 1;
+}
+
+message GetActivePromotionResponse {
+  // Null when there is none.
+  ActivePromotion promotion = 1;
+}
+
+enum PaymentMethodType {
+  PAYMENT_METHOD_TYPE_UNSPECIFIED = 0;
+  PAYMENT_METHOD_TYPE_CARD = 1;
+  PAYMENT_METHOD_TYPE_US_BANK_ACCOUNT = 2;
+}
+
+message PaymentMethod {
+  string name = 1;
+  string billing_account_name = 2;
+  // The card's brand, such as `visa`, or the name of the bank.
+  string brand = 3;
+  // The last four digits of the card or account number.
+  string last4 = 4;
+  // The month the card expires, from 1 to 12. 0 for a bank account.
+  int32 exp_month = 5;
+  // The year the card expires. 0 for a bank account.
+  int32 exp_year = 6;
+  // Whether this is the default card.
+  bool is_default = 7;
+  int64 create_time_unix = 8;
+  // `CARD` or `US_BANK_ACCOUNT`.
+  PaymentMethodType type = 9;
+  // Whether Metalhost can charge it without you being there, as automatic payments need.
+  bool off_session_authorized = 10;
+}
+
+message AttachPaymentMethodRequest {
+  // An ID of your own for the payment method. Required.
+  string name = 1;
+  string billing_account_name = 2;
+  // The ID that Stripe gave the card or bank account, such as `pm_1Q…`. Required. Card numbers never go to Metalhost.
+  string stripe_payment_method_id = 3;
+  // Make it the default card. A bank account cannot be the default.
+  bool make_default = 4;
+  // The ID of the finished bank setup. Required for a bank account.
+  string stripe_setup_intent_id = 5;
+}
+
+message AttachPaymentMethodResponse {
+  PaymentMethod payment_method = 1;
+}
+
+message ListPaymentMethodsRequest {
+  string billing_account_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListPaymentMethodsResponse {
+  repeated PaymentMethod payment_methods = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message DetachPaymentMethodRequest {
+  string name = 1;
+}
+
+message DetachPaymentMethodResponse {}
+
+message SetDefaultPaymentMethodRequest {
+  string name = 1;
+}
+
+message SetDefaultPaymentMethodResponse {
+  PaymentMethod payment_method = 1;
+}
+
+// A monthly usage statement.
+message Invoice {
+  string name = 1;
+  string billing_account_name = 2;
+  // The beginning of the month it covers.
+  int64 period_start_unix = 3;
+  // The end of the month it covers. This moment is not part of it.
+  int64 period_end_unix = 4;
+  // The currency, such as `USD`.
+  string currency = 5;
+  // The total with tax.
+  int64 amount_minor = 6;
+  // `FINALIZED` once the month is closed.
+  string status = 7;
+  int64 create_time_unix = 8;
+  // When the month was closed.
+  int64 finalize_time_unix = 9;
+  // Not used. It is always null, because the wallet pays for usage as it happens.
+  int64 pay_time_unix = 10;
+  // What was used, one line for each meter and project. Only in the answer for a single statement. Empty in the list.
+  repeated InvoiceLineItem line_items = 11;
+  // The total without tax.
+  int64 subtotal_minor = 12;
+  // The tax.
+  int64 tax_minor = 13;
+  // What the wallet paid, always the whole amount.
+  int64 amount_paid_minor = 14;
+  // Always 0, because usage is paid from the wallet.
+  int64 amount_due_minor = 15;
+  // What else went in and out of the wallet in that month. Null for some older statements.
+  UsageStatementSettlement statement_settlement = 16;
+}
+
+message UsageStatementSettlement {
+  // The end of the month. What was booked from then on is not in it.
+  int64 as_of_unix = 1;
+  // What you added to the wallet.
+  int64 wallet_funding_minor = 2;
+  // What was refunded of it.
+  int64 wallet_funding_refunds_minor = 3;
+  // What the wallet paid on invoices.
+  int64 wallet_invoice_payments_minor = 4;
+  // Credit that was added, such as from a promotion or a credit note.
+  int64 wallet_credits_minor = 5;
+  // Corrections of the balance by Metalhost. A negative amount took money out of the wallet.
+  int64 wallet_adjustments_minor = 6;
+  // What you paid on invoices by card, bank account or wire.
+  int64 other_invoice_payments_minor = 7;
+  // Payments on invoices that were returned.
+  int64 other_invoice_payment_reversals_minor = 8;
+  // What was still open on invoices at the end of the month.
+  int64 other_invoice_amount_due_minor = 9;
+}
+
+message InvoiceLineItem {
+  // What is measured, such as `compute.ram.runtime_hours`.
+  string meter = 1;
+  string display_name = 2;
+  // How much was used, in the unit of the meter.
+  double quantity = 3;
+  int64 unit_price_minor = 4;
+  // What it cost without tax.
+  int64 amount_minor = 5;
+  // The price of one unit. When the price changed in the month, the average.
+  string unit_price_minor_decimal = 6;
+  // The tax on the line.
+  int64 tax_minor = 7;
+  string project_name = 8;
+  // The kind of product that the tax was worked out for.
+  string product = 9;
+  // The first day of the earlier month that this line corrects, such as `2026-11-01`. Empty for usage of this month.
+  string adjustment_for_period_start_date = 10;
+}
+
+message ListInvoicesRequest {
+  string billing_account_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListInvoicesResponse {
+  repeated Invoice invoices = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetInvoiceRequest {
+  string name = 1;
+}
+
+message GetInvoiceResponse {
+  Invoice invoice = 1;
+}
+
+message DownloadInvoicePDFRequest {
+  string name = 1;
+}
+
+message DownloadInvoicePDFResponse {
+  // The link to the PDF. It needs no key, so do not pass it on.
+  string download_url = 1;
+  // Until when the link works.
+  int64 expires_at_unix = 2;
+}
+
+// The alert is armed again by clearing the *_fired_at columns when the condition is over.
+
+message WalletAlertConfig {
+  string wallet_name = 1;
+  // You get an email when the balance falls below this. "0.00" when this alert is off.
+  int64 balance_alert_minor = 2;
+  // You get an email when the balance lasts for fewer days than this at the present spend. 0 when this alert is off.
+  int32 days_remaining_alert = 3;
+  // When the balance alert was sent. Null once the balance has recovered.
+  int64 last_balance_fired_at_unix = 4;
+  // When the days alert was sent. Null once the wallet has recovered.
+  int64 last_days_fired_at_unix = 5;
+  // The wallet's currency, such as `USD`.
+  string currency = 6;
+}
+
+message ConfigureWalletAlertsRequest {
+  string wallet_name = 1;
+  // Email me when the balance falls below this amount. "0" turns the alert off. Leave it out to keep it as it is.
+  optional int64 balance_alert_minor = 2;
+  // Email me when the balance lasts for fewer days than this. 0 turns the alert off. Leave it out to keep it as it is.
+  optional int32 days_remaining_alert = 3;
+}
+
+message ConfigureWalletAlertsResponse {
+  WalletAlertConfig config = 1;
+}
+
+message GetWalletAlertsRequest {
+  string wallet_name = 1;
+}
+
+message GetWalletAlertsResponse {
+  WalletAlertConfig config = 1;
+}
+
+message AutoRechargeConfig {
+  string wallet_name = 1;
+  // Whether automatic top-up is on.
+  bool enabled = 2;
+  // The card is charged when the balance falls below this.
+  int64 threshold_minor = 3;
+  // How much is added each time.
+  int64 amount_minor = 4;
+  // The card that is charged.
+  string payment_method_name = 5;
+  // The wallet's currency, such as `USD`.
+  string currency = 6;
+  // When it last charged the card. Null when it never did.
+  int64 last_auto_recharge_at_unix = 7;
+}
+
+message ConfigureAutoRechargeRequest {
+  string wallet_name = 1;
+  // True turns it on, false or left out turns it off. Turning it off keeps the other settings.
+  bool enabled = 2;
+  // Charge the card when the balance falls below this. Required to turn it on, and ignored otherwise.
+  int64 threshold_minor = 3;
+  // How much to add each time, at least "5.00". Required to turn it on, and ignored otherwise.
+  int64 amount_minor = 4;
+  // The saved card to charge. It cannot be a bank account. Required to turn it on, and ignored otherwise.
+  string payment_method_name = 5;
+}
+
+message ConfigureAutoRechargeResponse {
+  AutoRechargeConfig config = 1;
+}
+
+message GetAutoRechargeConfigRequest {
+  string wallet_name = 1;
+}
+
+message GetAutoRechargeConfigResponse {
+  AutoRechargeConfig config = 1;
+}
+
+message PublicMeterRate {
+  // What is measured, such as `compute.ram.runtime_hours`.
+  string meter = 1;
+  // The currency, such as `USD`.
+  string currency = 2;
+  // Rounded view for clients that don't parse decimals. Use unit_price_minor_decimal
+  // for the exact NUMERIC rate (configurator rates are sub-cent).
+  int64 unit_price_minor = 3;
+  string display_name = 4;
+  // Since when this price applies.
+  int64 effective_at_unix = 5;
+  // The price of one unit.
+  string unit_price_minor_decimal = 6;
+}
+
+message ListPublicMeterRatesRequest {
+  // Only meters that begin with this, such as `compute.gpu.`.
+  string meter_prefix = 1;
+  // Only prices in this currency, such as `USD`. Leave it out for all.
+  string currency = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListPublicMeterRatesResponse {
+  repeated PublicMeterRate public_meter_rates = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message BillingAccount {
+  string name = 1;
+  string organization_name = 2;
+  string display_name = 3;
+  // `ACTIVE` or `SUSPENDED`.
+  string state = 4;
+  int64 create_time_unix = 5;
+  // Why it is suspended, such as `low_balance`, which ends when you add money. Empty while it is active.
+  string suspended_reason = 6;
+}
+
+message Wallet {
+  string name = 1;
+  string billing_account_name = 2;
+  // The currency, such as `USD`.
+  string currency = 3;
+  int64 create_time_unix = 4;
+}
+
+enum PostingDirection {
+  POSTING_DIRECTION_UNSPECIFIED = 0;
+  POSTING_DIRECTION_DEBIT = 1;
+  POSTING_DIRECTION_CREDIT = 2;
+}
+
+message LedgerPosting {
+  string account_code = 1;
+  int64 amount_minor = 2;
+  string currency = 3;
+  PostingDirection direction = 4;
+}
+
+message ListBillingAccountsRequest {
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 1;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 2;
+}
+
+message ListBillingAccountsResponse {
+  repeated BillingAccount billing_accounts = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetBillingAccountRequest {
+  string name = 1;
+}
+
+message GetBillingAccountResponse {
+  BillingAccount billing_account = 1;
+}
+
+message GetWalletRequest {
+  string name = 1;
+}
+
+message GetWalletResponse {
+  Wallet wallet = 1;
+}
+
+message GetWalletBalanceRequest {
+  string name = 1;
+}
+
+message GetWalletBalanceResponse {
+  string wallet_name = 1;
+  // What you can spend. It is negative when more was used than was in the wallet.
+  int64 balance_minor = 2;
+  // The currency, such as `USD`.
+  string currency = 3;
+  // When money last went in or out.
+  int64 last_journal_unix = 4;
+  // The estimated tax on usage that is not booked yet. It is already taken off the balance.
+  int64 estimated_unposted_tax_minor = 5;
+}
+
+// Ledger posting shapes used by usage query responses and internal settlement paths.
+
+message RecordJournalEntryRequest {
+  string wallet_name = 1;
+  string idempotency_key = 2;
+  string description = 3;
+  repeated LedgerPosting postings = 4;
+}
+
+message RecordJournalEntryResponse {
+  string journal_entry_id = 1;
+}
+
+// Cost forecast messages.
+
+message GetCostForecastRequest {
+  // Billing account scope. Caller must hold admin/editor/viewer on the org.
+  string billing_account_name = 1;
+  // `daily`, `weekly` or `monthly`, which is the default. The current one is taken, in UTC. A week begins on Monday.
+  string period = 2;
+}
+
+message GetCostForecastResponse {
+  // The currency, such as `USD`.
+  string currency = 1;
+  // What was spent in the period so far, also when the period is a day or a week.
+  int64 mtd_spend_minor = 2;
+  // How many days of the period have begun. It is 1 on the first day.
+  int32 days_elapsed = 3;
+  // How many days the period has.
+  int32 days_in_period = 4;
+  // What the whole period will cost when every day costs as much as the average so far.
+  int64 projected_period_total_minor = 5;
+  // The average of one day so far.
+  int64 daily_run_rate_minor = 6;
+  // The beginning of the period.
+  int64 period_start_unix = 7;
+  // The end of the period.
+  int64 period_end_unix = 8;
+}
+
+// Refunds intentionally not exposed to customers — they open a support ticket and the
+// operator issues the refund, which credits the wallet accordingly.
+
+// -----------------------------------------------------------------------------
+// Top-ups (Stripe / Coinbase)
+// -----------------------------------------------------------------------------
+
+message TopUp {
+  string name = 1;
+  string wallet_name = 2;
+  // `stripe-card`, `coinbase`, or `manual` for credit that Metalhost added. `stripe-card` also stands for a US bank
+  // account that you paid with through Stripe.
+  string method = 3;
+  int64 amount_minor = 4;
+  // The currency, such as `usd`.
+  string currency = 5;
+  // `PENDING` until the payment is confirmed, then `SUCCEEDED` or `FAILED`. Only a succeeded top-up is in the wallet.
+  string state = 6;
+  // The payment's ID at Stripe or Coinbase.
+  string external_id = 7;
+  // Journal entry posted when state=SUCCEEDED. Empty in PENDING/FAILED.
+  string journal_entry_id = 8;
+  int64 create_time_unix = 9;
+  int64 update_time_unix = 10;
+}
+
+message CreateStripeTopUpIntentRequest {
+  string wallet_name = 1;
+  // How much to add, from "5.00" to "10000.00".
+  int64 amount_minor = 2;
+  // The wallet's currency. The default is `usd`.
+  string currency = 3;
+  // The saved card to charge now. Leave it out to pay with a new card or bank account.
+  string payment_method_name = 4;
+  // Required with payment_method_name, whose card is charged by this request: repeating a
+  // request with the same key returns the top-up it started and does not charge the card again.
+  // Use a new key for another top-up, and after a declined card.
+  string idempotency_key = 5;
+}
+
+message CreateStripeTopUpIntentResponse {
+  TopUp top_up = 1;
+  // Pass it to Stripe.js to finish the payment. Empty when a saved card was charged.
+  string client_secret = 2;
+}
+
+// CreateCardSetupIntent — card-save flow (no charge). Returns the client_secret the
+// frontend's Stripe <PaymentElement> binds to; after Stripe confirms, the SPA calls
+// AttachPaymentMethod with the returned payment_method_id to persist + attach to the
+// customer.
+message CreateCardSetupIntentRequest {
+  // billing-accounts/<org-slug>. The Stripe customer attached to this billing account
+  // is reused (or created on the fly).
+  string billing_account_name = 1;
+  // Optional client-stamped idempotency key. Repeated calls with the same key return the
+  // same SetupIntent client_secret (Stripe handles dedup).
+  string idempotency_key = 2;
+}
+
+message CreateCardSetupIntentResponse {
+  // Pass it to Stripe.js to collect the card.
+  string client_secret = 1;
+}
+
+message CreateBankAccountSetupIntentRequest {
+  string billing_account_name = 1;
+  string idempotency_key = 2;
+}
+
+message CreateBankAccountSetupIntentResponse {
+  // Pass it to Stripe.js to verify the bank account.
+  string client_secret = 1;
+  // The ID of the setup. Send it along when you save the bank account.
+  string stripe_setup_intent_id = 2;
+}
+
+message GetBankAccountSetupIntentRequest {
+  string billing_account_name = 1;
+  string stripe_setup_intent_id = 2;
+}
+
+message GetBankAccountSetupIntentResponse {
+  // Pass it to Stripe.js to go on with the verification.
+  string client_secret = 1;
+}
+
+message CreateCoinbaseTopUpCheckoutRequest {
+  string wallet_name = 1;
+  // How much to add, from "5.00" to "10000.00". You pay the same amount in USDC.
+  int64 amount_minor = 2;
+  // Only `usd`, which is also the default.
+  string currency = 3;
+  string idempotency_key = 4;
+}
+
+message CreateCoinbaseTopUpCheckoutResponse {
+  TopUp top_up = 1;
+  // The Coinbase page where you pay.
+  string hosted_url = 2;
+}
+
+message ListTopUpsRequest {
+  string wallet_name = 1;
+  // Only top-ups in this state: `PENDING`, `SUCCEEDED` or `FAILED`.
+  string state = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+message ListTopUpsResponse {
+  repeated TopUp top_ups = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetTopUpRequest { string name = 1; }
+message GetTopUpResponse { TopUp top_up = 1; }
+
+// -----------------------------------------------------------------------------
+// Usage query + export
+// -----------------------------------------------------------------------------
+
+message QueryUsageRequest {
+  // Only the usage of this project.
+  string project_name = 1;
+  // Only the usage of this organization.
+  string organization_name = 2;
+  // Only meters that begin with this, such as `storage.`.
+  string meter_prefix = 3;
+  // The first day to include. A time within a day counts as the whole day, in UTC. Leave it out to begin with the
+  // oldest usage.
+  int64 start_time_unix = 4;
+  // Where to stop. A time within a day includes that whole day, midnight does not include the day that begins. Leave
+  // it out to go up to now.
+  int64 end_time_unix = 5;
+  // Sum up by `day`, which is the default, or by `month`.
+  string bucket = 6;
+  // What to split each day or month by: `project`, `meter`, `resource`, `datacenter`, or several of them. Without any
+  // you get one row for each day or month.
+  repeated string group_by = 7;
+  // How many to return, up to 500. The default is 50.
+  int32 page_size = 8;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 9;
+}
+
+message UsageRow {
+  // The day or month of this row, by its beginning in UTC.
+  int64 bucket_start_unix = 1;
+  // Null unless you group by `project`.
+  string project_name = 2;
+  // What is measured, such as `compute.ram.runtime_hours`. Empty unless you group by `meter`.
+  string meter = 3;
+  // Null unless you group by `datacenter`.
+  string datacenter_name = 4;
+  // Null unless you group by `resource`.
+  string resource_name = 5;
+  // How much was used, as a decimal number in text. Only useful when you group by `meter`, because meters have
+  // different units.
+  string quantity = 6;
+  // The unit of quantity.
+  string unit = 7;
+  // What it cost without tax, rounded to whole cents.
+  int64 cost_minor = 8;
+  // Always `USD`.
+  string currency = 9;
+  // The name of the VM, also of a deleted one. Empty for everything else.
+  string resource_label = 10;
+}
+
+message QueryUsageResponse {
+  repeated UsageRow rows = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+  // Not used. It is always 0.
+  int64 egress_free_gib = 3;
+}
+
+message ExportUsageRequest {
+  // Only the usage of this project.
+  string project_name = 1;
+  // Only the usage of this organization.
+  string organization_name = 2;
+  // Only meters that begin with this, such as `storage.`.
+  string meter_prefix = 3;
+  // The first day to include. A time within a day counts as the whole day, in UTC. Leave it out to begin with the
+  // oldest usage.
+  int64 start_time_unix = 4;
+  // Where to stop. A time within a day includes that whole day, midnight does not include the day that begins. Leave
+  // it out to go up to now.
+  int64 end_time_unix = 5;
+  // `csv`, which is the default, or `ndjson` with one object on each line.
+  string format = 6;
+  // The most rows to export, up to 1000000. The default is 100000. The oldest usage comes first and what does not fit
+  // is left out.
+  int32 max_rows = 7;
+}
+
+message ExportUsageResponse {
+  // The link to the file. It needs no key, so do not pass it on.
+  string download_url = 1;
+  // Until when the link works.
+  int64 expires_at_unix = 2;
+  // How many rows are in the file. When it is as high as maxRows, there may be more.
+  int64 row_count = 3;
+  // Where Metalhost stores the file. You do not need it.
+  string object_key = 4;
+}
+
+// Commitment / reservation messages intentionally not modeled — see ComputeService.BillingMode
+// for the per-VM monthly billing replacement.
+
+// Per-project spend breakdown (#208).
+message GetProjectSpendBreakdownRequest {
+  string billing_account_name = 1;
+  // `daily`, `weekly` or `monthly`, which is the default. The current one is taken, in UTC. A week begins on Monday.
+  string period = 2;
+}
+message ProjectSpend {
+  string project_name = 1;
+  string display_name = 2;
+  // What the project spent in the period, without tax.
+  int64 cost_minor = 3;
+}
+message GetProjectSpendBreakdownResponse {
+  // The projects, the most expensive one first. A deleted project is in it when it cost something in the period.
+  repeated ProjectSpend projects = 1;
+  // The currency, such as `USD`.
+  string currency = 2;
+  // What all projects spent together.
+  int64 total_minor = 3;
+  // The beginning of the period.
+  int64 period_start_unix = 4;
+  // The end of the period.
+  int64 period_end_unix = 5;
+}

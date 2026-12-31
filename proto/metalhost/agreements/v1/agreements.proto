@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package metalhost.agreements.v1;
+
+// The bare-metal service terms and the agreements that an organization signs.
+service AgreementService {
+  // Read which version of the bare-metal service terms applies now, and where its text is. It needs no key. The answer
+  // is empty while none is published.
+  rpc GetServiceTerms(GetServiceTermsRequest) returns (GetServiceTermsResponse);
+  // List the agreements of an organization, the newest first.
+  rpc ListAgreements(ListAgreementsRequest) returns (ListAgreementsResponse);
+  // Read one agreement and whether it is waiting for your signature.
+  rpc GetAgreement(GetAgreementRequest) returns (GetAgreementResponse);
+  // Get a link to sign the agreement. It works once and for five minutes. Only the person the agreement was sent to
+  // can sign, and they have to be an admin of the organization.
+  rpc CreateSigningSession(CreateSigningSessionRequest) returns (CreateSigningSessionResponse);
+  // Get a link to download the signed agreement, or the order form as it was sent. The link works for 10 minutes.
+  rpc GetAgreementDocumentUrl(GetAgreementDocumentUrlRequest) returns (GetAgreementDocumentUrlResponse);
+}
+
+enum AgreementKind {
+  AGREEMENT_KIND_UNSPECIFIED = 0;
+  AGREEMENT_KIND_MASTER_AGREEMENT = 1;
+  AGREEMENT_KIND_ORDER_FORM = 2;
+  // The master agreement and an order form, signed together.
+  AGREEMENT_KIND_MASTER_AGREEMENT_AND_ORDER_FORM = 3;
+}
+
+enum AgreementState {
+  AGREEMENT_STATE_UNSPECIFIED = 0;
+  // The documents are being prepared for signing.
+  AGREEMENT_STATE_PREPARING = 1;
+  AGREEMENT_STATE_AWAITING_YOUR_SIGNATURE = 2;
+  // Signed by the customer; waiting for Metalhost to sign.
+  AGREEMENT_STATE_AWAITING_COUNTERSIGNATURE = 3;
+  // Signed by both sides.
+  AGREEMENT_STATE_SIGNED = 4;
+  AGREEMENT_STATE_DECLINED = 5;
+  AGREEMENT_STATE_CANCELLED = 6;
+}
+
+enum AgreementDocument {
+  AGREEMENT_DOCUMENT_UNSPECIFIED = 0;
+  // The signed documents with the signing certificate.
+  AGREEMENT_DOCUMENT_SIGNED = 1;
+  // The order form as sent for signing.
+  AGREEMENT_DOCUMENT_ORDER_FORM_DRAFT = 2;
+}
+
+// One version of the bare-metal service terms.
+message ServiceTerms {
+  string version = 1;
+  string title = 2;
+  // Where to read the text.
+  string document_url = 3;
+  // The SHA-256 checksum of the text in lowercase hex, to prove which text you accepted.
+  string content_sha256 = 4;
+  int64 published_at_unix = 5;
+}
+
+message Agreement {
+  string name = 1;
+  string organization_name = 2;
+  // What is signed: the master agreement, an order form, or both together.
+  AgreementKind kind = 3;
+  // `PREPARING` while the documents are made, then `AWAITING_YOUR_SIGNATURE`, then `AWAITING_COUNTERSIGNATURE` until
+  // Metalhost signs, then `SIGNED`. `DECLINED` and `CANCELLED` are final.
+  AgreementState state = 4;
+  // The bare-metal order it belongs to. Null when it belongs to none.
+  string order_name = 5;
+  // The person who signs for your organization.
+  string signer_name = 6;
+  // True when you are that person and can sign now.
+  bool you_can_sign = 7;
+  // When it was ready to sign. Null until then.
+  int64 sent_at_unix = 8;
+  // When your organization signed. Null until then.
+  int64 signed_by_customer_at_unix = 9;
+  // When both sides had signed. Null until then.
+  int64 completed_at_unix = 10;
+  // True when the signed copy can be downloaded, usually a few minutes after both sides signed.
+  bool signed_document_available = 11;
+  // True when the order form can be downloaded as it was sent.
+  bool order_form_draft_available = 12;
+  // What the signer wrote when they declined. Empty otherwise.
+  string decline_reason = 13;
+  // True when both sides signed it on paper or elsewhere, and Metalhost only keeps the copy.
+  bool signed_outside = 14;
+}
+
+message GetServiceTermsRequest {}
+
+message GetServiceTermsResponse {
+  // The current version. Null while none is published.
+  ServiceTerms terms = 1;
+}
+
+message ListAgreementsRequest {
+  string organization_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListAgreementsResponse {
+  repeated Agreement agreements = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetAgreementRequest {
+  string name = 1;
+}
+
+message GetAgreementResponse {
+  Agreement agreement = 1;
+}
+
+message CreateSigningSessionRequest {
+  string name = 1;
+  // The page of the Metalhost dashboard to open after signing, as a path such as `/o/acme/orders/123`. It is needed
+  // and has to begin with `/o/` and your organization's ID.
+  string return_path = 2;
+}
+
+message CreateSigningSessionResponse {
+  // The page to sign on. Open it in the signer's browser.
+  string url = 1;
+  // When the link stops working.
+  int64 expires_at_unix = 2;
+}
+
+message GetAgreementDocumentUrlRequest {
+  string name = 1;
+  // `SIGNED` for the copy that both sides signed, `ORDER_FORM_DRAFT` for the order form as it was sent for signing.
+  AgreementDocument document = 2;
+}
+
+message GetAgreementDocumentUrlResponse {
+  // The link to download the PDF.
+  string url = 1;
+  // When the link stops working.
+  int64 expires_at_unix = 2;
+}

@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package metalhost.health.v1;
+
+// Tells whether the API answers.
+service HealthService {
+  // Check that the API answers. It needs no key.
+  rpc Check(CheckRequest) returns (CheckResponse);
+}
+
+message CheckRequest {}
+
+message CheckResponse {
+  // `ok` when the API answers.
+  string status = 1;
+  // The version of the API's software.
+  string version = 2;
+}

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	iamv1 "github.com/AES-Services/metalhost-sdk/gen/go/aes/iam/v1"
-	monitoringv1 "github.com/AES-Services/metalhost-sdk/gen/go/aes/monitoring/v1"
-	"github.com/AES-Services/metalhost-sdk/gen/go/aes/monitoring/v1/monitoringv1connect"
+	iamv1 "github.com/AES-Services/metalhost-sdk/gen/go/metalhost/iam/v1"
+	monitoringv1 "github.com/AES-Services/metalhost-sdk/gen/go/metalhost/monitoring/v1"
+	"github.com/AES-Services/metalhost-sdk/gen/go/metalhost/monitoring/v1/monitoringv1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -45,7 +45,7 @@ func TestSeptemberFollowupContracts(t *testing.T) {
 			}
 		})
 	}
-	const procedure = "/aes.monitoring.v1.MonitoringService/SetEnhancedMonitoringPaused"
+	const procedure = "/metalhost.monitoring.v1.MonitoringService/SetEnhancedMonitoringPaused"
 	if monitoringv1connect.MonitoringServiceSetEnhancedMonitoringPausedProcedure != procedure {
 		t.Fatal("procedure changed")
 	}
@@ -53,7 +53,7 @@ func TestSeptemberFollowupContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{procedure, "allProjectCredentials", "webhookUrl"} {
+	for _, field := range []string{"/v1/projects/{project}/vms/{vm}/monitoring/enhanced/paused", "allProjectCredentials", "webhookUrl"} {
 		if !strings.Contains(string(spec), field) {
 			t.Fatalf("OpenAPI missing %s", field)
 		}

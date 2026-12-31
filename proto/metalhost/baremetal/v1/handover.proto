@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package metalhost.baremetal.v1;
+
+import "metalhost/baremetal/v1/sales_types.proto";
+
+// The handover of a new server: test results, acceptance and problem reports.
+service BareMetalHandoverService {
+  // Show how a new server is handed over to you: its test results, and until when you can accept it or report a
+  // problem. Not found for a server that did not come from an order or is still being prepared.
+  rpc GetBareMetalHandover(GetBareMetalHandoverRequest) returns (GetBareMetalHandoverResponse);
+  // Accept a server that was ordered with a signed order form. Its contract term and billing start today, and this
+  // cannot be undone. Other servers start by themselves when they are ready, so there is nothing to accept.
+  rpc AcceptBareMetalServer(AcceptBareMetalServerRequest) returns (AcceptBareMetalServerResponse);
+  // Report that a new server is not as ordered. With a signed order form, the time to accept it stops until Metalhost
+  // has resolved the report. Otherwise billing goes on, and Metalhost fixes the problem or credits you.
+  rpc ReportBareMetalHandoverProblem(ReportBareMetalHandoverProblemRequest) returns (ReportBareMetalHandoverProblemResponse);
+  // Get a URL to download the test report of a server. It works for 5 minutes.
+  rpc GetBareMetalBurnInReportUrl(GetBareMetalBurnInReportUrlRequest) returns (GetBareMetalBurnInReportUrlResponse);
+}
+
+message GetBareMetalHandoverRequest {
+  string lease_name = 1;
+}
+
+message GetBareMetalHandoverResponse {
+  BareMetalHandover handover = 1;
+}
+
+message AcceptBareMetalServerRequest {
+  string lease_name = 1;
+  // The readyNoticeCount of the handover that you saw. When a newer notice was sent since, nothing is accepted and the
+  // call fails.
+  int32 expected_ready_notice_count = 2;
+}
+
+message AcceptBareMetalServerResponse {
+  BareMetalHandover handover = 1;
+}
+
+message ReportBareMetalHandoverProblemRequest {
+  string lease_name = 1;
+  // `HARDWARE_MISMATCH` when the hardware is not what you ordered, `NOT_REACHABLE`, `PERFORMANCE` or `OTHER`.
+  HandoverProblemCategory category = 2;
+  // What is wrong, in 1 to 4000 characters.
+  string description = 3;
+}
+
+message ReportBareMetalHandoverProblemResponse {
+  BareMetalHandover handover = 1;
+}
+
+message GetBareMetalBurnInReportUrlRequest {
+  string lease_name = 1;
+}
+
+message GetBareMetalBurnInReportUrlResponse {
+  // Download the report from here. It needs no key.
+  string url = 1;
+  int64 expires_at_unix = 2;
+}

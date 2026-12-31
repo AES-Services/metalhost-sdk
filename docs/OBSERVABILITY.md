@@ -7,7 +7,7 @@ The APIs preserve existing browser sessions, legacy keys and billing behavior.
 
 ## Credentials and GitHub Actions
 
-Use `aes.iam.v1.AutomationService` for project service accounts, explicit
+Use `metalhost.iam.v1.AutomationService` for project service accounts, explicit
 capabilities, expiring keys and GitHub trusts. Shared automation should use a
 service account; personal keys are appropriate for individual local tooling.
 `monitoring.read` permits metric reads, not VM changes or alert management.

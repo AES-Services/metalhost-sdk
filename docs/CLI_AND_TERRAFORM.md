@@ -1,6 +1,6 @@
 # CLI and Terraform consumers
 
-The released SDK is the shared contract for customer tools. Consumers import generated request/response types and Connect clients from `gen/go/aes/...`; `metalhost.Config` only supplies endpoint normalization and an opt-in authentication/user-agent transport.
+The released SDK is the shared contract for customer tools. Consumers import generated request/response types and clients from `gen/go/metalhost/...`; `metalhost.Config` supplies the endpoint and the transport that signs in and calls the REST API.
 
 ## Public CLI
 
@@ -28,4 +28,4 @@ When implemented, the provider should:
 - model asynchronous operations through provider create/read/update/delete timeouts;
 - pin and deliberately upgrade the SDK so provider behavior does not change when this repository's `main` branch moves.
 
-The generated OpenAPI document can support documentation and non-Go tooling, but the Go provider should use the generated Connect clients as its wire contract.
+The generated OpenAPI document can support documentation and non-Go tooling, but the Go provider should use the generated clients.

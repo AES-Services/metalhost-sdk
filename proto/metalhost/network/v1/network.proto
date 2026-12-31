@@ -1,0 +1,1279 @@
+syntax = "proto3";
+
+package metalhost.network.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Networks, addresses, firewall, security groups and load balancers of VMs. An answer to a change means that it is
+// accepted and saved, not that the datacenter applies it yet: the operation tells that. Reads never claim that traffic
+// flows.
+
+// The networks, addresses and traffic rules of your VMs.
+service NetworkService {
+  // List the VPCs of a project. To see the datacenters of a VPC, read that VPC.
+  rpc ListVpcs(ListVpcsRequest) returns (ListVpcsResponse);
+  // Read one VPC, with the datacenters that it is attached to.
+  rpc GetVpc(GetVpcRequest) returns (GetVpcResponse);
+  // List the subnets of a VPC. To see the datacenters of a subnet, read that subnet.
+  rpc ListVpcSubnets(ListVpcSubnetsRequest) returns (ListVpcSubnetsResponse);
+  // Read one subnet of a VPC, with the datacenters that it is attached to.
+  rpc GetVpcSubnet(GetVpcSubnetRequest) returns (GetVpcSubnetResponse);
+  // Create a VPC, a private network that only your VMs share. It is empty at first: add a subnet, attach the subnet to
+  // a datacenter, then create a network for it that VMs can use.
+  rpc CreateVpc(CreateVpcRequest) returns (CreateVpcResponse);
+  // Add a subnet with a private IPv4 range to a VPC. The range cannot be changed later. Attach the subnet to a
+  // datacenter before VMs can use it.
+  rpc CreateVpcSubnet(CreateVpcSubnetRequest) returns (CreateVpcSubnetResponse);
+  // Rename a VPC. Nothing else of it can be changed.
+  rpc UpdateVpc(UpdateVpcRequest) returns (UpdateVpcResponse);
+  // Rename a subnet. Its address range and DNS servers cannot be changed.
+  rpc UpdateVpcSubnet(UpdateVpcSubnetRequest) returns (UpdateVpcSubnetResponse);
+  // Delete a VPC. Delete its subnets and detach it from every datacenter first.
+  rpc DeleteVpc(DeleteVpcRequest) returns (DeleteVpcResponse);
+  // Delete a subnet of a VPC. First detach the VPC from every datacenter that the subnet is attached to.
+  rpc DeleteVpcSubnet(DeleteVpcSubnetRequest) returns (DeleteVpcSubnetResponse);
+  // Make a subnet available in a datacenter. It takes a while and answers with an operation to follow. When that is
+  // done, create a network for the subnet there.
+  rpc AttachVpcSubnet(AttachVpcSubnetRequest) returns (AttachVpcSubnetResponse);
+  // Remove a VPC and all its subnets from one datacenter. Delete its VMs, disks, file shares and load balancers there
+  // first. The VPC, its subnets and its other datacenters stay. It takes a while and answers with an operation to
+  // follow.
+  rpc DetachVpcDatacenter(DetachVpcDatacenterRequest) returns (DetachVpcDatacenterResponse);
+  // Make a subnet usable for VMs in one datacenter. Attach the subnet there first. A new VM names the network that you
+  // create here.
+  rpc CreateNetwork(CreateNetworkRequest) returns (CreateNetworkResponse);
+  // List the networks that the project's VMs can use.
+  rpc ListNetworks(ListNetworksRequest) returns (ListNetworksResponse);
+  // Add a firewall rule for a VM's internet traffic. New connections from the internet are refused until a rule allows
+  // them, SSH included. Security groups control the traffic between your own VMs. It answers with an operation, and
+  // the rule is in force when that is done.
+  rpc CreateFirewallRule(CreateFirewallRuleRequest) returns (CreateFirewallRuleResponse);
+  // List the firewall rules of a project, or of one VM.
+  rpc ListFirewallRules(ListFirewallRulesRequest) returns (ListFirewallRulesResponse);
+  // Delete a firewall rule. Connections that it allowed can break. It answers with an operation, and the rule is gone
+  // when that is done.
+  rpc DeleteFirewallRule(DeleteFirewallRuleRequest) returns (DeleteFirewallRuleResponse);
+
+  // Read whether a VM may reach the internet and use IPv6 internet traffic.
+  rpc GetVmInternetPolicy(GetVmInternetPolicyRequest) returns (GetVmInternetPolicyResponse);
+  // Switch a VM's outbound internet access and its IPv6 internet traffic on or off. The VM keeps its addresses, and
+  // its firewall rules still apply. It answers with an operation, and the change is in force when that is done.
+  rpc UpdateVmInternetPolicy(UpdateVmInternetPolicyRequest) returns (UpdateVmInternetPolicyResponse);
+  // Read how a VM is reached from the internet: its public IPv4 addresses, its IPv6 prefix, its internet switches and
+  // the number of its inbound firewall rules.
+  rpc GetVmPublicAccess(GetVmPublicAccessRequest) returns (GetVmPublicAccessResponse);
+  // Give a VM a public IPv4 address, a new one or one that you reserved. A new address costs money from then on. The
+  // first address becomes the VM's main address. It answers with an operation to follow.
+  rpc AddVmPublicIpv4(AddVmPublicIpv4Request) returns (AddVmPublicIpv4Response);
+  // Take a public IPv4 address from a VM. An address that was added as new is released for good unless you set keep, a
+  // reserved one stays yours. If it was the main address, the oldest remaining one becomes main. It answers with an
+  // operation to follow.
+  rpc RemoveVmPublicIpv4(RemoveVmPublicIpv4Request) returns (RemoveVmPublicIpv4Response);
+  // Make a public IPv4 address the VM's main one, or switch it between shared and dedicated. Connections to the
+  // address can break while it changes. It answers with an operation to follow.
+  rpc UpdateVmPublicIpv4(UpdateVmPublicIpv4Request) returns (UpdateVmPublicIpv4Response);
+  // Read a VM's network interface: its private addresses, its IPv6 prefix, and the settings for an operating system
+  // that you configure by hand.
+  rpc GetVmNetworkInterfaces(GetVmNetworkInterfacesRequest) returns (GetVmNetworkInterfacesResponse);
+  // Give a VM another private IPv4 address, up to 64 of them. Most VMs set it up at their next restart. To use it
+  // before, or in a system that was installed from an ISO, set it up in the operating system yourself. It answers with
+  // an operation to follow.
+  rpc AddVmIpv4Alias(AddVmIpv4AliasRequest) returns (AddVmIpv4AliasResponse);
+  // Take an additional private IPv4 address from a VM. If a public IP is attached to it, detach that first and wait
+  // until that is done. It answers with an operation to follow.
+  rpc RemoveVmIpv4Alias(RemoveVmIpv4AliasRequest) returns (RemoveVmIpv4AliasResponse);
+  // Choose which of a VM's public IPv4 addresses new outbound connections come from. Check the allowlists that name
+  // the old one. It answers with an operation to follow.
+  rpc SetVmDefaultPublicIp(SetVmDefaultPublicIpRequest) returns (SetVmDefaultPublicIpResponse);
+
+  // Read one public IPv4 address and what it is attached to.
+  rpc GetPublicIp(GetPublicIpRequest) returns (GetPublicIpResponse);
+  // List the public IPv4 addresses of a project, attached or not. Addresses of load balancers are only in the list
+  // when you ask for them.
+  rpc ListPublicIps(ListPublicIpsRequest) returns (ListPublicIpsResponse);
+  // Reserve a public IPv4 address in a datacenter. It costs money until you release it, attached or not. Attach it to
+  // a VM when you need it.
+  rpc ReservePublicIp(ReservePublicIpRequest) returns (ReservePublicIpResponse);
+  // Attach a reserved public IPv4 address to a private IPv4 address of a VM in the same datacenter. The VM's first
+  // public address is also the one that its outbound connections come from. It answers with an operation, and the
+  // address works when that is done.
+  rpc AttachPublicIp(AttachPublicIpRequest) returns (AttachPublicIpResponse);
+  // Detach a public IPv4 address from its VM. You keep the address and pay for it until you release it. It answers
+  // with an operation, and the address can be attached again or released when that is done.
+  rpc DetachPublicIp(DetachPublicIpRequest) returns (DetachPublicIpResponse);
+  // Give a public IPv4 address back and stop paying for it. Detach it first and wait until that is done. This cannot
+  // be undone: another customer can get the address right away.
+  rpc ReleasePublicIp(ReleasePublicIpRequest) returns (ReleasePublicIpResponse);
+
+  // Create a TCP load balancer with a public IPv4 address of its own in front of VMs of one network. The VMs see the
+  // real address of whoever connects. The address costs money like any other public IPv4. It takes a while and answers
+  // with an operation to follow.
+  rpc CreateLoadBalancer(CreateLoadBalancerRequest) returns (CreateLoadBalancerResponse);
+  // Read one load balancer, with the health of its VMs.
+  rpc GetLoadBalancer(GetLoadBalancerRequest) returns (GetLoadBalancerResponse);
+  // List the load balancers of a project. The health of their VMs is only in the answer for a single one.
+  rpc ListLoadBalancers(ListLoadBalancersRequest) returns (ListLoadBalancersResponse);
+  // Replace the settings of a load balancer: its name, listeners, VMs and drain time. Send all of them, because what
+  // you leave out is cleared or goes back to its default. It answers with an operation to follow.
+  rpc UpdateLoadBalancer(UpdateLoadBalancerRequest) returns (UpdateLoadBalancerResponse);
+  // Delete a load balancer. It takes no new connections, gives open ones the drain time to end, and then its public
+  // IPv4 address is released for good. It answers with an operation to follow.
+  rpc DeleteLoadBalancer(DeleteLoadBalancerRequest) returns (DeleteLoadBalancerResponse);
+
+  // Create a security group, a set of rules for the private traffic between your VMs. Without a group, VMs of one VPC
+  // reach each other freely. Firewall rules control the internet traffic.
+  rpc CreateSecurityGroup(CreateSecurityGroupRequest) returns (CreateSecurityGroupResponse);
+  // Read one security group, with its rules and its VMs.
+  rpc GetSecurityGroup(GetSecurityGroupRequest) returns (GetSecurityGroupResponse);
+  // List the security groups of a project.
+  rpc ListSecurityGroups(ListSecurityGroupsRequest) returns (ListSecurityGroupsResponse);
+  // Replace all rules of a security group. The rules that you leave out are deleted. It answers with an operation, and
+  // the new rules are in force when that is done.
+  rpc UpdateSecurityGroup(UpdateSecurityGroupRequest) returns (UpdateSecurityGroupResponse);
+  // Delete a security group. Remove its VMs first, and the rules of other groups that name it.
+  rpc DeleteSecurityGroup(DeleteSecurityGroupRequest) returns (DeleteSecurityGroupResponse);
+  // Put a VM into a security group. The VM keeps running. Once its groups have a rule for a direction, private traffic
+  // in that direction passes only when a rule allows it.
+  rpc AddVmToSecurityGroup(AddVmToSecurityGroupRequest) returns (AddVmToSecurityGroupResponse);
+  // Take a VM out of a security group. The VM keeps running. Without any group, it is open to all VMs of its VPC
+  // again.
+  rpc RemoveVmFromSecurityGroup(RemoveVmFromSecurityGroupRequest) returns (RemoveVmFromSecurityGroupResponse);
+
+  // Public managed-zone APIs are not offered. Customers manage their public DNS
+  // with their chosen provider and point records at the allocated public IPs.
+  // Private VM-name discovery and subnet resolver selection are separate features.
+  //
+  // Router resources are not exposed; edge routing is managed by Metalhost.
+}
+
+// A datacenter that a VPC or a subnet is attached to.
+message VpcDatacenterMembership {
+  string datacenter_name = 1;
+  // `PRESENT` while it is attached, `ABSENT` once it is detached or being detached.
+  string desired_state = 2;
+  int64 generation = 3;
+  // The last version that the datacenter has applied. While it is behind the version, a change is still under way.
+  int64 observed_generation = 4;
+}
+message Vpc {
+  string name = 1;
+  string project_name = 2;
+  string display_name = 3;
+  int64 version = 4;
+  google.protobuf.Timestamp create_time = 5;
+  google.protobuf.Timestamp update_time = 6;
+  // Where the VPC is attached. Only filled when you read a single VPC.
+  repeated VpcDatacenterMembership datacenters = 7;
+  // True for the VPC that Metalhost made for the project. A VM that names no network of its own is in it.
+  bool is_default = 8;
+}
+message VpcSubnet {
+  string name = 1;
+  string vpc_name = 2;
+  string project_name = 3;
+  string display_name = 4;
+  // The private IPv4 range, such as `10.0.1.0/24`.
+  string ipv4_range = 5;
+  // The public IPv6 range that the VMs' own /64 prefixes come from. Empty until the subnet is attached to a datacenter
+  // with IPv6.
+  string ipv6_range = 6;
+  int64 version = 7;
+  google.protobuf.Timestamp create_time = 8;
+  google.protobuf.Timestamp update_time = 9;
+  // Where the subnet is attached. Only filled when you read a single subnet.
+  repeated VpcDatacenterMembership datacenters = 10;
+  // Your own DNS servers, the preferred one first. Empty when VMs use Metalhost's.
+  repeated string custom_dns_ipv4 = 11;
+}
+message CreateVpcRequest {
+  string project_name = 1;
+  // The name you see in lists, up to 256 characters.
+  string display_name = 2;
+
+  // Required inside. The REST layer fills it in from Idempotency-Key.
+
+  string request_id = 3;
+}
+message CreateVpcResponse {
+  Vpc vpc = 1;
+  // Already done when the answer comes.
+  string operation_name = 2;
+}
+message CreateVpcSubnetRequest {
+  string vpc_name = 1;
+  // The name you see in lists, up to 256 characters.
+  string display_name = 2;
+  // Required. A private IPv4 range such as `10.0.1.0/24`, within 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16, and at
+  // least a /30. It cannot overlap another subnet of the same VPC.
+  string ipv4_range = 3;
+  string request_id = 4;
+  // Up to three IPv4 addresses of DNS servers for the VMs, the preferred one first. Leave it out to use Metalhost's,
+  // which also know the private names of your VMs. It cannot be changed later.
+  repeated string custom_dns_ipv4 = 5;
+}
+message CreateVpcSubnetResponse {
+  VpcSubnet subnet = 1;
+  // Already done when the answer comes.
+  string operation_name = 2;
+}
+message ListVpcsRequest {
+  string project_name = 1;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+message ListVpcsResponse {
+  repeated Vpc vpcs = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message GetVpcRequest { string name = 1; }
+message GetVpcResponse { Vpc vpc = 1; }
+message ListVpcSubnetsRequest {
+  string vpc_name = 1;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+message ListVpcSubnetsResponse {
+  repeated VpcSubnet subnets = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message GetVpcSubnetRequest { string name = 1; }
+message GetVpcSubnetResponse { VpcSubnet subnet = 1; }
+
+message UpdateVpcRequest {
+  string name = 1;
+  // The new name, up to 256 characters. Left out, the VPC has no name afterwards.
+  string display_name = 2;
+  // Required.
+  int64 expected_version = 3;
+  string request_id = 4;
+}
+message UpdateVpcResponse {
+  // Already done when the answer comes.
+  string operation_name = 1;
+}
+message UpdateVpcSubnetRequest {
+  string name = 1;
+  // The new name, up to 256 characters. Left out, the subnet has no name afterwards.
+  string display_name = 2;
+  // Required.
+  int64 expected_version = 3;
+  string request_id = 4;
+}
+message UpdateVpcSubnetResponse {
+  // Already done when the answer comes.
+  string operation_name = 1;
+}
+message DeleteVpcRequest {
+  string name = 1;
+  // Required.
+  int64 expected_version = 2;
+  string request_id = 3;
+}
+message DeleteVpcResponse {
+  // Already done when the answer comes.
+  string operation_name = 1;
+}
+message DeleteVpcSubnetRequest {
+  string name = 1;
+  // Required.
+  int64 expected_version = 2;
+  string request_id = 3;
+}
+message DeleteVpcSubnetResponse {
+  // Already done when the answer comes.
+  string operation_name = 1;
+}
+
+message RemoveVmIpv4AliasRequest {
+  string project_name = 1;
+  string target_vm = 2;
+  string interface_id = 3;
+  string lease_id = 4;
+  // Required. The version of the VM's network interface.
+  int64 expected_generation = 5;
+  string request_id = 6;
+}
+message RemoveVmIpv4AliasResponse {
+  // The operation that removes the address.
+  string operation_name = 1;
+}
+
+// An address of a VM's network interface.
+message VmNetworkAddress {
+  // The ID to remove an additional address by.
+  string lease_id = 1;
+  // The address with its prefix length. An IPv4 address is a /32. The IPv6 prefix is a /64, and the VM can use any
+  // address in it.
+  string address_range = 2;
+  // `PRIMARY_IPV4` for the VM's own private address, `ALIAS_IPV4` for an additional one, `IPV6_PREFIX` or
+  // `IPV6_ADDRESS` for its public IPv6.
+  string role = 3;
+  // `HELD` while it is reserved for the VM, `ACTIVE` once the network uses it, `QUARANTINED` after it was taken away
+  // and cannot be given out again yet.
+  string state = 4;
+}
+message VmNetworkInterface {
+  string id = 1;
+  // The number of the interface, from 0.
+  int32 slot = 2;
+  // The MAC address, to find the interface in the operating system.
+  string mac_address = 3;
+  int64 generation = 4;
+  // The last version that the network has applied. While it is behind the version, a change is still under way.
+  int64 observed_generation = 5;
+  // The last version that the operating system was seen to use. 0 when that is not known.
+  int64 guest_observed_generation = 6;
+  // `PRESENT`, or `ABSENT` while the interface is being removed.
+  string desired_state = 7;
+  repeated VmNetworkAddress addresses = 8;
+  // The private address that outbound connections come from.
+  string default_source_ipv4 = 9;
+  // How far the datacenter is with the changes to the VM's VPC.
+  VpcNetworkReconciliationStatus reconciliation = 10;
+  // What to enter in an operating system that does not configure itself with cloud-init. Null until the VM has its
+  // addresses.
+  VmGuestNetworkConfig guest_config = 11;
+}
+// The network settings to enter in a VM's operating system by hand.
+message VmGuestNetworkConfig {
+  // The VM's private IPv4 address. DHCP hands out this address, the gateway and the DNS servers, and nothing else.
+  string ipv4_address = 1;
+  // The prefix length of the IPv4 network, such as 24.
+  int32 ipv4_prefix_length = 2;
+  // The IPv4 gateway.
+  string ipv4_gateway = 3;
+  // The DNS servers, the preferred one first.
+  repeated string dns_servers = 4;
+  // The largest packet of the interface, in bytes.
+  int32 mtu = 5;
+  // The IPv6 address to set. Empty when the VM has none. No router advertisement or DHCPv6 gives it out, so set it by
+  // hand.
+  string ipv6_address = 6;
+  // The prefix length of the IPv6 address.
+  int32 ipv6_prefix_length = 7;
+  // The IPv6 gateway.
+  string ipv6_gateway = 8;
+  // True when the gateway is outside the VM's prefix. Its route then has to be marked on-link.
+  bool ipv6_gateway_on_link = 9;
+  // Additional private IPv4 addresses, each to be set as a /32. A dedicated public IPv4 needs one of them. A shared
+  // public IPv4 needs no setting.
+  repeated string ipv4_alias_addresses = 10;
+}
+// How far a datacenter is with the changes to a VPC.
+message VpcNetworkReconciliationStatus {
+  // The latest version of the VPC in the datacenter.
+  int64 desired_generation = 1;
+  // The version that the last report is about. 0 without a report.
+  int64 reported_generation = 2;
+  // `PENDING` before the first report, `CONFIGURING` while changes are being applied, `CONFIGURED` when they are
+  // applied but not checked yet, `READY` when all is done, `WAITING_GUEST` while a VM has to take over its settings,
+  // `DEGRADED` when something failed, `RETIRING` and `RETIRED` for a VPC that is being detached.
+  string phase = 3;
+  // Why it is in this phase, as one stable word. Empty when there is nothing to say.
+  string reason = 4;
+  // When the datacenter last reported. Null before the first report.
+  google.protobuf.Timestamp report_time = 5;
+  // True when the report is about the latest version. When false, the phase and the reason are about an older one.
+  bool matches_current_intent = 6;
+}
+message GetVmNetworkInterfacesRequest {
+  string project_name = 1;
+  string target_vm = 2;
+}
+message GetVmNetworkInterfacesResponse {
+  repeated VmNetworkInterface interfaces = 1;
+}
+message AddVmIpv4AliasRequest {
+  string project_name = 1;
+  string target_vm = 2;
+  string interface_id = 3;
+  // Required. The version of the VM's network interface.
+  int64 expected_generation = 4;
+  string request_id = 5;
+}
+message AddVmIpv4AliasResponse {
+  // The operation that adds the address.
+  string operation_name = 1;
+  // The new address. It works when the operation is done and the operating system of the VM knows it.
+  string private_ipv4 = 2;
+  // The ID to remove the address by.
+  string lease_id = 3;
+}
+message SetVmDefaultPublicIpRequest {
+  string project_name = 1;
+  string target_vm = 2;
+  string interface_id = 3;
+  // Required. The version of the VM's network interface.
+  int64 expected_generation = 4;
+  // Required. An address that is attached to this VM.
+  string public_ip_name = 5;
+  // Required. The version of the address's binding that you saw, from the call that reads the public IP. When it
+  // changed since, nothing happens.
+  int64 expected_binding_generation = 6;
+  string request_id = 7;
+}
+message SetVmDefaultPublicIpResponse {
+  // The operation that switches the address.
+  string operation_name = 1;
+}
+
+// How a listener finds out which VMs answer. It opens a TCP connection.
+message LoadBalancerHealthCheck {
+  // The port to check, 1 to 65535. Leave it out to check the listener's backendPort.
+  int32 port = 1;
+  // Seconds between two checks of a VM, 1 to 60. The default is 2.
+  int32 interval_seconds = 2;
+  // How long a check waits for an answer, in milliseconds. At least 100 and less than the interval. The default is
+  // 1000.
+  int32 timeout_milliseconds = 3;
+  // How many checks in a row have to pass before a VM gets connections again, 1 to 10. The default is 2.
+  int32 healthy_threshold = 4;
+  // How many checks in a row have to fail before a VM gets no more connections, 1 to 10. The default is 3.
+  int32 unhealthy_threshold = 5;
+}
+// A public port of a load balancer, and where its connections go.
+message LoadBalancerListener {
+  // Required. The public port, 1 to 65535. Every listener of a load balancer needs another one.
+  int32 port = 1;
+  // Required. The port on the VMs, 1 to 65535.
+  int32 backend_port = 2;
+  // `TCP`, which is also the default. TLS passes through to your VMs untouched. HTTP, UDP and the PROXY protocol are
+  // not supported.
+  string protocol = 3;
+  // Leave it out to check the backend_port every 2 seconds.
+  LoadBalancerHealthCheck health_check = 4;
+}
+message LoadBalancer {
+  string name = 1;
+  string project_name = 2;
+  string network_name = 3;
+  string datacenter_name = 4;
+  string display_name = 5;
+  string public_ip_name = 6;
+  // The address that your users connect to.
+  string public_ipv4 = 7;
+  repeated LoadBalancerListener listeners = 8;
+  // The network interfaces of the VMs behind it.
+  repeated string backend_interface_ids = 9;
+  // How many seconds open connections may go on after a VM or the load balancer is removed.
+  int32 drain_timeout_seconds = 10;
+  int64 generation = 11;
+  int64 observed_generation = 12;
+  // `PRESENT`, or `ABSENT` while it is being deleted.
+  string desired_state = 13;
+  // How far the datacenter is with the changes to the VPC of the load balancer.
+  VpcNetworkReconciliationStatus reconciliation = 14;
+  // The health of each VM for each listener. Empty in the list of load balancers.
+  repeated LoadBalancerBackendHealth backend_health = 15;
+  // When the health was last reported. Null before the first report.
+  google.protobuf.Timestamp health_report_time = 16;
+  // True when the health is about the current settings. False for a while after a change.
+  bool health_matches_current_intent = 17;
+}
+// The health of one VM for one listener.
+message LoadBalancerBackendHealth {
+  // The network interface of the VM.
+  string interface_id = 1;
+  // The public port of the listener.
+  int32 listener_port = 2;
+  // `HEALTHY` and `UNHEALTHY` after the checks, `CHECKING` before there are enough of them, `NOT_READY` when the VM or
+  // its network is not up, `DRAINING` while its last connections end, `UNKNOWN` without a recent report.
+  string state = 3;
+  // When the VM was last checked. Null before the first check.
+  google.protobuf.Timestamp last_check_time = 4;
+  // Until when this result counts. After it, the state is `UNKNOWN` until the next check.
+  google.protobuf.Timestamp valid_until = 5;
+}
+message CreateLoadBalancerRequest {
+  string project_name = 1;
+  // Required. The network of the VMs, in the same project. It cannot be changed later.
+  string network_name = 2;
+  // Required. The datacenter of the network.
+  string datacenter_name = 3;
+  // The name you see in lists, up to 256 characters.
+  string display_name = 4;
+  // Required. The public ports, 1 to 64 of them.
+  repeated LoadBalancerListener listeners = 5;
+  // The network interfaces of the VMs that get the connections, up to 256. Read a VM's interfaces to find the ID.
+  // Without any, nothing answers.
+  repeated string backend_interface_ids = 6;
+  // How many seconds open connections may go on after a VM or the load balancer is removed, 1 to 300. The default is
+  // 30.
+  int32 drain_timeout_seconds = 7;
+  string request_id = 8;
+}
+message CreateLoadBalancerResponse {
+  LoadBalancer load_balancer = 1;
+  // The operation that sets up the load balancer.
+  string operation_name = 2;
+}
+message GetLoadBalancerRequest { string name = 1; }
+message GetLoadBalancerResponse { LoadBalancer load_balancer = 1; }
+message ListLoadBalancersRequest {
+  string project_name = 1;
+  // Only load balancers in this datacenter. Leave it out for all.
+  string datacenter_name = 2;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+message ListLoadBalancersResponse {
+  repeated LoadBalancer load_balancers = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message UpdateLoadBalancerRequest {
+  string name = 1;
+  // The name, up to 256 characters. Left out, the load balancer has no name afterwards.
+  string display_name = 2;
+  // Required. All public ports, 1 to 64 of them. Those that you leave out are removed.
+  repeated LoadBalancerListener listeners = 3;
+  // The network interfaces of all VMs that get the connections, up to 256. Those that you leave out are removed.
+  repeated string backend_interface_ids = 4;
+  // How many seconds open connections may go on after a VM or the load balancer is removed, 1 to 300. Left out, it is
+  // 30.
+  int32 drain_timeout_seconds = 5;
+  // Required.
+  int64 expected_generation = 6;
+  string request_id = 7;
+}
+message UpdateLoadBalancerResponse {
+  LoadBalancer load_balancer = 1;
+  // The operation that applies the settings.
+  string operation_name = 2;
+}
+message DeleteLoadBalancerRequest {
+  string name = 1;
+  // Required.
+  int64 expected_generation = 2;
+  string request_id = 3;
+}
+message DeleteLoadBalancerResponse {
+  // The operation that removes the load balancer.
+  string operation_name = 1;
+}
+
+message VmInternetPolicy {
+  string target_vm = 1;
+  // Whether the VM may open connections to the internet. Answers to connections from outside that a firewall rule
+  // allows still work when this is false.
+  bool allow_outbound_internet = 2;
+  // Whether the VM may use the internet over IPv6, in both directions. Connections from outside also need a firewall
+  // rule. The VM keeps its IPv6 addresses and its private network either way.
+  bool allow_ipv6_internet = 3;
+  int64 generation = 4;
+  // The last version that is in force. While it is behind the version, a change is still under way.
+  int64 observed_generation = 5;
+}
+
+message GetVmInternetPolicyRequest {
+  string project_name = 1;
+  string target_vm = 2;
+}
+message GetVmInternetPolicyResponse {
+  VmInternetPolicy policy = 1;
+}
+message UpdateVmInternetPolicyRequest {
+  string project_name = 1;
+  string target_vm = 2;
+  // Required. Whether the VM may open connections to the internet.
+  optional bool allow_outbound_internet = 3;
+  // Required. Whether the VM may use the internet over IPv6, in both directions.
+  optional bool allow_ipv6_internet = 4;
+  // Required.
+  int64 expected_generation = 5;
+  // Canonical UUID. Reuse the exact request, including expected_generation,
+  // after an uncertain outcome. A new change needs a fresh UUID.
+  string request_id = 6;
+}
+message UpdateVmInternetPolicyResponse {
+  // The operation that puts the change in force.
+  string operation_name = 1;
+}
+
+// A subnet in one datacenter, for VMs to be in.
+message Network {
+  string name = 1;
+  string display_name = 2;
+  string project_name = 3;
+  string datacenter_name = 4;
+  // Reserved — was the customer-facing VLAN tag. Removed; tenant isolation is handled
+  // transparently by the platform and no longer surfaces a VLAN id.
+  reserved 5;
+  reserved "vlan_id";
+  // The private IPv4 range of the network. Empty when it has none.
+  string subnet_cidr_v4 = 6;
+  // The public IPv6 range of the network. IPv6 is routed without address translation. Empty when it has none.
+  string subnet_cidr_v6 = 7;
+  // The first address that VMs can get. Empty when VMs can get any of the range.
+  string ip_range_start = 8;
+  // The last address that VMs can get. Empty when VMs can get any of the range.
+  string ip_range_end = 9;
+  int64 create_time_unix = 10;
+  int64 update_time_unix = 11;
+  // Your own key and value pairs.
+  map<string, string> labels = 12;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 13;
+  // `active` when VMs can use it.
+  string state = 14;
+  // Internal identifier for the backing network resource. Output-only; opaque to clients.
+  string ovn_udn_name = 15;
+  // An internal ID of the network.
+  string namespace = 16;
+  // `PRIVATE_NAT` when VMs can use the network, `BLOCKED` when they cannot right now, `LEGACY_DIRECT` for a network
+  // from before VPCs.
+  string network_model = 17;
+  // Null for a network from before VPCs.
+  string vpc_name = 18;
+  // Null for a network from before VPCs.
+  string subnet_name = 19;
+}
+
+message AttachVpcSubnetRequest {
+  string subnet_name = 1;
+  string datacenter_name = 2;
+  // Required UUID; use unchanged input and the same ID after uncertain results.
+  string request_id = 3;
+}
+
+message AttachVpcSubnetResponse {
+  // The operation that sets up the subnet in the datacenter.
+  string operation_name = 1;
+}
+
+message DetachVpcDatacenterRequest {
+  string vpc_name = 1;
+  string datacenter_name = 2;
+  // Required. The version of this datacenter in the answer of the call that reads the VPC. An older version is fine as
+  // long as nothing uses the VPC there.
+  int64 expected_generation = 3;
+  // Required UUID; retry uncertain results with identical input and this ID.
+  string request_id = 4;
+  // Set it to true to also delete the VPC's networks in this datacenter that no VM uses. Without it, the call fails
+  // while there are any.
+  bool withdraw_unused_networks = 5;
+}
+
+message DetachVpcDatacenterResponse {
+  // The operation that removes the VPC from the datacenter.
+  string operation_name = 1;
+}
+
+message CreateNetworkRequest {
+  string project_name = 1;
+  // Optional network ID. When empty the server mints a UUIDv7-based slug. Resulting resource
+  // name is `projects/{project_slug}/networks/{network_id}`.
+  string network_id = 2;
+  // The name you see in lists, up to 256 characters.
+  string display_name = 3;
+  // Required. A datacenter that the subnet is attached to.
+  string datacenter_name = 4;
+  // Reserved — was the customer-supplied VLAN tag. Removed from the API.
+  reserved 5;
+  reserved "vlan_id";
+  // Not supported any more. The range comes from the subnet, and the call fails when this is set.
+  string subnet_cidr_v4 = 6;
+  // Reserved — IPv6 subnet is always platform-allocated from the datacenter's tenant prefix in
+  // v1. Customer-supplied IPv6 CIDR may be added in a future revision.
+  reserved 7;
+  reserved "subnet_cidr_v6";
+  // Not supported any more. The call fails when this is set.
+  string ip_range_start = 8;
+  // Not supported any more. The call fails when this is set.
+  string ip_range_end = 9;
+  // Your own key and value pairs.
+  map<string, string> labels = 10;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 11;
+  // Required. The subnet that VMs of this network are in, as a path such as
+  // `projects/web/vpcs/0197f2c4-…/subnets/0197f2c5-…`.
+  string subnet_name = 12;
+  // Required UUID for retry-safe creation when subnet_name is provided. Retry
+  // unchanged input with the same ID after an uncertain outcome.
+  string request_id = 13;
+}
+
+message CreateNetworkResponse {
+  Network network = 1;
+  // Already done when the answer comes.
+  string operation_name = 2;
+}
+
+message ListNetworksRequest {
+  string project_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListNetworksResponse {
+  repeated Network networks = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// A port or a range of ports.
+message PortMapping {
+  // The port, 1 to 65535, or the first one of a range. Leave it out for ICMP.
+  int32 port = 1;
+  // Required. `TCP`, `UDP` or `ICMP`.
+  string protocol = 2;
+  // Only for a rule with a forwardingPublicIp, where it is required: the port on the VM. For now it has to be the same
+  // as the port. Leave it out in all other rules.
+  int32 target_port = 3;
+  // The last port of a range, up to 65535. Leave it out for a single port and for ICMP.
+  int32 end_port = 4;
+}
+
+// A public IPv4 address of your project.
+message PublicIp {
+  string name = 1;
+  string display_name = 2;
+  string project_name = 3;
+  string datacenter_name = 4;
+  // The VM that has the address. Null when none has it.
+  string target_vm = 5;
+  // The IPv4 address.
+  string ip_address = 6;
+  // `ALLOCATING` while the VM or load balancer that it is for is being created, `ACTIVE` once it is yours, `DELETING`
+  // while the load balancer that it belongs to is being deleted. It does not say whether the VM answers.
+  string state = 7;
+  // Only filled for addresses from before firewall rules. Use the firewall rules of the VM.
+  repeated PortMapping ports = 8;
+  int64 create_time_unix = 9;
+  int64 update_time_unix = 10;
+  // Your own key and value pairs.
+  map<string, string> labels = 11;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 12;
+  int64 generation = 13;
+  // What the address is attached to on the VM. Null when it is not attached.
+  PublicIpBinding binding = 14;
+  // True when you keep the address after it is removed from its VM or the VM is deleted. False for an address that was
+  // added to a VM as new and is released with it, and for the address of a load balancer.
+  bool reserved = 15;
+  // What uses the address.
+  PublicIpUsageType usage_type = 16;
+  // The load balancer that has the address, which cannot be attached, detached or released by itself. Null for all
+  // other addresses.
+  string target_lb = 17;
+  // The name of the VM or load balancer that has the address. Empty when none has it.
+  string owner_display_name = 18;
+}
+
+enum PublicIpUsageType {
+  PUBLIC_IP_USAGE_TYPE_UNSPECIFIED = 0;
+  PUBLIC_IP_USAGE_TYPE_UNASSIGNED = 1;
+  PUBLIC_IP_USAGE_TYPE_VM = 2;
+  PUBLIC_IP_USAGE_TYPE_LOAD_BALANCER = 3;
+}
+
+// The connection between a public IPv4 address and a VM.
+message PublicIpBinding {
+  // The detach call needs it.
+  string id = 1;
+  string target_vm = 2;
+  // The private IPv4 address of the VM that the public one leads to.
+  string private_ipv4 = 3;
+  // `APPLYING` until it works, `ACTIVE`, or `REMOVING` until it is detached.
+  string state = 4;
+  int64 generation = 5;
+  // `SHARED` when it leads to the VM's own private address, `DEDICATED` when it has a private address for itself.
+  VmPublicIpv4Mode mode = 6;
+}
+message GetPublicIpRequest { string name = 1; }
+message GetPublicIpResponse { PublicIp public_ip = 1; }
+message ListPublicIpsRequest {
+  string project_name = 1;
+  // Only addresses in this datacenter. Leave it out for all.
+  string datacenter_name = 2;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page. Keep the other filters the same from page
+  // to page.
+  string page_token = 4;
+  // Set it to true to also list the addresses of load balancers.
+  bool include_load_balancers = 5;
+  // Only addresses with this use. Leave it out for all. `LOAD_BALANCER` also needs include_load_balancers.
+  PublicIpUsageType usage_type = 6;
+}
+message ListPublicIpsResponse {
+  // The addresses in the order of their IDs.
+  repeated PublicIp public_ips = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+message ReservePublicIpRequest {
+  string project_name = 1;
+  // Required. The address can only be used by VMs in this datacenter.
+  string datacenter_name = 2;
+  // The name you see in lists, up to 256 characters.
+  string display_name = 3;
+  // Your own key and value pairs, up to 64.
+  map<string, string> labels = 4;
+  // Your own notes as key and value pairs, up to 64.
+  map<string, string> annotations = 5;
+  string request_id = 6;
+}
+message ReservePublicIpResponse {
+  PublicIp public_ip = 1;
+  // Already done when the answer comes.
+  string operation_name = 2;
+}
+message AttachPublicIpRequest {
+  string name = 1;
+  // Required. A VM in the datacenter of the address.
+  string target_vm = 2;
+  // Required. A private IPv4 address that the VM already has and that no other public address leads to.
+  string private_ipv4 = 3;
+  // Required. The version of the public IP.
+  int64 expected_generation = 4;
+  string request_id = 5;
+}
+message AttachPublicIpResponse {
+  // The operation that attaches the address.
+  string operation_name = 1;
+}
+message DetachPublicIpRequest {
+  string name = 1;
+  // Required. The ID of the public IP's binding.
+  string binding_id = 2;
+  // Required. The version of the binding, not of the public IP.
+  int64 expected_generation = 3;
+  string request_id = 4;
+  // Another address of the VM that its outbound connections come from afterwards. Required when you detach the address
+  // that they come from now and the VM has others.
+  string replacement_default_public_ip_name = 5;
+  // Required with replacement_default_public_ip_name, otherwise leave it out. The version of the VM's network
+  // interface that you saw.
+  int64 expected_interface_generation = 6;
+  // Required with replacement_default_public_ip_name, otherwise leave it out. The version of the other address's
+  // binding that you saw.
+  int64 expected_replacement_binding_generation = 7;
+}
+message DetachPublicIpResponse {
+  // The operation that detaches the address.
+  string operation_name = 1;
+}
+message ReleasePublicIpRequest {
+  string name = 1;
+  // Required. The version of the public IP, not of a binding.
+  int64 expected_generation = 2;
+  // Retry the same request ID after an uncertain response.
+  string request_id = 3;
+}
+message ReleasePublicIpResponse {
+  // Already done when the answer comes.
+  string operation_name = 1;
+}
+
+// A rule for the internet traffic of one VM.
+message FirewallRule {
+  string name = 1;
+  string display_name = 2;
+  string project_name = 3;
+  string datacenter_name = 4;
+  // The VM that the rule is for.
+  string target_vm = 5;
+  // `ACTIVE`, or `DELETED`.
+  string state = 6;
+  // The ports and protocols that the rule is about.
+  repeated PortMapping ports = 7;
+  // Where inbound connections come from, as IP ranges. Empty means anywhere, and always for an outbound rule.
+  repeated string sources = 8;
+  int64 create_time_unix = 9;
+  int64 update_time_unix = 10;
+  // Your own key and value pairs.
+  map<string, string> labels = 11;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 12;
+  // `ingress` for connections to the VM, `egress` for connections from the VM.
+  string direction = 13;
+  // Where outbound connections go to, as IP ranges. Empty means anywhere, and always for an inbound rule.
+  repeated string destinations = 14;
+  // True for a rule that came with an older VM. Your own rules have false.
+  bool is_default = 15;
+  // `ipv4`, `ipv6` or `both`. When empty, the ranges decide, and a rule without ranges is about both.
+  string ip_family = 16;
+  // `allow` or `deny`. Empty means `allow`.
+  string action = 17;
+  // 1 to 1000. The lowest number wins, and `deny` wins between equal ones. 0 is no priority and comes last.
+  int32 priority = 18;
+  // The port that the other side connects from, or the first one of a range. 0 means any.
+  int32 source_port = 19;
+  // The last port of that range. 0 for a single port.
+  int32 source_end_port = 20;
+  // The one public IPv4 address of the VM that the rule is about. Empty when it is about all of them.
+  string forwarding_public_ip = 21;
+}
+
+message CreateFirewallRuleRequest {
+  string project_name = 1;
+  // Required. The datacenter of the VM.
+  string datacenter_name = 2;
+  // Required. The VM that the rule is for.
+  string target_vm = 3;
+  // Required. 1 to 64 ports or ranges.
+  repeated PortMapping ports = 4;
+  // Up to 32 IP ranges that inbound connections may come from, such as `203.0.113.7/32`. Leave it out for anywhere.
+  // Not for an outbound rule.
+  repeated string sources = 5;
+  // The name you see in lists.
+  string display_name = 6;
+  // Your own key and value pairs.
+  map<string, string> labels = 7;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 8;
+  // `ingress` for connections to the VM, which is the default, or `egress` for connections from the VM. Outbound
+  // traffic is open until the VM has a first outbound rule. From then on only what a rule allows gets out, for IPv4
+  // and IPv6 each on its own.
+  string direction = 11;
+  // Up to 32 IP ranges that outbound connections go to. Leave it out for anywhere. Not for an inbound rule.
+  repeated string destinations = 12;
+
+  // The RPC takes an empty one and makes a new ID, for old SDKs. New networking RPCs require it.
+
+  // Required UUID for private-network VMs. Retry uncertain outcomes with the
+  // same ID and identical input. Legacy direct-public VMs remain synchronous.
+  string request_id = 13;
+  // `ipv4`, `ipv6` or `both`. Leave it out and the ranges decide. A rule without ranges is then about both. IPv6
+  // traffic also needs the VM's IPv6 internet access to be on.
+  string ip_family = 14;
+  // `allow` or `deny`. The default is `allow`.
+  string action = 15;
+  // 1 to 1000. The lowest number wins, and `deny` wins between equal ones. A rule without a priority comes last.
+  int32 priority = 16;
+  // The port that the other side connects from, or the first one of a range. Leave it out for any, which is right for
+  // almost every rule. Not for ICMP.
+  int32 source_port = 17;
+  // The last port of that range. Leave it out for a single port.
+  int32 source_end_port = 18;
+  // Only for an inbound `allow` rule that is about one public IPv4 address of the VM and not all of them. It has to be
+  // attached to this VM, and every port needs a target_port.
+  string forwarding_public_ip = 19;
+}
+
+message CreateFirewallRuleResponse {
+  FirewallRule rule = 1;
+  // The operation that puts the rule in force.
+  string operation_name = 2;
+}
+
+message ListFirewallRulesRequest {
+  // The project. With a VM, it has to be the VM's project.
+  string project_name = 1;
+  // Only the rules of this VM. Leave it out for all VMs.
+  string target_vm = 2;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 3;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 4;
+}
+
+message ListFirewallRulesResponse {
+  repeated FirewallRule firewall_rules = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+message DeleteFirewallRuleRequest {
+  string name = 1;
+  // Required UUID for private-network VMs; reuse on retries.
+  string request_id = 2;
+}
+
+message DeleteFirewallRuleResponse {
+  // The operation that takes the rule out of force.
+  string operation_name = 1;
+}
+
+// ── Security groups ────────────────────────────────────────────────────────────────────────
+
+// A set of rules for the private traffic of the VMs in it.
+message SecurityGroup {
+  string name = 1;
+  string display_name = 2;
+  string project_name = 3;
+  string datacenter_name = 4;
+  // The rules. A direction without any rule is open. With several groups on a VM, all their rules count together.
+  repeated SecurityGroupRule rules = 5;
+  // The VMs in the group.
+  repeated string member_vms = 6;
+  // `ACTIVE`, or `DELETED`.
+  string state = 7;
+  int64 create_time_unix = 8;
+  int64 update_time_unix = 9;
+  // Your own key and value pairs.
+  map<string, string> labels = 10;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 11;
+  string etag = 12;
+}
+
+// A rule for the private traffic of the VMs in a group. Answers to an allowed connection always pass.
+message SecurityGroupRule {
+  // An ID of your own for the rule, up to 128 characters. Every rule of a group needs another one. Leave it out and
+  // Metalhost makes one.
+  string id = 1;
+  // `ingress` for connections to the VMs, which is the default, or `egress` for connections from them.
+  string direction = 2;
+  // Required. `tcp`, `udp` or `icmp`.
+  string protocol = 3;
+  // Required for `tcp` and `udp`: the port, 1 to 65535, or the first one of a range. Not used for `icmp`.
+  int32 port = 4;
+  // The last port of a range, up to 65535. Leave it out for a single port. Not used for `icmp`.
+  int32 end_port = 5;
+  // The peer: a CIDR (v4 or v6) OR another security group (resolved to its live member IPs).
+  // Unset = any. A v4 CIDR only constrains v4 traffic and a v6 CIDR only v6 (the other family
+  // is unaffected by that rule).
+  oneof peer {
+    // The other side as an IP range, such as `10.0.1.0/24`. Give this or a security_group, not both. Without either,
+    // it is every VM of the VPC.
+    string cidr = 6;
+    // The other side as the VMs of another group of the project.
+    string security_group = 7;
+  }
+  // `ipv4`, `ipv6` or `both`. Leave it out and the IP range decides. A rule without one is about both. Once a
+  // direction has a rule, traffic of a family that no rule allows is refused too.
+  string ip_family = 8;
+  // `allow` or `deny`. The default is `allow`.
+  string action = 9;
+  // 1 to 1000. The lowest number wins, and `deny` wins between equal ones. A rule without a priority comes last.
+  int32 priority = 10;
+  // The port that the connecting side uses, or the first one of a range. Leave it out for any, which is right for
+  // almost every rule. Not for `icmp`.
+  int32 source_port = 11;
+  // The last port of that range. Leave it out for a single port.
+  int32 source_end_port = 12;
+}
+
+message CreateSecurityGroupRequest {
+  string project_name = 1;
+  // Required.
+  string datacenter_name = 2;
+  // The name you see in lists.
+  string display_name = 3;
+  // Up to 128 rules. A group without rules blocks nothing.
+  repeated SecurityGroupRule rules = 4;
+  // Your own key and value pairs.
+  map<string, string> labels = 5;
+  // Your own notes as key and value pairs.
+  map<string, string> annotations = 6;
+}
+message CreateSecurityGroupResponse {
+  SecurityGroup security_group = 1;
+}
+
+message GetSecurityGroupRequest {
+  string name = 1;
+}
+message GetSecurityGroupResponse {
+  SecurityGroup security_group = 1;
+}
+
+message ListSecurityGroupsRequest {
+  string project_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+message ListSecurityGroupsResponse {
+  repeated SecurityGroup security_groups = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// UpdateSecurityGroup replaces the whole ruleset (and optionally display_name). Provide etag
+// from a prior Get to guard against lost updates; empty etag skips the check.
+message UpdateSecurityGroupRequest {
+  string name = 1;
+  // The new name. Leave it out to keep the current one.
+  string display_name = 2;
+  // All rules that the group has from now on, up to 128. Left out, the group has none.
+  repeated SecurityGroupRule rules = 3;
+  // Leave it out to replace the rules whatever somebody else did.
+  string etag = 4;
+  // Required for private-network policy changes. Reuse the UUID on retries.
+  string request_id = 5;
+
+  // Below 2, a client that does not know family, action, priority and source port cannot drop them by accident.
+
+  // Send 2. Without it, the call fails for a group whose rules have an ip_family, action, priority or source_port.
+  int32 policy_schema_version = 6;
+}
+message UpdateSecurityGroupResponse {
+  SecurityGroup security_group = 1;
+  // The operation that puts the rules in force.
+  string operation_name = 2;
+}
+
+message DeleteSecurityGroupRequest {
+  string name = 1;
+}
+message DeleteSecurityGroupResponse {}
+
+message AddVmToSecurityGroupRequest {
+  string security_group = 1;
+  string vm = 2;
+  // Required for private-network policy changes. Reuse the UUID on retries.
+  string request_id = 3;
+}
+message AddVmToSecurityGroupResponse {
+  SecurityGroup security_group = 1;
+  // The operation that puts the change in force.
+  string operation_name = 2;
+}
+
+message RemoveVmFromSecurityGroupRequest {
+  string security_group = 1;
+  string vm = 2;
+  // Required for private-network policy changes. Reuse the UUID on retries.
+  string request_id = 3;
+}
+message RemoveVmFromSecurityGroupResponse {
+  SecurityGroup security_group = 1;
+  // The operation that puts the change in force.
+  string operation_name = 2;
+}
+
+// How a public IPv4 reaches the VM.
+enum VmPublicIpv4Mode {
+  VM_PUBLIC_IPV4_MODE_UNSPECIFIED = 0;
+  // Inbound traffic reaches the VM's primary private IPv4. No guest setup.
+  VM_PUBLIC_IPV4_MODE_SHARED = 1;
+  // Maps to its own private IPv4 on the VM, which the guest configures.
+  VM_PUBLIC_IPV4_MODE_DEDICATED = 2;
+}
+
+// Whether a dedicated address is configured in the guest.
+enum VmPublicIpv4GuestStatus {
+  VM_PUBLIC_IPV4_GUEST_STATUS_UNSPECIFIED = 0;
+  // Shared addresses need no guest configuration.
+  VM_PUBLIC_IPV4_GUEST_STATUS_NOT_REQUIRED = 1;
+  // The VM has not restarted since the address was added. Restart it, or run
+  // guest_command to configure the address now.
+  VM_PUBLIC_IPV4_GUEST_STATUS_APPLIES_AT_NEXT_RESTART = 2;
+  // The running VM booted with the address in its network configuration.
+  VM_PUBLIC_IPV4_GUEST_STATUS_CONFIGURED_AT_BOOT = 3;
+  // The guest answers on the address.
+  VM_PUBLIC_IPV4_GUEST_STATUS_ACTIVE_IN_GUEST = 4;
+  // The VM booted with the address but the guest does not answer on it.
+  VM_PUBLIC_IPV4_GUEST_STATUS_NOT_SEEN_IN_GUEST = 5;
+  // A restart does not configure the address: configure the guest with
+  // guest_command. The VM was created before network changes applied at restart,
+  // or with a MIME multipart cloud_init of its own, or its system was installed
+  // from an ISO, on this VM or on the one its disk came from. The platform can't
+  // confirm the guest's state.
+  VM_PUBLIC_IPV4_GUEST_STATUS_NEEDS_GUEST_CONFIGURATION = 6;
+}
+
+// A public IPv4 address of a VM.
+message VmPublicIpv4 {
+  string name = 1;
+  // The IPv4 address.
+  string ip_address = 2;
+  // `SHARED` when it leads to the VM's own private address, which needs no setting in the VM. `DEDICATED` when it
+  // leads to a private address for itself, which the operating system has to know.
+  VmPublicIpv4Mode mode = 3;
+  // True for the address that outbound connections come from and that lists of VMs show.
+  bool main = 4;
+  // `APPLYING` until it works, `ACTIVE`, or `REMOVING` until it is gone.
+  string state = 5;
+  // Whether the operating system knows a dedicated address. `NOT_REQUIRED` for a shared one, `APPLIES_AT_NEXT_RESTART`
+  // until the VM restarts, `CONFIGURED_AT_BOOT` when the VM started with it, `NEEDS_GUEST_CONFIGURATION` when no
+  // restart sets it up and you have to do it.
+  VmPublicIpv4GuestStatus guest_status = 6;
+  // The private IPv4 address that it leads to.
+  string private_ipv4 = 7;
+  // True when you keep the address after it is removed or the VM is deleted.
+  bool reserved = 8;
+  // Linux commands that set up a dedicated address in the running VM. With `APPLIES_AT_NEXT_RESTART` they are only
+  // needed until the restart. With `NEEDS_GUEST_CONFIGURATION` they also make later restarts keep it, except in a
+  // system that was installed from an ISO: enter the private_ipv4 in its own network settings. Empty when nothing is
+  // to do.
+  string guest_command = 9;
+}
+
+message GetVmPublicAccessRequest {
+  string project_name = 1;
+  string target_vm = 2;
+}
+message GetVmPublicAccessResponse {
+  // Changes with every change of the VM's public IPv4 addresses. Send it as expectedPublicIpv4Etag to stop the VM and
+  // release its addresses.
+  string ipv4_etag = 9;
+  // The public IPv4 addresses, the oldest first.
+  repeated VmPublicIpv4 ipv4 = 1;
+  // The VM's public IPv6 prefix. Empty when it has none.
+  string ipv6_prefix = 2;
+  // Whether the VM may open connections to the internet.
+  bool allow_outbound_internet = 3;
+  // Whether the VM may use the internet over IPv6.
+  bool allow_ipv6_internet = 4;
+  // How many inbound firewall rules the VM has.
+  int32 firewall_rule_count = 5;
+  // How many public IPv4 addresses the VM can have. 0 means that there is no limit.
+  int32 max_ipv4 = 6;
+  // False for a VM that was created without public access. It cannot get a public IPv4 address.
+  bool public_access = 7;
+  // A change of the VM's public addresses that is still under way. No other one can start until it is done.
+  string pending_operation_name = 8;
+}
+
+message AddVmPublicIpv4Request {
+  string project_name = 1;
+  string target_vm = 2;
+  // A reserved address to add. Leave it out to get a new one, which costs money from then on.
+  string public_ip_name = 3;
+  // Set it to true to give the address a private address of its own on the VM instead of the VM's main one. Not
+  // possible for the VM's first public address.
+  bool dedicated = 4;
+  // Canonical UUID; reuse it on retries.
+  string request_id = 5;
+}
+message AddVmPublicIpv4Response {
+  // The operation that adds the address.
+  string operation_name = 1;
+  VmPublicIpv4 address = 2;
+}
+
+message RemoveVmPublicIpv4Request {
+  string project_name = 1;
+  string target_vm = 2;
+  string public_ip_name = 3;
+  // Set it to true to keep the address as a reserved one instead of releasing it. You go on paying for it.
+  bool keep = 4;
+  string request_id = 5;
+  // Set it to true to release the address for good, even a reserved one. It cannot be combined with keep.
+  bool release = 6;
+}
+message RemoveVmPublicIpv4Response {
+  // The operation that removes the address.
+  string operation_name = 1;
+}
+
+message UpdateVmPublicIpv4Request {
+  string project_name = 1;
+  string target_vm = 2;
+  string public_ip_name = 3;
+  // Set it to true to make this the main address, which outbound connections come from. A dedicated address becomes
+  // shared.
+  bool make_main = 4;
+  // The new mode. The main address is always `SHARED`. Leave it out when you only set make_main.
+  VmPublicIpv4Mode mode = 5;
+  string request_id = 6;
+}
+message UpdateVmPublicIpv4Response {
+  // The operation that applies the change.
+  string operation_name = 1;
+}

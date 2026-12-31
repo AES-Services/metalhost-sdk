@@ -1,0 +1,290 @@
+syntax = "proto3";
+
+package metalhost.monitoring.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Baseline metrics come from outside the VM, enhanced ones from the collector inside it. Alert rules have metric IDs
+// of their own (pkg/monitoringrules).
+
+// Measurements of your VMs, and the traffic of a project.
+service MonitoringService {
+  // Read how much network traffic the VMs and servers of a project had, day by day. A day without measurements is left
+  // out, and so is one more than 40 days ago.
+  rpc GetProjectTrafficAnalytics(GetProjectTrafficAnalyticsRequest) returns (GetProjectTrafficAnalyticsResponse);
+  // Install the monitoring agent in a running VM that has enhanced monitoring enabled. It takes a while. Read the
+  // enhanced monitoring of the VM to follow installStatus.
+  rpc InstallGuestCollector(InstallGuestCollectorRequest) returns (InstallGuestCollectorResponse);
+  // List the metrics that you can read for a VM, with their units and what they mean. The metrics of alert rules have
+  // IDs of their own.
+  rpc ListMetricDescriptors(ListMetricDescriptorsRequest) returns (ListMetricDescriptorsResponse);
+  // List the VMs of a project with their latest CPU, memory and filesystem use.
+  rpc ListVMMonitoring(ListVMMonitoringRequest) returns (ListVMMonitoringResponse);
+  // Read measurements of a VM over time, for up to 8 metrics and 7 days at once. They are kept for 7 days.
+  rpc QueryVMMonitoring(QueryVMMonitoringRequest) returns (QueryVMMonitoringResponse);
+  // Read whether a VM has enhanced monitoring, which measures from inside its operating system, and whether it
+  // reports.
+  rpc GetEnhancedMonitoring(GetEnhancedMonitoringRequest) returns (GetEnhancedMonitoringResponse);
+  // Enable enhanced monitoring for a VM. Then install the monitoring agent in it, with the install call or by hand. A
+  // VM whose restartRequired is true has to be stopped before and started again afterwards. This call does not stop or
+  // start it.
+  rpc EnableEnhancedMonitoring(EnableEnhancedMonitoringRequest) returns (EnableEnhancedMonitoringResponse);
+  // End enhanced monitoring of a VM. The agent stays in the VM, but what it sends is refused. Remove it there
+  // yourself. To begin again, enable enhanced monitoring anew and install the agent again.
+  rpc RevokeEnhancedMonitoring(RevokeEnhancedMonitoringRequest) returns (RevokeEnhancedMonitoringResponse);
+  // Pause enhanced monitoring of a VM, or go on with it. The agent stays installed.
+  rpc SetEnhancedMonitoringPaused(SetEnhancedMonitoringPausedRequest) returns (SetEnhancedMonitoringPausedResponse);
+}
+
+// A metric.
+message MetricDescriptor {
+  string id = 1;
+  string display_name = 2;
+  // The unit, such as `percent`, `bytes` or `bytes_per_second`.
+  string unit = 3;
+  string description = 4;
+  // `guest` when the metric comes from inside the VM and needs enhanced monitoring. All others are measured from
+  // outside.
+  string source = 5;
+}
+message ListMetricDescriptorsRequest { string project_name = 1; }
+message ListMetricDescriptorsResponse {
+  // The metrics that you can read for a VM.
+  repeated MetricDescriptor metrics = 1;
+  // How many days measurements are kept.
+  int32 retention_days = 2;
+  // How many seconds are between two measurements.
+  int32 sample_interval_seconds = 3;
+  // The metrics of load balancers for Prometheus and Grafana. The monitoring call of a VM does not take them.
+  repeated MetricDescriptor load_balancer_metrics = 4;
+}
+message ListVMMonitoringRequest {
+  string project_name = 1;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+  // Only VMs with this in their name or ID, up to 128 characters. Leave it out for all.
+  string search = 4;
+  // Only VMs in this datacenter. Leave it out for all.
+  string datacenter_name = 5;
+  // Only VMs in this state, such as `RUNNING` or `STOPPED`. Leave it out for all.
+  string state = 6;
+  // Set it to true to get the VMs without measurements, which is faster.
+  bool inventory_only = 7;
+  // Set it to true to also get the numbers of the whole project.
+  bool include_overview = 8;
+}
+// A VM with its latest measurements.
+message MonitoredVM {
+  string name = 1;
+  string display_name = 2;
+  string datacenter_name = 3;
+  // The state of the VM, such as `RUNNING`.
+  string state = 4;
+  // `AVAILABLE` with a measurement from the last 2 minutes, `STALE` with an older one, `AWAITING_DATA` without one,
+  // `ERROR` when the measurements could not be read, `NOT_REQUESTED` when you asked for the VMs only. It says nothing
+  // about the health of the VM.
+  string collection_status = 5;
+  // When the VM was last measured. Null when it was not.
+  int64 observed_at_unix = 6;
+  // How enhanced monitoring is doing: `DISABLED`, `AWAITING_INSTALLATION` until the agent has reported, `CONNECTED`,
+  // `STALE` when it has not reported for 2 minutes, `PAUSED` or `REVOKED`.
+  string enhanced_status = 7;
+  // The share of its vCPUs that the VM uses, 0 to 100. Null without a recent measurement.
+  optional double cpu_utilization_percent = 8;
+  // The memory in use, with the cache of the operating system. Null without a recent measurement.
+  optional double memory_used_bytes = 9;
+  // How full the fullest filesystem is, 0 to 100. Null when the VM does not report it.
+  optional double filesystem_used_percent = 10;
+}
+message ListVMMonitoringResponse {
+  repeated MonitoredVM vms = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+  // `AVAILABLE`, `ERROR` when the measurements could not be read, or `NOT_REQUESTED` when you asked for the VMs only.
+  string query_status = 3;
+  // The numbers of the whole project. Null when you did not ask for them.
+  MonitoringOverview overview = 4;
+}
+// The VMs of the project in one datacenter.
+message MonitoringDatacenterSummary {
+  string name = 1;
+  string display_name = 2;
+  // How many VMs the project has there.
+  int64 vm_count = 3;
+}
+// The numbers of the whole project, whatever the page and the filters are.
+message MonitoringOverview {
+  // How many VMs there are.
+  int64 vm_count = 1;
+  // How many of them run.
+  int64 running_count = 2;
+  // How many VMs with enhanced monitoring have reported in the last 2 minutes.
+  int64 enhanced_connected_count = 3;
+  // How many have reported before, but not in the last 2 minutes.
+  int64 enhanced_stale_count = 4;
+  // How many have it enabled and have never reported.
+  int64 enhanced_awaiting_count = 5;
+  // The VMs by datacenter.
+  repeated MonitoringDatacenterSummary datacenters = 6;
+}
+message QueryVMMonitoringRequest {
+  string name = 1;
+  // Required. 1 to 8 IDs of metrics, such as `cpu_utilization_pct`. The list of metrics has them all.
+  repeated string metric_ids = 2;
+  // Required. The beginning, up to 7 days ago.
+  int64 start_time_unix = 3;
+  // Required. The end, at most 7 days after the beginning.
+  int64 end_time_unix = 4;
+  // The seconds between two samples, 30 or more, with at most 10000 samples in all. A sample is the average over that
+  // time. Leave it out for 60, or more when the time is long.
+  int32 step_seconds = 5;
+}
+// One measurement.
+message Sample {
+  int64 timestamp_unix = 1;
+  // The measurement, in the unit of the metric.
+  double value = 2;
+}
+// The measurements of one metric, for one part of the VM.
+message Series {
+  // The metric.
+  string metric_id = 1;
+  // Which part of the VM it is about, such as a drive or a filesystem. Empty when it is about the whole VM.
+  map<string, string> dimensions = 2;
+  // The measurements, the oldest first. A gap means that there was none, not that it was zero.
+  repeated Sample samples = 3;
+}
+// How well one metric was measured.
+message MetricQuality {
+  // The metric.
+  string metric_id = 1;
+  // `AVAILABLE` when it was measured up to the end, `STALE` when the last measurement is older, `AWAITING_DATA`
+  // without one, `COLLECTION_LIMIT` when the VM has more parts than are measured, `ERROR` when it could not be read.
+  // For enhanced monitoring also `DISABLED`, `PAUSED`, `AWAITING_INSTALLATION`, or `UNSUPPORTED` when the agent does
+  // not report it.
+  string status = 2;
+  // When it was last measured. Null when it was not.
+  int64 observed_at_unix = 3;
+  // The same in words.
+  string description = 4;
+}
+message QueryVMMonitoringResponse {
+  // The measurements. A metric without any is not in here.
+  repeated Series series = 1;
+  // How well each metric that you asked for was measured.
+  repeated MetricQuality quality = 2;
+  // The beginning that you asked for.
+  int64 start_time_unix = 3;
+  // The end that you asked for.
+  int64 end_time_unix = 4;
+  // The seconds between two samples.
+  int32 step_seconds = 5;
+}
+
+// The state of enhanced monitoring for one VM.
+message EnhancedMonitoring {
+  string name = 1;
+  // The ID of this installation, which the other calls need. A new one is made each time that you enable it. Empty
+  // when it was never enabled.
+  string installation_id = 2;
+  // The ID that the VM has in the measurements for Prometheus and Grafana.
+  string resource_id = 3;
+  // `DISABLED`, `AWAITING_INSTALLATION` until the agent has reported, `CONNECTED`, `STALE` when it has not reported
+  // for 2 minutes, `PAUSED`, `REVOKED`, or `UNSUPPORTED` when the datacenter does not offer it.
+  string status = 4;
+  // True when the VM has the device that the agent sends its measurements through.
+  bool device_ready = 5;
+  // True when the VM has to be stopped and started once to get that device.
+  bool restart_required = 6;
+  // The version of the agent in the VM. Empty until it has reported.
+  string collector_version = 7;
+  // What the agent can measure in this VM.
+  repeated string capabilities = 8;
+  // When the agent last reported. Null when it never did.
+  int64 last_seen_at_unix = 9;
+  // When it was ended. Null when it was not.
+  int64 revoked_at_unix = 10;
+  // The configuration file for an agent that you install by hand. It is not a secret and works only in this VM. Empty
+  // when there is no installation.
+  string configuration_json = 11;
+  // Whether the VM is meant to run: `RUNNING` or `STOPPED`. Empty when that is not known.
+  string runtime_state = 12;
+  // The systemd services that the agent found in the VM.
+  repeated string discovered_services = 13;
+  // The services that it watches. You choose them in the agent's own configuration in the VM.
+  repeated string selected_services = 14;
+  // `DISABLED` until you switch the search for services on in the agent's configuration, `AVAILABLE`, `TRUNCATED` when
+  // there are more than it lists, `UNAVAILABLE` when it failed. Empty until the agent has reported.
+  string service_discovery_status = 15;
+  // The ID of the latest installation by the install call. Empty without one.
+  string install_request_id = 16;
+  // How the latest installation by the install call is doing: `QUEUED`, `INSTALLING`, `AWAITING_DATA` until the agent
+  // reports, `SUCCEEDED`, `FAILED`, or `UNKNOWN` when it could not be confirmed. Empty without one.
+  string install_status = 17;
+  // What went wrong, in words. Empty when nothing did.
+  string install_error = 18;
+  // True when the install call can be used.
+  bool automatic_install_available = 19;
+}
+message InstallGuestCollectorRequest {
+  string name = 1;
+  // Required. The installationId from the VM's enhanced monitoring.
+  string installation_id = 2;
+  string request_id = 3;
+  // Required, and has to be true. With it you agree that Metalhost installs its agent in the VM's operating system
+  // with administrator rights.
+  bool confirm_installation = 4;
+}
+message InstallGuestCollectorResponse { EnhancedMonitoring monitoring = 1; }
+message GetEnhancedMonitoringRequest { string name = 1; }
+message GetEnhancedMonitoringResponse { EnhancedMonitoring monitoring = 1; }
+message EnableEnhancedMonitoringRequest {
+  string name = 1;
+  string request_id = 2;
+  // Set it to true when restartRequired is true, after you have stopped the VM. It then gets the device that the agent
+  // needs. Not needed otherwise.
+  bool confirm_device_attachment = 3;
+}
+message EnableEnhancedMonitoringResponse { EnhancedMonitoring monitoring = 1; }
+message RevokeEnhancedMonitoringRequest {
+  string name = 1;
+  // Required. The installationId from the VM's enhanced monitoring, so that you do not end a newer one by mistake.
+  string installation_id = 2;
+}
+message RevokeEnhancedMonitoringResponse {}
+message SetEnhancedMonitoringPausedRequest {
+  string name = 1;
+  // Required. The installationId from the VM's enhanced monitoring.
+  string installation_id = 2;
+  // True to pause, false or left out to go on.
+  bool paused = 3;
+  string request_id = 4;
+}
+message SetEnhancedMonitoringPausedResponse { EnhancedMonitoring monitoring = 1; }
+
+message GetProjectTrafficAnalyticsRequest {
+  string project_name = 1;
+  // Required. The beginning.
+  google.protobuf.Timestamp start_time = 2;
+  // Required. The end, at most 32 days after the beginning. It is not part of the time itself.
+  google.protobuf.Timestamp end_time = 3;
+}
+message GetProjectTrafficAnalyticsResponse {
+  // The days, the oldest first.
+  repeated ProjectTrafficDay days = 1;
+}
+// The traffic of all VMs and servers of the project on one day.
+message ProjectTrafficDay {
+  // The day, as its beginning in UTC.
+  google.protobuf.Timestamp day = 1;
+  // The bytes that they received.
+  uint64 ingress_bytes = 2;
+  // The bytes that they sent.
+  uint64 egress_bytes = 3;
+  // The most that they received together in a second, averaged over a minute.
+  uint64 peak_ingress_bytes_per_second = 4;
+  // The most that they sent together in a second, averaged over a minute.
+  uint64 peak_egress_bytes_per_second = 5;
+}

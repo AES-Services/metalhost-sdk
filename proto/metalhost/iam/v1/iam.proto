@@ -1,0 +1,1026 @@
+syntax = "proto3";
+
+package metalhost.iam.v1;
+
+// There is no call that checks a token or a permission in advance: callers rely on the refusal of the request itself.
+
+// People, how they sign in, their keys, and who belongs to an organization.
+service IamService {
+  // Read who you are: the user or service account behind the key that you call with, and what the key is limited to.
+  rpc GetCallerIdentity(GetCallerIdentityRequest) returns (GetCallerIdentityResponse);
+  // Create an API key that acts as you. The answer holds the secret, which is shown only once. Send it as
+  // `Authorization: Bearer <secret>`.
+  //
+  // It can do everything you can, unless you limit it to one project with projectScoped. For a program, a project key
+  // with only the permissions it needs is safer.
+  rpc CreateApiKey(CreateApiKeyRequest) returns (CreateApiKeyResponse);
+  // List your API keys, also those that were revoked. The secrets and the keys behind your sign-ins are not in the
+  // list.
+  rpc ListApiKeys(ListApiKeysRequest) returns (ListApiKeysResponse);
+  // Revoke one of your API keys. It stops working at once and cannot be turned on again.
+  rpc RevokeApiKey(RevokeApiKeyRequest) returns (RevokeApiKeyResponse);
+  // Create an account with an email address and a password. Metalhost sends a link to the address, and the account
+  // exists once the link is opened. The link works for 24 hours.
+  rpc SignUp(SignUpRequest) returns (SignUpResponse);
+  // Check whether you can sign up with an email address and a password now.
+  rpc GetSignupStatus(GetSignupStatusRequest) returns (GetSignupStatusResponse);
+
+  // Read the Terms of Service. Without a version it is the one that a new customer accepts at sign-up. It needs no
+  // key.
+  rpc GetPlatformTerms(GetPlatformTermsRequest) returns (GetPlatformTermsResponse);
+  // Check which version of the Terms of Service you still have to accept, or which one comes next.
+  rpc GetPlatformTermsStatus(GetPlatformTermsStatusRequest) returns (GetPlatformTermsStatusResponse);
+  // Accept a version of the Terms of Service, also before it applies to you. It covers all older versions. This works
+  // only while you are signed in to the dashboard, not with an API key.
+  rpc AcceptPlatformTerms(AcceptPlatformTermsRequest) returns (AcceptPlatformTermsResponse);
+
+  // Read the service level agreement and the data processing agreement of an organization, and who accepted them.
+  // These are accepted for the organization, apart from the Terms of Service that each person accepts.
+  rpc GetOrganizationPolicies(GetOrganizationPoliciesRequest) returns (GetOrganizationPoliciesResponse);
+  // Accept one of these agreements for the organization. Only an admin of the organization can do this, and only while
+  // signed in to the dashboard, not with an API key.
+  rpc AcceptOrganizationPolicy(AcceptOrganizationPolicyRequest) returns (AcceptOrganizationPolicyResponse);
+
+  // Open the link of an email with its token. After a sign-up it creates your account and your organization and signs
+  // you in. After an email change it switches your account to the new address, for which you have to be signed in to
+  // the dashboard.
+  rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse);
+
+  // Sign in with an email address and a password. The answer holds a key for the session, or a challenge when the
+  // account has two-factor authentication. A session ends after 30 days without use, and after 90 days in any case.
+  // For a program, create an API key instead.
+  rpc Login(LoginRequest) returns (LoginResponse);
+
+  // Finish a sign-in with a code from your authenticator app or with a recovery code. You have five minutes and five
+  // tries, then sign in again from the start.
+  rpc SubmitMFAChallenge(SubmitMFAChallengeRequest) returns (SubmitMFAChallengeResponse);
+
+  // Connect a sign-in provider, such as `github`, to your account, so that you can sign in with it. Send the browser
+  // to the authorizeUrl of the answer, and finish with the same call that completes a sign-in.
+  rpc LinkOidcProvider(LinkOidcProviderRequest) returns (LinkOidcProviderResponse);
+
+  // Invite somebody to an organization by email. The link in the email works for 7 days. An address can have only one
+  // open invitation. Only an admin of the organization can do this.
+  rpc InviteOrgMember(InviteOrgMemberRequest) returns (InviteOrgMemberResponse);
+  // Accept an invitation with the token from the email, if you have no account yet. It creates your account and signs
+  // you in. If you have one, sign in and accept the invitation there.
+  rpc AcceptInvite(AcceptInviteRequest) returns (AcceptInviteResponse);
+  // Set the first password of an account that has neither a password nor a sign-in provider, such as after you
+  // accepted an invitation.
+  rpc SetInitialPassword(SetInitialPasswordRequest) returns (SetInitialPasswordResponse);
+  // List the members of an organization and their roles. Only an admin of the organization can do this.
+  rpc ListOrgMembers(ListOrgMembersRequest) returns (ListOrgMembersResponse);
+  // Remove somebody from an organization. They lose their roles in its projects too, and their project keys there are
+  // revoked. The last admin cannot be removed. Only an admin of the organization can do this.
+  rpc RemoveOrgMember(RemoveOrgMemberRequest) returns (RemoveOrgMemberResponse);
+  // Change the role of a member. The last admin has to stay an admin. Only an admin of the organization can do this.
+  rpc UpdateOrgMemberRole(UpdateOrgMemberRoleRequest) returns (UpdateOrgMemberRoleResponse);
+  // List the open invitations of an organization, the newest first. Only an admin of the organization can do this.
+  rpc ListPendingInvites(ListPendingInvitesRequest) returns (ListPendingInvitesResponse);
+  // Take back an open invitation. Its link stops working. Only an admin of the organization can do this.
+  rpc RevokeInvite(RevokeInviteRequest) returns (RevokeInviteResponse);
+
+  // ── Self-service multi-org (the org switcher + in-app invites) ────────────────────────────
+
+  // List the organizations you belong to, with your role in each.
+  rpc ListMyOrganizations(ListMyOrganizationsRequest) returns (ListMyOrganizationsResponse);
+  // List the open invitations that were sent to your email address.
+  rpc ListMyInvites(ListMyInvitesRequest) returns (ListMyInvitesResponse);
+  // Accept one of your invitations and join the organization. You can belong to at most 2 organizations.
+  rpc AcceptMyInvite(AcceptMyInviteRequest) returns (AcceptMyInviteResponse);
+  // Decline one of your invitations.
+  rpc DeclineMyInvite(DeclineMyInviteRequest) returns (DeclineMyInviteResponse);
+
+  // Replace an API key with a new one that has the same name, project, limits and expiry. The old key stops working at
+  // once. The answer holds the new secret, which is shown only once.
+  rpc RotateApiKey(RotateApiKeyRequest) returns (RotateApiKeyResponse);
+
+  // Start a sign-in with a provider such as `github`. Send the browser to the authorizeUrl of the answer. You have 10
+  // minutes to finish.
+  rpc StartOidcLogin(StartOidcLoginRequest) returns (StartOidcLoginResponse);
+  // Finish a sign-in with a provider, with the code that it sent back. The first time, it creates an account. The
+  // answer holds a key for the session, or a challenge when the account has two-factor authentication.
+  rpc CompleteOidcLogin(CompleteOidcLoginRequest) returns (CompleteOidcLoginResponse);
+
+  // Create an organization with its billing account, its wallet and its first project, "Default". You become its
+  // admin. You can belong to at most 2 organizations. Its ID is made from the name. Sent again with the same
+  // Idempotency-Key within 24 hours, the call returns the organization that the first one made.
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
+
+  // Start setting up an authenticator app for your account. Show the provisioningUri of the answer as a QR code, scan
+  // it with the app, and confirm with a code within 15 minutes. Until then nothing changes.
+  rpc EnrollMFA(EnrollMFARequest) returns (EnrollMFAResponse);
+  // Confirm the authenticator app with a code from it. From then on, every sign-in asks for a code. The first
+  // confirmation also returns 8 recovery codes, which are shown only once. They replace older ones.
+  rpc VerifyMFAEnrollment(VerifyMFAEnrollmentRequest) returns (VerifyMFAEnrollmentResponse);
+  // List your authenticator apps, also those that wait for their first code.
+  rpc ListMFADevices(ListMFADevicesRequest) returns (ListMFADevicesResponse);
+  // Remove one of your authenticator apps. Without any, sign-ins ask for no code any more, and organizations that
+  // require two-factor authentication refuse you.
+  rpc RevokeMFADevice(RevokeMFADeviceRequest) returns (RevokeMFADeviceResponse);
+  // Replace your recovery codes with 8 new ones. The old ones stop working. The new ones are shown only once.
+  rpc RegenerateRecoveryCodes(RegenerateRecoveryCodesRequest) returns (RegenerateRecoveryCodesResponse);
+
+  // List where you are signed in. API keys that you created are not sessions.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // Sign out one of your sessions.
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  // Sign out all your sessions except the one that makes this call.
+  rpc RevokeAllOtherSessions(RevokeAllOtherSessionsRequest) returns (RevokeAllOtherSessionsResponse);
+
+  // Close your account. You are signed out everywhere, your keys are revoked, and you leave all your organizations.
+  // You cannot open it again yourself, only support can.
+  //
+  // It is refused while you are the only admin of an organization. The error lists those organizations. This works
+  // only while you are signed in to the dashboard, not with an API key.
+  rpc CloseMyAccount(CloseMyAccountRequest) returns (CloseMyAccountResponse);
+  // Sign out: end the session of this call and its key. With an API key that you created, it revokes that key.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+
+  // Send an email with a link to set a new password. The link works for an hour. The answer is the same whether or not
+  // the address has an account.
+  rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse);
+  // Set a new password with the token from the email. All your sessions, API keys and project keys stop working, so
+  // sign in again.
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+
+  // Read your own profile. You cannot read other people's.
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  // Change your name. You can only change your own profile.
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+  // Change your password. Your sessions and keys go on working.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  // Send a link to a new email address. Your account changes to it when you open the link while signed in to the
+  // dashboard, within an hour. The old address is told. You can ask for 5 links an hour.
+  rpc RequestEmailChange(RequestEmailChangeRequest) returns (RequestEmailChangeResponse);
+
+  // Copy the public SSH keys of a GitHub user into the project. Keys that the project already has are skipped.
+  rpc ImportGitHubSshKeys(ImportGitHubSshKeysRequest) returns (ImportGitHubSshKeysResponse);
+
+  // List what happened in an organization in the last 30 days that you may want to know, the newest first: payments,
+  // VMs that are ready or failed, messages from Metalhost. The activity of the organization has the rest.
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  // Mark notifications as read, for you only.
+  rpc MarkNotificationsRead(MarkNotificationsReadRequest) returns (MarkNotificationsReadResponse);
+}
+
+message GetCallerIdentityRequest {}
+
+message GetCallerIdentityResponse {
+  // You: a user or a service account.
+  string principal = 1;
+  // The default project of the key. Null when it has none.
+  string default_project = 2;
+  // The only project that the key can use. Null when the key is not limited to one.
+  string scope_project = 3;
+  // The organizations that you belong to.
+  repeated string accessible_organizations = 4;
+  // The caller's explicit platform staff grants, for workspace selection only.
+  // Every RPC independently checks authorization. Empty on scoped keys.
+  repeated string staff_permissions = 5;
+}
+
+// An API key without its secret.
+message ApiKey {
+  string name = 10;
+  reserved 1;
+  reserved "id";
+  // Who the key acts as.
+  string principal = 2;
+  // The project of a call that does not name one.
+  string default_project = 3;
+  string display_name = 4;
+  // The first 12 characters of the key, to recognize it. The rotate call needs them.
+  string key_prefix = 5;
+  int64 create_time_unix = 6;
+  // When it stops working. Null when it does not expire.
+  int64 expires_at_unix = 7;
+  // When it was revoked. Null when it was not.
+  int64 revoked_at_unix = 8;
+  // The only project that the key can use. Null when it can do everything you can.
+  string scope_project = 9;
+}
+
+message CreateApiKeyRequest {
+  // The name you see in lists, such as `laptop`.
+  string display_name = 1;
+  // The project of a call that does not name one, and the limit of the key with project_scoped. Leave it out to take
+  // the default project of the key that you call with. If that has none, it is needed.
+  string default_project = 2;
+  // With true, the key can use nothing but default_project. The default is false: the key can do everything you can.
+  bool project_scoped = 3;
+}
+
+message CreateApiKeyResponse {
+  ApiKey api_key = 1;
+  // The key itself. Store it now, it is not shown again.
+  string secret = 2;
+}
+
+message ListApiKeysRequest {
+  // It has no effect. The answer always holds all keys.
+  int32 page_size = 1;
+  // It has no effect. The answer always holds all keys.
+  string page_token = 2;
+}
+
+message ListApiKeysResponse {
+  repeated ApiKey api_keys = 1;
+  // Always empty. The answer always holds all keys.
+  string next_page_token = 2;
+}
+
+message RevokeApiKeyRequest {
+  // The id from ListApiKeys / CreateApiKey responses.
+  string name = 1;  // Resource name api-keys/<id> (renamed from id in proto audit)
+}
+
+message RevokeApiKeyResponse {}
+
+message SignUpRequest {
+  // The name of your company or organization.
+  string display_name = 1;
+  // Your email address. Metalhost sends the link to it.
+  string email = 2;
+  // Your password, at least 8 characters. It is needed.
+  string password = 3;
+  // Your own name. Leave it out to be called by the name of the organization.
+  string full_name = 4;
+  // Which advertisement or link brought you to Metalhost. The website fills it in.
+  SignupAttribution attribution = 5;
+  // The token of the bot check in the sign-up form.
+  string turnstile_token = 6;
+
+  // Stored on the account when it is created and never changed.
+
+  // Why you sign up, if you want to tell us.
+  SignupSurvey survey = 7;
+  // The version of the Terms of Service that you accept, from `GET /v1/terms`. It is needed and has to be the current
+  // one.
+  string accepted_platform_terms_version = 8;
+}
+
+// Why the customer is signing up. Captured on the website; values match the sign-up form copy.
+enum SignupIntent {
+  SIGNUP_INTENT_UNSPECIFIED = 0;
+  // Moving an existing workload from another provider.
+  SIGNUP_INTENT_MOVING_WORKLOAD = 1;
+  // Starting something new.
+  SIGNUP_INTENT_STARTING_NEW = 2;
+  // Adding capacity next to my current setup.
+  SIGNUP_INTENT_ADDING_CAPACITY = 3;
+  // Comparing providers, nothing to deploy yet.
+  SIGNUP_INTENT_COMPARING_PROVIDERS = 4;
+  // Something else — see SignupSurvey.something_else.
+  SIGNUP_INTENT_SOMETHING_ELSE = 5;
+}
+
+// Why a customer closes their account or deletes their organization. No answer is needed, and
+// one the server does not know counts as none: leaving never fails for it.
+enum LeavingReason {
+  LEAVING_REASON_UNSPECIFIED = 0;
+  // Finished what Metalhost was needed for.
+  LEAVING_REASON_FINISHED = 1;
+  // Too expensive.
+  LEAVING_REASON_TOO_EXPENSIVE = 2;
+  // Something they need is missing.
+  LEAVING_REASON_SOMETHING_MISSING = 3;
+  // It did not work well.
+  LEAVING_REASON_DID_NOT_WORK_WELL = 4;
+  // Moving somewhere else.
+  LEAVING_REASON_MOVING_ELSEWHERE = 5;
+  // Another reason.
+  LEAVING_REASON_OTHER = 6;
+}
+
+// Why somebody signs up.
+message SignupSurvey {
+  // The answer that fits best.
+  SignupIntent intent = 1;
+  // Your own words, up to 100 characters. It is used only when intent is `SOMETHING_ELSE`.
+  string something_else = 2;
+}
+
+// From the website's mh_attr cookie at the first visit. Each value is cut to 512 bytes.
+
+// Which advertisement or link brought somebody to Metalhost. Everything is optional.
+message SignupAttribution {
+  // The `utm_source` of the first link, up to 512 characters.
+  string utm_source = 1;
+  // The `utm_medium` of the first link, up to 512 characters.
+  string utm_medium = 2;
+  // The `utm_campaign` of the first link, up to 512 characters.
+  string utm_campaign = 3;
+  // The `utm_term` of the first link, up to 512 characters.
+  string utm_term = 4;
+  // The `utm_content` of the first link, up to 512 characters.
+  string utm_content = 5;
+  // The click ID of Google Ads.
+  string gclid = 6;
+  // The click ID of Reddit Ads.
+  string rdt_cid = 7;
+  // The first page that was visited, as path and query.
+  string landing_page = 8;
+  // The page that linked to the first one.
+  string referrer = 9;
+  // When the first visit was.
+  int64 first_touch_at_unix = 10;
+}
+
+// Only verification_pending is set. The others are from before the account waited for VerifyEmail.
+
+message SignUpResponse {
+  // Always null. The organization is created when the link is opened.
+  string organization_name = 1;
+  // Always null.
+  string project_name = 2;
+  // Always null. The account is created when the link is opened.
+  string principal = 3;
+  // Always null.
+  ApiKey api_key = 4;
+  // Always empty.
+  string secret = 5;
+  // True when the email with the link was sent.
+  bool verification_pending = 6;
+}
+
+message VerifyEmailRequest {
+  // The `token` in the link of the email.
+  string token = 1;
+}
+
+message VerifyEmailResponse {
+  // Your new organization. Null after an email change.
+  string organization_name = 1;
+  // The first project of your organization. Null for a changed email address.
+  string project_name = 2;
+  // You.
+  string principal = 3;
+  // The key of the new session, without its secret. Null after an email change.
+  ApiKey api_key = 4;
+  // The key of the new session. Store it now, it is not shown again. Empty after an email change.
+  string secret = 5;
+}
+
+message LoginRequest {
+  // The email address of the account.
+  string email = 1;
+  // The password of the account.
+  string password = 2;
+}
+
+message LoginResponse {
+  // You. Null when the sign-in still needs a code.
+  string principal = 1;
+  // The key of the session, without its secret. Null when the sign-in still needs a code.
+  ApiKey api_key = 2;
+  // The key of the session. Send it as `Authorization: Bearer <secret>`. Empty when the sign-in still needs a code.
+  string secret = 3;
+  // Set when the account has two-factor authentication. Finish the sign-in with this token and a code, within five
+  // minutes. Empty otherwise.
+  string mfa_challenge_token = 4;
+}
+
+message SubmitMFAChallengeRequest {
+  // The mfaChallengeToken that the sign-in answered.
+  string challenge_token = 1;
+  // The 6 digits that your authenticator app shows now. Send this or recovery_code.
+  string totp_code = 2;
+  // One of your recovery codes, such as `ABCD-EFGH-IJKL`, if you do not have the app at hand. Each code works once.
+  string recovery_code = 3;
+}
+
+message SubmitMFAChallengeResponse {
+  // You.
+  string principal = 1;
+  // The key of the session, without its secret.
+  ApiKey api_key = 2;
+  // The key of the session. Send it as `Authorization: Bearer <secret>`.
+  string secret = 3;
+  // True when a recovery code was used up. Set up your authenticator app again before you run out of them.
+  bool used_recovery_code = 4;
+}
+
+message LinkOidcProviderRequest {
+  // OIDC provider to link (`oidc-providers/{slug}`).
+  string provider_name = 1;
+  // Where the provider sends the browser afterwards. It has to be an address that Metalhost allows, such as a page of
+  // the dashboard.
+  string redirect_uri = 2;
+}
+
+message LinkOidcProviderResponse {
+  // The page of the provider to send the browser to.
+  string authorize_url = 1;
+  // A value that comes back with the browser. Send it when you complete the sign-in. It works for 10 minutes.
+  string state = 2;
+}
+
+message InviteOrgMemberRequest {
+  // Org the invite is for (`organizations/{slug}`). Caller must hold admin.organization on it.
+  string organization_name = 1;
+  // The address to invite.
+  string email = 2;
+  // `admin` for everything in the organization and all its projects. A `viewer` or `editor` only uses the projects
+  // that they get a role in. An `editor` can also ask for higher quotas.
+  string role = 3;
+  // The person's name, for their new account. You can leave it out.
+  string display_name = 4;
+}
+
+message InviteOrgMemberResponse {
+
+  // Never returned: an inviter who had it could take over the invitee's account.
+
+  // Always empty. The token is only in the email to the invited person.
+  string accept_token = 1;
+  // When the invitation ends, 7 days from now.
+  int64 expires_at_unix = 2;
+}
+
+message AcceptInviteRequest {
+  // The `token` in the link of the email.
+  string accept_token = 1;
+}
+
+message SetInitialPasswordRequest {
+  // The password, at least 8 characters.
+  string new_password = 1;
+}
+
+message SetInitialPasswordResponse {}
+
+message AcceptInviteResponse {
+  // The organization you joined.
+  string organization_name = 1;
+  // You.
+  string principal = 2;
+  // The key of the new session, without its secret.
+  ApiKey api_key = 3;
+  // The key of the new session. Store it now, it is not shown again.
+  string secret = 4;
+  // True when the account has no password and no sign-in provider yet. Set one before the session ends, or you cannot
+  // sign in again.
+  bool needs_credentials = 5;
+}
+
+message ListOrgMembersRequest {
+  string organization_name = 1;
+  // It has no effect. The answer always holds all members.
+  int32 page_size = 2;
+  // It has no effect. The answer always holds all members.
+  string page_token = 3;
+}
+
+message OrgMember {
+  // The member.
+  string principal = 1;
+  // `admin`, `editor` or `viewer`.
+  string role = 2;
+  string email = 3;
+  string display_name = 4;
+  // Since when they have this role.
+  int64 joined_at_unix = 5;
+  // Always false. It does not say whether the member has two-factor authentication.
+  bool mfa_enrolled = 6;
+  // Always null.
+  int64 last_seen_unix = 7;
+}
+
+message ListOrgMembersResponse {
+  repeated OrgMember org_members = 1;
+  // Always empty. The answer always holds all members.
+  string next_page_token = 2;
+}
+
+message RemoveOrgMemberRequest {
+  string organization_name = 1;
+  string principal = 2;
+}
+
+message RemoveOrgMemberResponse {}
+
+message UpdateOrgMemberRoleRequest {
+  // organizations/<slug>.
+  string organization_name = 1;
+  // Resource name of the user (`users/<id>`).
+  string principal = 2;
+  // The new role: `admin`, `editor` or `viewer`.
+  string role = 3;
+}
+
+message UpdateOrgMemberRoleResponse {
+  OrgMember member = 1;
+}
+
+// An invitation that nobody has accepted yet.
+message PendingInvite {
+  string id = 1;
+  string organization_name = 2;
+  // The address that was invited.
+  string email = 3;
+  // The role that the person gets: `admin`, `editor` or `viewer`.
+  string role = 4;
+  // The name that the invitation gives the person.
+  string display_name = 5;
+  // Who sent the invitation.
+  string inviter_principal = 6;
+  int64 expires_at_unix = 7;
+  int64 create_time_unix = 8;
+}
+
+message ListPendingInvitesRequest {
+  string organization_name = 1;
+  // How many to return, up to 200. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+}
+
+message ListPendingInvitesResponse {
+  repeated PendingInvite invites = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// ── Self-service multi-org messages ────────────────────────────────────────────────────────
+message ListMyOrganizationsRequest {}
+message OrgMembership {
+  string organization_name = 1;
+  // The name of the organization.
+  string organization_display_name = 2;
+  // Your role: `roles/organization.admin`, `roles/organization.editor` or `roles/organization.viewer`.
+  string role = 3;
+  // `ACTIVE`, or `SUSPENDED` when Metalhost has suspended the organization.
+  string state = 4;
+}
+message ListMyOrganizationsResponse {
+  repeated OrgMembership organizations = 1;
+}
+
+message ListMyInvitesRequest {}
+message MyInvite {
+  // The ID to accept or decline the invitation with.
+  string invite_id = 1;
+  string organization_name = 2;
+  // The name of the organization.
+  string organization_display_name = 3;
+  // The role that you get: `roles/organization.admin`, `roles/organization.editor` or `roles/organization.viewer`.
+  string role = 4;
+  // Who invited you.
+  string inviter_principal = 5;
+  int64 expires_at_unix = 6;
+}
+message ListMyInvitesResponse {
+  repeated MyInvite invites = 1;
+}
+
+message AcceptMyInviteRequest {
+  string invite_id = 1;
+}
+message AcceptMyInviteResponse {
+  // The organization you joined.
+  string organization_name = 1;
+}
+
+message DeclineMyInviteRequest {
+  string invite_id = 1;
+}
+message DeclineMyInviteResponse {}
+
+message RevokeInviteRequest {
+  string organization_name = 1;
+  // The invite id from ListPendingInvites.
+  string invite_id = 2;
+}
+
+message RevokeInviteResponse {}
+
+message RotateApiKeyRequest {
+  // The keyPrefix of the key to replace. When two of your keys have the same one, the call is refused. Then revoke the
+  // key and create a new one.
+  string key_prefix = 1;
+  // The name of the new key. Leave it out to keep the name.
+  string display_name = 2;
+}
+
+message RotateApiKeyResponse {
+  // The new key, without its secret.
+  ApiKey new_api_key = 1;
+  // The new key itself. Store it now, it is not shown again.
+  string new_secret = 2;
+  // The first 12 characters of the old key, which does not work any more.
+  string revoked_key_prefix = 3;
+}
+
+message StartOidcLoginRequest {
+  // Provider name (`oidc-providers/{slug}`) — a platform-configured OIDC provider slug.
+  string provider_name = 1;
+  // Where the provider sends the browser afterwards. It has to be an address that Metalhost allows, such as a page of
+  // the dashboard.
+  string redirect_uri = 2;
+  // Which advertisement or link brought you to Metalhost. The website fills it in, and it counts only when the sign-in
+  // creates an account.
+  SignupAttribution attribution = 3;
+  // Why you sign up, if you want to tell us. It counts only when the sign-in creates an account.
+  SignupSurvey survey = 4;
+}
+
+message StartOidcLoginResponse {
+  // The page of the provider to send the browser to.
+  string authorize_url = 1;
+  // A value that comes back with the browser. Send it when you complete the sign-in. It works for 10 minutes.
+  string state = 2;
+}
+
+message CompleteOidcLoginRequest {
+  string provider_name = 1;
+  // The `code` that the provider added to the address of the browser.
+  string code = 2;
+  // The `state` that the provider added to the address of the browser. It works once.
+  string state = 3;
+  // The same redirectUri that the sign-in was started with.
+  string redirect_uri = 4;
+}
+
+message CompleteOidcLoginResponse {
+  // You. Null when the sign-in still needs a code.
+  string principal = 1;
+  // The key of the session, without its secret. Null when the sign-in still needs a code.
+  ApiKey api_key = 2;
+  // The key of the session. Send it as `Authorization: Bearer <secret>`. Empty when the sign-in still needs a code.
+  string secret = 3;
+  // Set when the account has two-factor authentication. Finish the sign-in with this token and a code, within five
+  // minutes. Empty otherwise.
+  string mfa_challenge_token = 4;
+}
+
+message CreateWorkspaceRequest {
+  // The ID of the organization, which its paths have: 3 to 30 lowercase letters, digits and single hyphens. It begins
+  // with a letter, does not end with a hyphen, and is unique in all of Metalhost. It cannot be changed later. Leave it
+  // out and Metalhost makes one from the name. One that is taken is refused.
+  string slug = 1;
+  // Required. The name of the organization. You can change it later.
+  string display_name = 2;
+}
+
+message CreateWorkspaceResponse {
+  // The new organization.
+  string organization_name = 1;
+  // Its first project.
+  string project_name = 2;
+}
+
+// MFA / TOTP messages. The shared secret + provisioning URI are returned ONCE on enroll — the
+// caller's authenticator app should consume them immediately. Subsequent reads of the
+// credential (ListMFADevices) only expose `secret_prefix` for identification.
+
+message MFADevice {
+  string name = 8;
+  reserved 1;
+  reserved "id";
+  string display_name = 2;
+  // Always `totp`, an authenticator app.
+  string type = 3;
+  // `PENDING` until you confirm it with a code, then `ACTIVE`.
+  string state = 4;
+  // The first 6 characters of its secret, to tell your apps apart.
+  string secret_prefix = 5;
+  // When you started to set it up.
+  int64 enrolled_at_unix = 6;
+  // When a code of it was last accepted. Null when none was.
+  int64 last_used_at_unix = 7;
+}
+
+message EnrollMFARequest {
+  // The name you see in lists, such as `iPhone`.
+  string display_name = 1;
+}
+
+message EnrollMFAResponse {
+  MFADevice device = 1;
+  // The secret to type into the app when you cannot scan the QR code. It is not shown again.
+  string secret = 2;
+  // The `otpauth://` address to show as a QR code.
+  string provisioning_uri = 3;
+}
+
+message VerifyMFAEnrollmentRequest {
+  string name = 1;  // Resource name mfa-devices/<id> (renamed from device_id in proto audit)
+  // The 6 digits that the app shows now.
+  string totp_code = 2;
+}
+
+message VerifyMFAEnrollmentResponse {
+  MFADevice device = 1;
+  // 8 codes to sign in with when you lose the app. Each works once. Store them now, they are not shown again. Empty
+  // when the app was confirmed before.
+  repeated string recovery_codes = 2;
+}
+
+message ListMFADevicesRequest {}
+
+message ListMFADevicesResponse {
+  repeated MFADevice mfa_devices = 1;
+}
+
+message RevokeMFADeviceRequest {
+  string name = 1;  // Resource name mfa-devices/<id> (renamed from device_id in proto audit)
+}
+
+message RevokeMFADeviceResponse {}
+
+// Session management messages.
+
+message Session {
+  string name = 11;
+  reserved 1;
+  reserved "id";
+  // You.
+  string principal = 2;
+  // How you signed in: `password`, `oidc` with a provider, `signup` or `invite-accept`.
+  string source = 3;
+  // The address that you signed in from.
+  string ip_address = 4;
+  // The browser or program that you signed in with.
+  string user_agent = 5;
+  // The last 6 characters of the ID of the session's key.
+  string key_fingerprint = 6;
+  int64 create_time_unix = 7;
+  // When it was last used.
+  int64 last_used_at_unix = 8;
+  // When it ends in any case, 90 days after the sign-in.
+  int64 expires_at_unix = 9;
+  // True for the session that makes this call.
+  bool is_current = 10;
+}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+message RevokeSessionRequest {
+  string name = 1;  // Resource name sessions/<id> (renamed from session_id in proto audit)
+}
+
+message RevokeSessionResponse {}
+
+message RevokeAllOtherSessionsRequest {}
+
+message RevokeAllOtherSessionsResponse {
+  // How many sessions were signed out.
+  int32 revoked_count = 1;
+}
+
+// Your profile.
+message User {
+  string name = 1;
+  string email = 2;
+  string display_name = 3;
+  // `ACTIVE` for an account that can sign in.
+  string state = 4;
+  // True when you have two-factor authentication.
+  bool mfa_enrolled = 5;
+  // True when you can sign in with a password. False when you only use a sign-in provider.
+  bool password_set = 6;
+  int64 create_time_unix = 7;
+}
+
+message RequestPasswordResetRequest {
+  // The email address of the account.
+  string email = 1;
+}
+
+message RequestPasswordResetResponse {
+  // Always true.
+  bool ok = 1;
+}
+
+message ResetPasswordRequest {
+  // The `token` in the link of the email.
+  string token = 1;
+  // The new password, at least 8 characters.
+  string new_password = 2;
+}
+
+message ResetPasswordResponse {
+  // Whose password was set.
+  string principal = 1;
+}
+
+message GetUserRequest {
+  // Leave it out. You can only read your own profile.
+  string name = 1;
+}
+
+message GetUserResponse {
+  User user = 1;
+}
+
+message UpdateUserRequest {
+  string name = 1;
+  // Your name as others see it. Leave it out to keep it.
+  optional string display_name = 2;
+}
+
+message UpdateUserResponse {
+  User user = 1;
+}
+
+message ChangePasswordRequest {
+  // Your password until now.
+  string current_password = 1;
+  // The new password, at least 8 characters.
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {}
+
+message RequestEmailChangeRequest {
+  // The new address. No other account may use it.
+  string new_email = 1;
+}
+
+message RequestEmailChangeResponse {}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+// ImportGitHubSshKeys onboarding shortcut. Fetches https://github.com/<github_username>.keys
+// (public endpoint, no auth) and bulk-creates SSHKey rows under the named project. Duplicates
+// (by fingerprint) are skipped; the response lists keys actually created.
+message ImportGitHubSshKeysRequest {
+  // Project under which to create the keys, e.g. "projects/acme-prod".
+  string project_name = 1;
+  // The GitHub user whose keys to copy. Leave it out only with use_linked_identity.
+  string github_username = 2;
+  // With true and without github_username, takes the GitHub account that you sign in with. It fails when your account
+  // has none.
+  bool use_linked_identity = 3;
+  // What the names of the keys begin with. A hyphen and a number follow. The default is `github-` and the GitHub user.
+  string display_name_prefix = 4;
+}
+
+message ImportGitHubSshKeysResponse {
+  // The keys that were added.
+  repeated string created_ssh_key_names = 1;
+  // How many keys the project already had.
+  int32 skipped_existing = 2;
+}
+
+// ListNotifications: customer-notable subset of the org audit feed (see ActivityEvent
+// .notify_in_app). Joined to notification_reads so the response includes read state per row.
+// Server enforces a 30-day window.
+message ListNotificationsRequest {
+  // Leave it out for the organization you have belonged to the longest.
+  string organization_name = 1;
+  // How many to return, up to 100. The default is 50.
+  int32 page_size = 2;
+  // The nextPageToken of the page before. Leave it out for the first page.
+  string page_token = 3;
+  // With true, only those you have not read.
+  bool unread_only = 4;
+}
+
+message Notification {
+  // The ID to mark it as read with.
+  string id = 1;
+  // When it happened.
+  int64 timestamp_unix = 2;
+
+  // For a message (kind is set) no member of staff is named.
+
+  // Who did it: a user, a service account, or `Metalhost`.
+  string actor = 3;
+  // What happened, such as `VM web-01 ready`.
+  string summary = 4;
+  // What it happened to.
+  string resource_name = 5;
+  // `SUCCESS`, `WARNING` or `FAILURE`. A message from Metalhost is `INFO`, or `WARNING` when something is held up or
+  // about to stop until you act.
+  string outcome = 6;
+  // True when you marked it as read.
+  bool read = 7;
+  // When you marked it as read. Null until then.
+  int64 read_at_unix = 8;
+  // The subject of a message from Metalhost. Empty for everything else.
+  string subject = 9;
+  // The text of a message from Metalhost. Empty for everything else.
+  string body = 10;
+  // What a message from Metalhost is about, such as `baremetal.payment.overdue`. Empty for everything else.
+  string kind = 11;
+}
+
+message ListNotificationsResponse {
+  repeated Notification notifications = 1;
+  // Send it as pageToken to get the next page. Empty on the last page.
+  string next_page_token = 2;
+  // How many of the last 30 days you have not read, on all pages.
+  int32 unread_count = 3;
+}
+
+message MarkNotificationsReadRequest {
+  // Leave it out for the organization you have belonged to the longest.
+  string organization_name = 1;
+  // The notifications to mark. They are ignored when mark_all is true.
+  repeated string notification_ids = 2;
+  // With true, marks all of the last 30 days.
+  bool mark_all = 3;
+}
+
+message MarkNotificationsReadResponse {
+  // How many were unread before.
+  int32 marked_count = 1;
+}
+
+message RegenerateRecoveryCodesRequest {
+  // The 6 digits that your authenticator app shows now. A recovery code does not work here.
+  string totp_code = 1;
+}
+
+message RegenerateRecoveryCodesResponse {
+  // 8 new codes. Each works once. Store them now, they are not shown again.
+  repeated string recovery_codes = 1;
+}
+
+message GetPlatformTermsRequest {
+  // The version to read. Leave it out for the one that applies to new customers now.
+  string version = 1;
+}
+message GetPlatformTermsResponse {
+  // The version of the text. Empty while none applies to new customers.
+  string version = 1;
+  // The whole text.
+  string document_text = 2;
+}
+message GetPlatformTermsStatusRequest {}
+message GetPlatformTermsStatusResponse {
+  // The version you have to accept before you can go on in the dashboard. Empty when there is none.
+  string required_version = 1;
+  // The next version that will apply to you, which you can accept early. Empty when there is none, or while there is a
+  // required_version.
+  string upcoming_version = 2;
+  // When upcoming_version starts to apply to you. Null when there is none.
+  int64 upcoming_from_unix = 3;
+}
+message AcceptPlatformTermsRequest {
+  // The version that you accept.
+  string version = 1;
+}
+message AcceptPlatformTermsResponse {}
+
+message GetOrganizationPoliciesRequest {
+  string organization = 1;
+}
+
+message GetOrganizationPoliciesResponse {
+  // True when you can accept for the organization, as one of its admins.
+  bool can_accept = 1;
+  repeated OrganizationPolicy policies = 2;
+}
+
+message OrganizationPolicy {
+  // `sla` for the service level agreement, `dpa` for the data processing agreement.
+  string kind = 1;
+  string version = 2;
+  // The whole text.
+  string document_text = 3;
+  // The statement that the person who accepts makes. Send it back word for word to accept.
+  string acceptance_text = 4;
+  // Who accepted this version, such as `users/ada`. Empty until then.
+  string accepted_by = 5;
+  // When this version was accepted, in UTC. Empty until then.
+  string accepted_at = 6;
+  // The email address of that person when they accepted. Empty until then.
+  string signer_email = 7;
+}
+
+message AcceptOrganizationPolicyRequest {
+  string organization = 1;
+  // `sla` or `dpa`.
+  string kind = 2;
+  // The current version of the agreement. Any other is refused.
+  string version = 3;
+  // Has to be true: you may act for the organization, and you accept.
+  bool affirm_authority_and_accept = 4;
+  // The acceptanceText of the agreement, word for word.
+  string acceptance_text = 5;
+}
+message AcceptOrganizationPolicyResponse {}
+
+message GetSignupStatusRequest {}
+message GetSignupStatusResponse {
+  // True when it is possible.
+  bool email_signup_enabled = 1;
+}
+
+message CloseMyAccountRequest {
+  // The email address of your account, to confirm that you mean it.
+  string confirm_email = 1;
+  // Why you leave, if you want to tell us.
+  LeavingReason leaving_reason = 2;
+}
+message CloseMyAccountResponse {}
